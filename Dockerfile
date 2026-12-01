@@ -8,10 +8,10 @@ ARG BASE_IMAGE=python-base
 # from, never built. Docker tools come from their release images rather than apt, which lags
 # upstream releases.
 FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS python-base
-FROM docker:29.9.3-cli AS docker-cli
-FROM docker/buildx-bin:0.38.2 AS docker-buildx
-FROM docker/compose-bin:v5.7.0 AS docker-compose
-FROM ghcr.io/astral-sh/uv:0.13.8 AS uv
+FROM docker:29.10.0-cli AS docker-cli
+FROM docker/buildx-bin:0.39.1 AS docker-buildx
+FROM docker/compose-bin:v5.8.0 AS docker-compose
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
 
 FROM ${BASE_IMAGE} AS builder
