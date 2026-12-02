@@ -16,4 +16,4 @@ jobs:
     permissions:
       issues: write
       pull-requests: write
-    uses: rhizomatics/hq/.github/workflows/reusable-auto-assign.yml@0b71f7ee4e19ea72a529b96395fa81eeb641a590 # v1.0.1
+    uses: rhizomatics/hq/.github/workflows/reusable-auto-assign.yml@a8bd8738a4923562b431e8303902e72980b8f23f # v1.1.1
