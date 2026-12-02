@@ -52,7 +52,7 @@ jobs:
 
       - name: Scan for code scanning
         id: sarif
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ env.IMAGE }}
           only-fixed: true
@@ -61,14 +61,14 @@ jobs:
 
       # Uploaded before any rebuild, so a rebuild that fails still leaves the findings visible
       - name: Upload findings
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: ${{ steps.sarif.outputs.sarif }}
           category: published-image
 
       - name: Scan for rebuild decision
         id: json
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ env.IMAGE }}
           only-fixed: true
