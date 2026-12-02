@@ -90,3 +90,12 @@ repos:
   #  hooks:
   #    - id: deptry
   #      args: ["src","tests"]
+  - repo: https://github.com/sirosen/texthooks
+    rev: 1.0.0
+    hooks:
+      # Non-breaking and other irregular spaces break Markdown headings and YAML (hq policies/project_standards.md).
+      - id: fix-spaces
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks

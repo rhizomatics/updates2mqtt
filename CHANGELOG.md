@@ -346,14 +346,14 @@ First steps in protecting against supply chain attacks, from [RFC 0002](https://
 - Dependencies update
 - Replace TaskGroup with simpler `await` usage so MQTT updates appear as they happen rather than in bulk at end of scan
 
-# 1.9.4
+# 1.9.4
 ## ✨ Enhancements
 - More defensive access to linuxserver.io docker image info to handle missing fields, prompted by changes to HomeAssistant image in early May 2026
 - Better defensive data access on registry manifests, versions, labels, annotations
 ## 📝 Other changes
 - Improved test coverage
 
-# 1.9.3
+# 1.9.3
 ## ✨ Enhancements
 ### Logging
 - New option to emit JSON structured logs when running as server (not attached to terminal)
@@ -427,7 +427,7 @@ First steps in protecting against supply chain attacks, from [RFC 0002](https://
 - If the component tag doesn't match the release tag (e.g. `1.7.3` vs `v1.7.3`), an alt lookup will be made on latest github released, and used if the tag name on that release matches the expected tag, with a common `v`,`V`,`r` or `R` prefix
 - A GitHub *personal access token* can now be added in the `github:` config section, which will increase number of API calls that can be made for release info before being throttled
 - Release notes can be better guessed, subject to URL validation, for Gitlab and GitHub
-### CLI
+### CLI
 - Logging improved, with different default for container lookup, so there's always some output from commands
 - Added a `tags` option to retrieve list of known tags in the registry
 ### Housekeeping
