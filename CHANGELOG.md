@@ -8,6 +8,10 @@
   - Image signature checks will be added to this option later, see RFC 0002
   - Warning in log if strict mode off
 - An image that fails a registry check is shown with no update, and an error is logged
+## 🐞 Bug Fixes
+- Local builds of common packages now get the package's logo and release notes, rather than the Docker logo. Compose names a locally built image after the project and service, so it never matched the package's image name, and is now matched by the git repo's remote URL against the package's `source_repo_url` instead. See [Local Builds](https://updates2mqtt.rhizomatics.org.uk/local_builds/#logos-and-release-notes)
+- `updates2mqtt` common package given a `source_repo_url`
+- Local builds from a git repo no longer report their base image's version, revision and source repo as their own, as with an app built on the `uv` image. `docker compose build` doesn't set the OCI `org.opencontainers.image.*` labels, so these are now ignored for local builds, and the git repo used instead
 ## 📝 Other changes
 - Version of Python logged at startup
 - Badges and docs are published from main by their own workflow, so CI and the release workflows that call it run with a read-only token

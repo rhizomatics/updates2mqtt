@@ -21,6 +21,7 @@ from updates2mqtt.helpers import (
     fetch_url,
     validate_url,
 )
+from updates2mqtt.integrations.git_utils import repo_url_key
 from updates2mqtt.model import DiscoveryArtefactDetail, DiscoveryInstallationDetail, ReleaseDetail
 from updates2mqtt.oci import (
     AuthenticationError,
@@ -110,6 +111,8 @@ REGISTRY_TIMEOUT = 30.0
 # source: https://specs.opencontainers.org/distribution-spec/?v=v1.0.0#pull
 OCI_NAME_RE = r"[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*(\/[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*)*"
 OCI_TAG_RE = r"[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}"
+# pre-defined annotation keys, https://github.com/opencontainers/image-spec/blob/main/annotations.md
+OCI_IMAGE_LABEL_PREFIX = "org.opencontainers.image."
 
 
 class DockerImageInfo(DiscoveryArtefactDetail):
@@ -253,6 +256,21 @@ class DockerImageInfo(DiscoveryArtefactDetail):
         except Exception as e:
             log.warning("Unable to condense digest %s: %s", digest, e)
             return None
+
+    def forget_oci_labels(self) -> None:
+        """Drop the OCI image labels of a local build, which are likely to be its base image's rather than its own
+
+        `docker compose build` doesn't set them, so an image built on uv's, say, would report uv's version,
+        revision and source repo as its own. The git repo it was built from is the source of truth instead
+        """
+        dropped: list[str] = [k for k in self.annotations if k.startswith(OCI_IMAGE_LABEL_PREFIX)]
+        if not dropped:
+            return
+        log.debug("Ignoring OCI labels of local build, likely from its base image", image_ref=self.ref, labels=dropped)
+        # a new dict, as the annotations may be the image's own labels
+        self.annotations = {k: v for k, v in self.annotations.items() if not k.startswith(OCI_IMAGE_LABEL_PREFIX)}
+        self.custom = cherrypick_annotations(self, None)
+        self.version = cast("str|None", self.custom.get("image_version"))
 
     def reuse(self) -> DockerImageInfo:
         cloned = DockerImageInfo(
@@ -486,6 +504,17 @@ class PackageEnricher:
                         relnotes_url=pkg.release_notes_url,
                     )
                     return pkg
+        return None
+
+    def enrich_from_source(self, repo_url: str) -> PackageUpdateInfo | None:
+        """Package whose `source_repo_url` is this repo, for local builds whose image name is only a local one"""
+        key: str | None = repo_url_key(repo_url)
+        if key is None:
+            return None
+        for pkg in self.pkgs.values():
+            if pkg is not None and repo_url_key(pkg.source_repo_url) == key:
+                self.log.debug("Found package by source repo", repo=key, logo_url=pkg.logo_url)
+                return pkg
         return None
 
 

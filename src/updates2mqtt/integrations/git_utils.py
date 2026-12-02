@@ -4,6 +4,7 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 from re import Match
+from urllib.parse import urlparse
 
 import structlog
 
@@ -103,6 +104,58 @@ def git_local_digest(repo_path: Path, git_path: Path) -> str | None:
             action="git_local_digest",
         )
     return None
+
+
+def git_remote_url(repo_path: Path, git_path: Path) -> str | None:
+    """URL of the repo's default remote, as configured, without contacting it
+
+    May hold credentials, so pass it through `repo_url_key` before logging or comparing it
+    """
+    try:
+        # argument list from git_command, never a shell, with only the repo path coming from configuration
+        result = subprocess.run(  # nosec B603
+            git_command(git_path, repo_path, "ls-remote", "--get-url"),
+            cwd=repo_path,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=GIT_LOCAL_TIMEOUT,
+        )
+        return result.stdout.strip() or None
+    except subprocess.CalledProcessError:
+        # no remote configured, or not a git repo, both normal enough not to warn about
+        log.debug("GIT No remote URL at %s", repo_path, action="git_remote_url")
+    except Exception as e:
+        log.warning("GIT Unable to retrieve remote URL at %s: %s", repo_path, e, action="git_remote_url")
+    return None
+
+
+# scp-like git remote syntax, e.g. git@github.com:owner/repo.git
+SCP_REMOTE_RE = re.compile(r"^(?:[^@/]+@)?(?P<host>[^:/]+):(?P<path>(?!/).+)$")
+
+
+def repo_url_key(url: str | None) -> str | None:
+    """Comparable form of a repo URL, host and path, with scheme, user, credentials, port and `.git` removed
+
+    So https, ssh and scp-like remotes for the same repo match, e.g. `github.com/rhizomatics/updates2mqtt`
+    """
+    if not url:
+        return None
+    url = url.strip()
+    host: str | None
+    path: str
+    if "://" in url:
+        parsed = urlparse(url)
+        host, path = parsed.hostname, parsed.path
+    elif m := SCP_REMOTE_RE.match(url):
+        host, path = m.group("host"), m.group("path")
+    else:
+        return None
+    path = path.split("#", 1)[0].strip("/").removesuffix(".git").strip("/")
+    if not host or not path:
+        return None
+    return f"{host.lower()}/{path.lower()}"
 
 
 def git_check_update_available(repo_path: Path, git_path: Path, timeout: int = 120) -> int:
