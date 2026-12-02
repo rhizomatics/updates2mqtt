@@ -24,7 +24,7 @@ volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # This list of paths is only needed when containers are to be updated
       # The paths here are completely dependent on where your docker-compose files live
-      # and the internal/external paths must be exactly the same
+      # and the internal/external paths must be exactly the same
       - /my/container/home:/my/container/home
       - /more/containers:/more/containers
 ```
