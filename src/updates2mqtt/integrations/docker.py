@@ -884,6 +884,8 @@ class DockerProvider(ReleaseProvider):
                     )
                 service_info.git_repo_path = None
 
+            if local_info.local_build and service_info.git_repo_path:
+                local_info.forget_oci_labels()
             pkg_info: PackageUpdateInfo = self.package_metadata(local_info, service_info)
 
             version_policy: VersionPolicy

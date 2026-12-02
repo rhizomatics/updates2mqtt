@@ -28,6 +28,8 @@ Compose names a locally built image after the project and service, for example `
 
 For a fork, or anything else not listed, set the picture and release notes on the container, see [Customizing Containers](configuration/customizing_containers.md#logos-and-release-notes).
 
+The `org.opencontainers.image.*` labels of a locally built image are ignored. `docker compose build` doesn't set them, so they are usually its base image's, and an app built on the `uv` image, for example, would otherwise show uv's version, revision and source repo as its own. The git repo is used for these instead.
+
 ### Limiting where git is run
 
 Git reads the configuration of whichever repo it's run in, and that configuration can make git run other programs. To restrict local builds to directories you trust, list them as `git_repo_roots` in the `docker` section of the config. A repo outside all of them is ignored, with a warning in the log:
