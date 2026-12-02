@@ -253,6 +253,34 @@ def test_package_enricher_matches_any_image_name_in_list() -> None:
     assert uut.enrich(DockerImageInfo("other/image")) is None
 
 
+def test_package_enricher_matches_source_repo() -> None:
+    pkgs = {
+        "nosource": PackageUpdateInfo(docker=DockerPackageUpdateInfo(image_name="other/app")),
+        "app": PackageUpdateInfo(
+            docker=DockerPackageUpdateInfo(image_name="ghcr.io/example/app"),
+            logo_url="https://example/logo",
+            source_repo_url="https://github.com/example/app",
+        ),
+    }
+    uut = PackageEnricher(docker_config(), pkgs)
+
+    assert uut.enrich_from_source("git@github.com:example/app.git") is pkgs["app"]
+    assert uut.enrich_from_source("https://token@github.com/Example/app.git") is pkgs["app"]
+    assert uut.enrich_from_source("https://github.com/example/other") is None
+    assert uut.enrich_from_source("/srv/git/app") is None
+
+
+@pytest.mark.parametrize("name", ["updates2mqtt", "anpr2mqtt"])
+def test_common_packages_match_rhizomatics_local_builds(name: str) -> None:
+    uut = CommonPackageEnricher(docker_config())
+    uut.initialize()
+
+    pkg = uut.enrich_from_source(f"git@github.com:rhizomatics/{name}.git")
+    assert pkg is not None
+    assert pkg is uut.pkgs[name]
+    assert pkg.logo_url
+
+
 @pytest.mark.httpx_mock(assert_all_requests_were_expected=False)
 def test_discover_metadata(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(

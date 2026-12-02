@@ -59,7 +59,14 @@ from updates2mqtt.supply_chain import (
     parse_timestamp,
 )
 
-from .git_utils import git_check_update_available, git_iso_timestamp, git_local_digest, git_pull, git_repo_allowed
+from .git_utils import (
+    git_check_update_available,
+    git_iso_timestamp,
+    git_local_digest,
+    git_pull,
+    git_remote_url,
+    git_repo_allowed,
+)
 
 if typing.TYPE_CHECKING:
     from docker.models.images import Image
@@ -860,21 +867,6 @@ class DockerProvider(ReleaseProvider):
         local_info: DockerImageInfo
         service_info: DockerServiceDetails
         local_info, service_info = self.local_info_builder.build_image_info(c)
-        pkg_info: PackageUpdateInfo = self.default_metadata(local_info)
-
-        version_policy: VersionPolicy
-        if customization.version_policy:
-            logger.debug("Overriding version_policy to local customization: %s", customization.version_policy)
-            version_policy = customization.version_policy
-        else:
-            if self.cfg.version_policy == VersionPolicy.AUTO and pkg_info.docker:
-                logger.debug(
-                    "Version policy, pkg level %s, config level: %s", pkg_info.docker.version_policy, self.cfg.version_policy
-                )
-                version_policy = pkg_info.docker.version_policy or self.cfg.version_policy
-            else:
-                logger.debug("Version policy, fixed config level: %s", self.cfg.version_policy)
-                version_policy = self.cfg.version_policy
 
         try:
             service_info.git_repo_path = customization.git_repo_path
@@ -891,6 +883,21 @@ class DockerProvider(ReleaseProvider):
                         "Git repo path %s is outside the configured git_repo_roots, ignored", service_info.git_repo_path
                     )
                 service_info.git_repo_path = None
+
+            pkg_info: PackageUpdateInfo = self.package_metadata(local_info, service_info)
+
+            version_policy: VersionPolicy
+            if customization.version_policy:
+                logger.debug("Overriding version_policy to local customization: %s", customization.version_policy)
+                version_policy = customization.version_policy
+            elif self.cfg.version_policy == VersionPolicy.AUTO and pkg_info.docker:
+                logger.debug(
+                    "Version policy, pkg level %s, config level: %s", pkg_info.docker.version_policy, self.cfg.version_policy
+                )
+                version_policy = pkg_info.docker.version_policy or self.cfg.version_policy
+            else:
+                logger.debug("Version policy, fixed config level: %s", self.cfg.version_policy)
+                version_policy = self.cfg.version_policy
 
             registry_selection = Selection(self.cfg.registry_select, local_info.index_name)
             latest_info: DockerImageInfo
@@ -1148,6 +1155,27 @@ class DockerProvider(ReleaseProvider):
 
     def resolve(self, discovery_name: str) -> Discovery | None:
         return self.discoveries.get(discovery_name)
+
+    def package_metadata(self, image_info: DockerImageInfo, service_info: DockerServiceDetails) -> PackageUpdateInfo:
+        """Package metadata, for a local build from the git remote it was built from, otherwise from the image name
+
+        A local build's image is named by compose, e.g. `anpr2mqtt-anpr2mqtt`, so won't match a package's image name
+        """
+        if (
+            self.cfg.allow_build
+            and image_info.local_build
+            and service_info.git_repo_path is not None
+            and service_info.compose_path is not None
+        ):
+            # git reads the repo's own config, so only run it where local builds are wanted
+            repo_path: Path = self.full_repo_path(service_info.compose_path, service_info.git_repo_path)
+            remote_url: str | None = git_remote_url(repo_path, Path(self.node_cfg.git_path))
+            if remote_url:
+                for enricher in self.pkg_enrichers:
+                    pkg_info: PackageUpdateInfo | None = enricher.enrich_from_source(remote_url)
+                    if pkg_info is not None:
+                        return pkg_info
+        return self.default_metadata(image_info)
 
     def default_metadata(self, image_info: DockerImageInfo) -> PackageUpdateInfo:
         for enricher in self.pkg_enrichers:

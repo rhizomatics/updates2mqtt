@@ -21,6 +21,7 @@ from updates2mqtt.helpers import (
     fetch_url,
     validate_url,
 )
+from updates2mqtt.integrations.git_utils import repo_url_key
 from updates2mqtt.model import DiscoveryArtefactDetail, DiscoveryInstallationDetail, ReleaseDetail
 from updates2mqtt.oci import (
     AuthenticationError,
@@ -486,6 +487,17 @@ class PackageEnricher:
                         relnotes_url=pkg.release_notes_url,
                     )
                     return pkg
+        return None
+
+    def enrich_from_source(self, repo_url: str) -> PackageUpdateInfo | None:
+        """Package whose `source_repo_url` is this repo, for local builds whose image name is only a local one"""
+        key: str | None = repo_url_key(repo_url)
+        if key is None:
+            return None
+        for pkg in self.pkgs.values():
+            if pkg is not None and repo_url_key(pkg.source_repo_url) == key:
+                self.log.debug("Found package by source repo", repo=key, logo_url=pkg.logo_url)
+                return pkg
         return None
 
 

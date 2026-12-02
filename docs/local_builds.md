@@ -22,6 +22,12 @@ Note that the Updates2MQTT docker container needs access to this path declared i
 
 From v1.19.0, the path has to be set on the container itself, as above. A path that comes from the image's own labels or environment is ignored, see [Where Settings Have to be Set](configuration/customizing_containers.md#where-settings-have-to-be-set).
 
+### Logos and release notes
+
+Compose names a locally built image after the project and service, for example `mymailserver-mymailserver`, so it won't match the image name of a package in [Common Packages](configuration/common_packages.md). Instead, Updates2MQTT reads the URL of the git repo's remote, without contacting it, and uses the package whose `source_repo_url` is that repo, so a local build of a common package gets the same logo and release notes as the published image. HTTPS, SSH and `git@host:owner/repo.git` remotes all match.
+
+For a fork, or anything else not listed, set the picture and release notes on the container, see [Customizing Containers](configuration/customizing_containers.md#logos-and-release-notes).
+
 ### Limiting where git is run
 
 Git reads the configuration of whichever repo it's run in, and that configuration can make git run other programs. To restrict local builds to directories you trust, list them as `git_repo_roots` in the `docker` section of the config. A repo outside all of them is ignored, with a warning in the log:

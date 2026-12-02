@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from pytest_subprocess import FakeProcess
 
 from updates2mqtt.integrations.git_utils import (
@@ -9,7 +10,9 @@ from updates2mqtt.integrations.git_utils import (
     git_iso_timestamp,
     git_local_digest,
     git_pull,
+    git_remote_url,
     git_repo_allowed,
+    repo_url_key,
 )
 
 GIT_EXEC = Path("/usr/bin/git")
@@ -118,3 +121,54 @@ def test_git_repo_allowed(tmp_path: Path) -> None:
     # no climbing back out of a root
     assert not git_repo_allowed(root / "app" / ".." / ".." / "elsewhere", [str(root)])
     assert git_repo_allowed(tmp_path / "elsewhere", [str(root), str(tmp_path / "elsewhere")])
+
+
+def test_git_remote_url(fake_process: FakeProcess) -> None:
+    fake_process.register(git("ls-remote", "--get-url"), stdout="git@github.com:rhizomatics/anpr2mqtt.git\n")
+    assert git_remote_url(REPO, GIT_EXEC) == "git@github.com:rhizomatics/anpr2mqtt.git"
+
+
+def test_git_remote_url_no_remote(fake_process: FakeProcess) -> None:
+    fake_process.register(git("ls-remote", "--get-url"), returncode=128, stderr="fatal: No remote configured")
+    assert git_remote_url(REPO, GIT_EXEC) is None
+
+
+def test_git_remote_url_unexpected_error(fake_process: FakeProcess) -> None:
+    def explode(process: object) -> None:
+        raise OSError("no git")
+
+    fake_process.register(git("ls-remote", "--get-url"), callback=explode)
+    assert git_remote_url(REPO, GIT_EXEC) is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/rhizomatics/anpr2mqtt",
+        "https://github.com/rhizomatics/anpr2mqtt/",
+        "https://github.com/rhizomatics/anpr2mqtt.git",
+        "https://GitHub.com/Rhizomatics/ANPR2MQTT",
+        "https://user:ghp_secret@github.com/rhizomatics/anpr2mqtt.git",
+        "https://github.com/rhizomatics/anpr2mqtt#main",
+        "http://github.com:443/rhizomatics/anpr2mqtt",
+        "ssh://git@github.com/rhizomatics/anpr2mqtt.git",
+        "ssh://git@github.com:22/rhizomatics/anpr2mqtt.git",
+        "git@github.com:rhizomatics/anpr2mqtt.git",
+        "github.com:rhizomatics/anpr2mqtt",
+        "  git@github.com:rhizomatics/anpr2mqtt.git\n",
+    ],
+)
+def test_repo_url_key_matches_remote_forms(url: str) -> None:
+    assert repo_url_key(url) == "github.com/rhizomatics/anpr2mqtt"
+
+
+@pytest.mark.parametrize("url", [None, "", "/srv/git/anpr2mqtt", "../anpr2mqtt", "https://github.com", "https://github.com/"])
+def test_repo_url_key_unusable(url: str | None) -> None:
+    assert repo_url_key(url) is None
+
+
+def test_repo_url_key_keeps_repos_apart() -> None:
+    assert repo_url_key("https://github.com/rhizomatics/anpr2mqtt") != repo_url_key(
+        "https://github.com/rhizomatics/updates2mqtt"
+    )
+    assert repo_url_key("https://github.com/rhizomatics/anpr2mqtt") != repo_url_key("https://gitlab.com/rhizomatics/anpr2mqtt")

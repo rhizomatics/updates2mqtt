@@ -559,6 +559,90 @@ def test_analyze_git_repo_with_updates_available(mock_docker_client: DockerClien
         assert result.update_type == "Docker Build"
 
 
+LOCAL_BUILD_PKGS: dict[str, PackageUpdateInfo] = {
+    "anpr2mqtt": PackageUpdateInfo(
+        docker=DockerPackageUpdateInfo(image_name="ghcr.io/rhizomatics/anpr2mqtt"),
+        logo_url="https://example.com/anpr2mqtt.png",
+        source_repo_url="https://github.com/rhizomatics/anpr2mqtt",
+    )
+}
+
+
+def local_build_container(tmpdir: Path) -> Container:
+    # compose names a build-only service's image after the project and service
+    container = build_mock_container("anpr2mqtt-anpr2mqtt:latest")
+    container.labels["updates2mqtt.git_repo_path"] = "build/anpr2mqtt"
+    container.labels["com.docker.compose.project.working_dir"] = str(tmpdir)
+    container.image.attrs["RepoDigests"] = []  # type: ignore[union-attr]
+    return container
+
+
+@pytest.mark.parametrize(
+    ("remote_url", "picture"),
+    [
+        ("git@github.com:rhizomatics/anpr2mqtt.git", "https://example.com/anpr2mqtt.png"),
+        ("https://github.com/someone/fork", "https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png"),
+        (None, "https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png"),
+    ],
+)
+def test_analyze_local_build_matches_package_by_git_remote(
+    mock_docker_client: DockerClient, tmpdir: Path, remote_url: str | None, picture: str
+) -> None:
+    container = local_build_container(tmpdir)
+
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(docker_config(discover_metadata={}, allow_build=True), NodeConfig(), LOCAL_BUILD_PKGS)
+        with (
+            patch("updates2mqtt.integrations.docker.git_remote_url", return_value=remote_url) as mock_remote,
+            patch("updates2mqtt.integrations.docker.git_local_digest", return_value="abc123def456789"),
+            patch("updates2mqtt.integrations.docker.git_check_update_available", return_value=0),
+            patch("updates2mqtt.integrations.docker.git_iso_timestamp", return_value=None),
+        ):
+            result = uut.analyze(container, "test-session")
+
+    mock_remote.assert_called_once_with(Path(str(tmpdir)) / "build/anpr2mqtt", ANY)
+    assert result is not None
+    assert result.entity_picture_url == picture
+
+
+def test_analyze_local_build_picture_label_beats_git_remote_match(mock_docker_client: DockerClient, tmpdir: Path) -> None:
+    container = local_build_container(tmpdir)
+    container.labels["updates2mqtt.picture"] = "https://example.com/custom.svg"
+
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(docker_config(discover_metadata={}, allow_build=True), NodeConfig(), LOCAL_BUILD_PKGS)
+        with (
+            patch("updates2mqtt.integrations.docker.git_remote_url", return_value="git@github.com:rhizomatics/anpr2mqtt.git"),
+            patch("updates2mqtt.integrations.docker.git_local_digest", return_value="abc123def456789"),
+            patch("updates2mqtt.integrations.docker.git_check_update_available", return_value=0),
+            patch("updates2mqtt.integrations.docker.git_iso_timestamp", return_value=None),
+        ):
+            result = uut.analyze(container, "test-session")
+
+    assert result is not None
+    assert result.entity_picture_url == "https://example.com/custom.svg"
+
+
+def test_analyze_pulled_image_does_not_read_git_remote(mock_docker_client: DockerClient, tmpdir: Path) -> None:
+    container = build_mock_container("ghcr.io/rhizomatics/anpr2mqtt:latest")
+    container.labels["updates2mqtt.git_repo_path"] = "build/anpr2mqtt"
+    container.labels["com.docker.compose.project.working_dir"] = str(tmpdir)
+
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(docker_config(discover_metadata={}, allow_build=True), NodeConfig(), LOCAL_BUILD_PKGS)
+        with (
+            patch("updates2mqtt.integrations.docker.git_remote_url") as mock_remote,
+            patch("updates2mqtt.integrations.docker.git_local_digest", return_value=None),
+            patch("updates2mqtt.integrations.docker.git_check_update_available", return_value=0),
+            patch("updates2mqtt.integrations.docker.git_iso_timestamp", return_value=None),
+        ):
+            result = uut.analyze(container, "test-session")
+
+    mock_remote.assert_not_called()
+    assert result is not None
+    assert result.entity_picture_url == "https://example.com/anpr2mqtt.png"
+
+
 def test_analyze_git_local_digest_returns_none(mock_docker_client: DockerClient, tmpdir: Path) -> None:
     """Test that analyze() handles git_local_digest returning None."""
     container: Container = build_mock_container("custom/build:latest")
@@ -1112,6 +1196,7 @@ def test_analyze_ignores_git_repo_outside_roots(mock_docker_client: DockerClient
             patch("updates2mqtt.integrations.docker.git_local_digest") as mock_digest,
             patch("updates2mqtt.integrations.docker.git_check_update_available") as mock_check,
             patch("updates2mqtt.integrations.docker.git_iso_timestamp") as mock_timestamp,
+            patch("updates2mqtt.integrations.docker.git_remote_url") as mock_remote,
         ):
             result = uut.analyze(container, "test-session")
 
@@ -1121,6 +1206,7 @@ def test_analyze_ignores_git_repo_outside_roots(mock_docker_client: DockerClient
     mock_digest.assert_not_called()
     mock_check.assert_not_called()
     mock_timestamp.assert_not_called()
+    mock_remote.assert_not_called()
 
 
 def test_analyze_runs_no_git_when_builds_not_allowed(mock_docker_client: DockerClient, tmp_path: Path) -> None:
@@ -1134,12 +1220,14 @@ def test_analyze_runs_no_git_when_builds_not_allowed(mock_docker_client: DockerC
             patch("updates2mqtt.integrations.docker.git_local_digest") as mock_digest,
             patch("updates2mqtt.integrations.docker.git_check_update_available") as mock_check,
             patch("updates2mqtt.integrations.docker.git_iso_timestamp") as mock_timestamp,
+            patch("updates2mqtt.integrations.docker.git_remote_url") as mock_remote,
         ):
             uut.analyze(container, "test-session")
 
     mock_digest.assert_not_called()
     mock_check.assert_not_called()
     mock_timestamp.assert_not_called()
+    mock_remote.assert_not_called()
 
 
 def test_analyze_failure_does_not_log_container_environment(mock_docker_client: DockerClient) -> None:
