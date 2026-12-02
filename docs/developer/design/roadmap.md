@@ -21,7 +21,7 @@
 - Improve presentation within HA
   - XXXX Docker Image not Docker Image for XXXX [1.17.0]
 
-## Other Consumers
+## Other Consumers
 - Possibly a `homarr`,`homepage` etc widget
 - Keep look out for other possible consumers, either update specific, or MQTT interpreters
 - Investigate appropriate OTel metrics or similar for aggregating package install and update availability
