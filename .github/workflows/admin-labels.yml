@@ -17,4 +17,4 @@ jobs:
     permissions:
       issues: write
       contents: read
-    uses: rhizomatics/hq/.github/workflows/reusable-labels.yml@0b71f7ee4e19ea72a529b96395fa81eeb641a590 # v1.0.1
+    uses: rhizomatics/hq/.github/workflows/reusable-labels.yml@252e4b1989d815134523f40c7d653237a42db1d6 # v1.2.0

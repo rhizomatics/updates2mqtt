@@ -1,0 +1,17 @@
+# Managed by rhizomatics/hq (admin/sync-admin.sh) - edit there, not here.
+name: Auto assign issues
+
+# Anyone can open an issue, so this caller holds no access to pull requests. The pull request half is
+# admin-auto-assign-prs.yml; they're apart so each can have an Actions policy of its own.
+on:
+  issues:
+    types: [opened, reopened]
+
+# Nothing by default; each job grants only what it needs (OpenSSF Scorecard Token-Permissions).
+permissions: {}
+
+jobs:
+  auto-assign:
+    permissions:
+      issues: write
+    uses: rhizomatics/hq/.github/workflows/reusable-auto-assign-issues.yml@252e4b1989d815134523f40c7d653237a42db1d6 # v1.2.0
