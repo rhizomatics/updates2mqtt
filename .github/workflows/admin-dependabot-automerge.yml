@@ -8,9 +8,14 @@ on:
 # Nothing by default; each job grants only what it needs (OpenSSF Scorecard Token-Permissions).
 permissions: {}
 
+# A newer push to a pull request cancels the run it supersedes; other runs get a group of their own.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('admin-dependabot-automerge-pr-{0}', github.event.pull_request.number) || format('admin-dependabot-automerge-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 jobs:
   automerge:
     permissions:
       contents: write
       pull-requests: write
-    uses: rhizomatics/hq/.github/workflows/reusable-dependabot-automerge.yml@0b71f7ee4e19ea72a529b96395fa81eeb641a590 # v1.0.1
+    uses: rhizomatics/hq/.github/workflows/reusable-dependabot-automerge.yml@252e4b1989d815134523f40c7d653237a42db1d6 # v1.2.0
