@@ -38,7 +38,9 @@ Link to the release notes
 source_repo_url: str | None = None
 ```
 
-Source code repository, used to find release notes on GitHub
+Source code repository, used to find release notes on GitHub, and to recognise local builds of this package
+
+A locally built image is matched to the package whose `source_repo_url` is the remote of the git repo it was built from, since its image name is one made up by compose
 
 ## DockerPackageUpdateInfo
 

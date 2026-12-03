@@ -250,6 +250,12 @@ See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/config
 - Warning in log if strict mode off
 - An image that fails a registry check is shown with no update, and an error is logged
 
+## 🐞 Bug Fixes
+
+- Local builds of common packages now get the package’s logo and release notes, rather than the Docker logo. Compose names a locally built image after the project and service, so it never matched the package’s image name, and is now matched by the git repo’s remote URL against the package’s `source_repo_url` instead. See [Local Builds](https://updates2mqtt.rhizomatics.org.uk/local_builds/#logos-and-release-notes)
+- `updates2mqtt` common package given a `source_repo_url`
+- Local builds from a git repo no longer report their base image’s version, revision and source repo as their own, as with an app built on the `uv` image. `docker compose build` doesn’t set the OCI `org.opencontainers.image.*` labels, so these are now ignored for local builds, and the git repo used instead
+
 ## 📝 Other changes
 
 - Version of Python logged at startup
@@ -1428,6 +1434,7 @@ common_packages:
       image_name: ghcr.io/rhizomatics/updates2mqtt
     logo_url: https://avatars.githubusercontent.com/u/162821163?s=48&v=4
     release_notes_url: https://github.com/rhizomatics/updates2mqtt/releases
+    source_repo_url: https://github.com/rhizomatics/updates2mqtt
 
   actual:
     docker:
@@ -3398,6 +3405,14 @@ Note that the Updates2MQTT docker container needs access to this path declared i
 
 From v1.19.0, the path has to be set on the container itself, as above. A path that comes from the image’s own labels or environment is ignored, see [Where Settings Have to be Set](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#where-settings-have-to-be-set).
 
+### Logos and release notes
+
+Compose names a locally built image after the project and service, for example `mymailserver-mymailserver`, so it won’t match the image name of a package in [Common Packages](https://updates2mqtt.rhizomatics.org.uk/configuration/common_packages/index.md). Instead, Updates2MQTT reads the URL of the git repo’s remote, without contacting it, and uses the package whose `source_repo_url` is that repo, so a local build of a common package gets the same logo and release notes as the published image. HTTPS, SSH and `git@host:owner/repo.git` remotes all match.
+
+For a fork, or anything else not listed, set the picture and release notes on the container, see [Customizing Containers](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#logos-and-release-notes).
+
+The `org.opencontainers.image.*` labels of a locally built image are ignored. `docker compose build` doesn’t set them, so they are usually its base image’s, and an app built on the `uv` image, for example, would otherwise show uv’s version, revision and source repo as its own. The git repo is used for these instead.
+
 ### Limiting where git is run
 
 Git reads the configuration of whichever repo it’s run in, and that configuration can make git run other programs. To restrict local builds to directories you trust, list them as `git_repo_roots` in the `docker` section of the config. A repo outside all of them is ignored, with a warning in the log:
@@ -4705,7 +4720,9 @@ Link to the release notes
 source_repo_url: str | None = None
 ```
 
-Source code repository, used to find release notes on GitHub
+Source code repository, used to find release notes on GitHub, and to recognise local builds of this package
+
+A locally built image is matched to the package whose `source_repo_url` is the remote of the git repo it was built from, since its image name is one made up by compose
 
 ## DockerPackageUpdateInfo
 

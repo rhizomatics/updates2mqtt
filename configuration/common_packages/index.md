@@ -17,6 +17,7 @@ common_packages:
       image_name: ghcr.io/rhizomatics/updates2mqtt
     logo_url: https://avatars.githubusercontent.com/u/162821163?s=48&v=4
     release_notes_url: https://github.com/rhizomatics/updates2mqtt/releases
+    source_repo_url: https://github.com/rhizomatics/updates2mqtt
 
   actual:
     docker:

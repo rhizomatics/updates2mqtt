@@ -24,6 +24,14 @@ Note that the Updates2MQTT docker container needs access to this path declared i
 
 From v1.19.0, the path has to be set on the container itself, as above. A path that comes from the image’s own labels or environment is ignored, see [Where Settings Have to be Set](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#where-settings-have-to-be-set).
 
+### Logos and release notes
+
+Compose names a locally built image after the project and service, for example `mymailserver-mymailserver`, so it won’t match the image name of a package in [Common Packages](https://updates2mqtt.rhizomatics.org.uk/configuration/common_packages/index.md). Instead, Updates2MQTT reads the URL of the git repo’s remote, without contacting it, and uses the package whose `source_repo_url` is that repo, so a local build of a common package gets the same logo and release notes as the published image. HTTPS, SSH and `git@host:owner/repo.git` remotes all match.
+
+For a fork, or anything else not listed, set the picture and release notes on the container, see [Customizing Containers](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#logos-and-release-notes).
+
+The `org.opencontainers.image.*` labels of a locally built image are ignored. `docker compose build` doesn’t set them, so they are usually its base image’s, and an app built on the `uv` image, for example, would otherwise show uv’s version, revision and source repo as its own. The git repo is used for these instead.
+
 ### Limiting where git is run
 
 Git reads the configuration of whichever repo it’s run in, and that configuration can make git run other programs. To restrict local builds to directories you trust, list them as `git_repo_roots` in the `docker` section of the config. A repo outside all of them is ignored, with a warning in the log:
