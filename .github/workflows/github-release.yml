@@ -9,7 +9,8 @@
 #   2. files: everything in the caller's `artifact`, if it names one (zip, wheel, sdist, checksums)
 #   3. publish: a version with a suffix (1.2.3-beta1, 1.2.3-rc.1) is published as a pre-release, and never
 #      marked latest
-# It fails before creating anything if the run isn't for a version tag, or the changelog has no section for it.
+# It fails before creating anything if the run isn't for a version tag, the changelog has no section for it, or a
+# version file at the tag (pyproject.toml, package.json, custom_components/*/manifest.json) holds another version.
 # A draft left by a failed run is picked up and finished by the next one; a published release is never touched.
 name: GitHub release
 
@@ -82,6 +83,61 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body
           } >> notes.md
           cat notes.md
+
+      - name: Check the version files match the tag
+        # Files still at the last version build a release of the last version: PyPI then refuses it as a file it
+        # already has, and Home Assistant shows the wrong one. Read at the tag, as the changelog is.
+        run: |
+          raw() { gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/$1?ref=$TAG"; }
+          mkdir -p versioned
+          raw pyproject.toml > versioned/pyproject.toml 2>/dev/null || rm -f versioned/pyproject.toml
+          raw package.json > versioned/package.json 2>/dev/null || rm -f versioned/package.json
+          integrations=$(gh api "repos/$GITHUB_REPOSITORY/contents/custom_components?ref=$TAG" \
+            --jq '.[] | select(.type == "dir") | .name' 2>/dev/null) || integrations=""
+          for name in $integrations; do
+            raw "custom_components/$name/manifest.json" > "versioned/manifest-$name.json" 2>/dev/null \
+              || rm -f "versioned/manifest-$name.json"
+          done
+          python3 - "$TAG" versioned <<'PY'
+          import json, re, sys, tomllib
+          from pathlib import Path
+
+          tag, folder = sys.argv[1], Path(sys.argv[2])
+          version = tag.removeprefix("v")
+
+          def norm(v: str) -> str:
+              # 1.2.3-beta1, 1.2.3b1 and 1.2.3-beta.1 are one version, as PEP 440 and npm each write it
+              base, _, suffix = v.strip().lower().removeprefix("v").partition("-")
+              if not suffix and (m := re.fullmatch(r"(\d+(?:\.\d+)*)(\D.*)", base)):
+                  base, suffix = m.groups()
+              for long, short in (("alpha", "a"), ("beta", "b"), ("preview", "rc"), ("pre", "rc"), ("c", "rc")):
+                  suffix = re.sub(rf"^{long}(?=[\d.]|$)", short, suffix)
+              return base + re.sub(r"[-_.]", "", suffix)
+
+          # A pre-release may carry its own version or the one it leads to, as its changelog section may
+          accepted = {norm(version), norm(version.partition("-")[0])} if "-" in version else {norm(version)}
+          found = {}
+          for path in sorted(folder.iterdir()):
+              if path.name == "pyproject.toml":
+                  project = tomllib.loads(path.read_text()).get("project", {})
+                  if "version" in project and "version" not in project.get("dynamic", []):
+                      found["pyproject.toml"] = project["version"]
+              else:
+                  data = json.loads(path.read_text())
+                  name = "package.json" if path.name == "package.json" else (
+                      f"custom_components/{path.stem.removeprefix('manifest-')}/manifest.json")
+                  if isinstance(data, dict) and isinstance(data.get("version"), str):
+                      found[name] = data["version"]
+          wrong = {name: v for name, v in found.items() if norm(v) not in accepted}
+          for name, v in found.items():
+              print(f"{name}: {v}{'' if name not in wrong else '  <- not ' + version}")
+          if wrong:
+              print(f"::error::{', '.join(wrong)} at {tag} not set to {version}. Set the version, merge, and move "
+                    f"the tag (git tag -f {tag}, git push -f origin {tag}).")
+              sys.exit(1)
+          if not found:
+              print("No version files: nothing to check")
+          PY
 
       - name: Fetch the files to attach
         if: inputs.artifact != ''
