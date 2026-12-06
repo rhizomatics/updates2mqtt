@@ -191,7 +191,7 @@ diagnosis is in the `providers` section of the [heartbeat](../developer/interfac
 no Docker, set `enabled: false` in the `docker` block.
 
 Incus isn't supported yet, see issue [#230](https://github.com/rhizomatics/updates2mqtt/issues/230).
-Podman works through its Docker compatible API, see [Podman](../configuration/podman.md), and support
+Podman works, in beta, through its Docker compatible API, see [Podman](../configuration/podman.md), and support
 of its own is planned in [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is
 disabled or can't be reached, Updates2MQTT looks for their local API sockets, and if it finds one, says
 so in the log and the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to
