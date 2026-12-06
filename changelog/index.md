@@ -17,7 +17,9 @@
 
 ## 📝 Other changes
 
-- The heartbeat message has a `providers` section, showing whether Docker is available, with the diagnosis when it isn’t, and is published as soon as that changes. See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
+- The heartbeat message has a `providers` section
+- Shows which providers, e.g. Docker, are available, with diagnosis when it isn’t, and updated if becomes available
+- See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
 - Fixed missing `latest` tag on release images
 
 # 1.19.1
