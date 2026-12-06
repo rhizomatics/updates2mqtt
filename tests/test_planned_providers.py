@@ -18,7 +18,7 @@ from updates2mqtt.app import App
 from updates2mqtt.config import IncusConfig, NodeConfig, PodmanConfig
 from updates2mqtt.integrations.incus import IncusProvider
 from updates2mqtt.integrations.local_api import PlannedProvider, probe_unix_socket, unix_socket_path
-from updates2mqtt.integrations.podman import PodmanProvider
+from updates2mqtt.integrations.podman import PodmanProvider, is_rootless_socket
 
 INCUS_VERSION_BODY: dict[str, Any] = {"metadata": {"environment": {"server_version": "6.0.5"}}}
 INCUS_GUEST_BODY: dict[str, Any] = {
@@ -192,13 +192,37 @@ def test_incus_detected(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[s
 def test_podman_detected(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
     socket_path: Path = api_server("podman.sock", json.dumps(PODMAN_VERSION_BODY).encode())
     monkeypatch.setenv("CONTAINER_HOST", f"unix://{socket_path}")
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # so the socket counts as rootful
     uut = PodmanProvider(PodmanConfig(), NodeConfig())
     assert uut.detect()
     assert uut.diagnosis is not None
     assert uut.diagnosis == (
-        f"Podman 5.4.2 API found at {socket_path}. To use it through the Docker integration, "
+        f"Podman 5.4.2 API found at {socket_path}. To use it through the Docker integration, in beta, "
         f"set DOCKER_HOST=unix://{socket_path}, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/"
     )
+
+
+def test_podman_rootless_detected(
+    monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path], short_dir: Path
+) -> None:
+    """No DOCKER_HOST advice for rootless Podman, which isn't supported yet"""
+    socket_path: Path = api_server("podman.sock", json.dumps(PODMAN_VERSION_BODY).encode())
+    monkeypatch.setenv("CONTAINER_HOST", f"unix://{socket_path}")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short_dir))
+    uut = PodmanProvider(PodmanConfig(), NodeConfig())
+    assert uut.detect()
+    assert uut.diagnosis == (
+        f"Podman 5.4.2 API found at {socket_path}. Rootless Podman isn't supported yet, only rootful Podman, in beta, "
+        "see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/"
+    )
+
+
+def test_is_rootless_socket(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    assert not is_rootless_socket(Path("/run/podman/podman.sock"))
+    assert is_rootless_socket(Path("/run/user/1000/podman/podman.sock"))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/var/run/user-1000")
+    assert is_rootless_socket(Path("/var/run/user-1000/podman/podman.sock"))
 
 
 def test_podman_detected_unusable(monkeypatch: pytest.MonkeyPatch, short_dir: Path) -> None:
@@ -206,13 +230,15 @@ def test_podman_detected_unusable(monkeypatch: pytest.MonkeyPatch, short_dir: Pa
     stale: Path = short_dir / "podman.sock"
     stale.touch()
     monkeypatch.setenv("CONTAINER_HOST", f"unix://{stale}")
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # so the socket counts as rootful
     monkeypatch.setattr("updates2mqtt.integrations.local_api.PROBE_TIMEOUT", 1)
     uut = PodmanProvider(PodmanConfig(), NodeConfig())
     assert uut.detect()
     assert uut.diagnosis is not None
     assert uut.diagnosis.startswith(f"Podman API socket found at {stale}, but not answering")
     assert uut.diagnosis.endswith(
-        "Podman works through its Docker compatible API, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/"
+        "Rootful Podman works, in beta, through its Docker compatible API, "
+        "see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/"
     )
 
 
