@@ -7,6 +7,7 @@
 - Groundwork for Incus and Podman support
 - Looks for Docker, local Incus or Podman in that order if they are all enabled.
 - At present only logs that Podman or Incus discovered as expected, with the engine’s version in the log and the heartbeat.
+- Running inside an Incus instance, such as an OCI app container, where the host’s Incus API isn’t passed in, Incus is found from the guest API at `/dev/incus/sock`, and reported with the instance type and host, but no version
 - New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
 - Starts issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17).
 

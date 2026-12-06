@@ -315,20 +315,20 @@ Plain text, `online` or `offline`, the Home Assistant defaults for `payload_avai
 
 Published every `node.healthcheck.interval` seconds, 300 by default, while `node.healthcheck.enabled` is true. Not under `<topic_root>`, so it can be monitored separately.
 
-| Key                              | Type                    | Description                                                                     |
-| -------------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
-| `version`                        | string                  | Updates2MQTT version                                                            |
-| `node`                           | string                  | Node name                                                                       |
-| `heartbeat_raw`                  | number                  | Epoch seconds of this heartbeat                                                 |
-| `heartbeat_stamp`                | ISO 8601 string         | Time of this heartbeat, UTC                                                     |
-| `startup_stamp`                  | ISO 8601 string         | When Updates2MQTT started                                                       |
-| `last_scan_stamp`                | ISO 8601 string or null | When the last scan ran                                                          |
-| `scan_count`                     | integer                 | Scans since startup, not counting scans skipped while a provider is unavailable |
-| `providers`                      | object                  | Status of each enabled provider, keyed by provider, e.g. `docker`               |
-| `providers.<provider>.available` | boolean                 | False while the provider can’t reach what it scans, e.g. no Docker daemon       |
-| `providers.<provider>.diagnosis` | string or null          | Why the provider is unavailable, and what to do about it                        |
-| `providers.<provider>.api`       | string                  | `incus` and `podman` only: the local API socket found                           |
-| `providers.<provider>.version`   | string or null          | `incus` and `podman` only: the engine version its API reported                  |
+| Key                              | Type                    | Description                                                                                                                                   |
+| -------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                        | string                  | Updates2MQTT version                                                                                                                          |
+| `node`                           | string                  | Node name                                                                                                                                     |
+| `heartbeat_raw`                  | number                  | Epoch seconds of this heartbeat                                                                                                               |
+| `heartbeat_stamp`                | ISO 8601 string         | Time of this heartbeat, UTC                                                                                                                   |
+| `startup_stamp`                  | ISO 8601 string         | When Updates2MQTT started                                                                                                                     |
+| `last_scan_stamp`                | ISO 8601 string or null | When the last scan ran                                                                                                                        |
+| `scan_count`                     | integer                 | Scans since startup, not counting scans skipped while a provider is unavailable                                                               |
+| `providers`                      | object                  | Status of each enabled provider, keyed by provider, e.g. `docker`                                                                             |
+| `providers.<provider>.available` | boolean                 | False while the provider can’t reach what it scans, e.g. no Docker daemon                                                                     |
+| `providers.<provider>.diagnosis` | string or null          | Why the provider is unavailable, and what to do about it                                                                                      |
+| `providers.<provider>.api`       | string                  | `incus` and `podman` only: the local API socket found, which for `incus` running inside an Incus instance is the guest API, `/dev/incus/sock` |
+| `providers.<provider>.version`   | string or null          | `incus` and `podman` only: the engine version its API reported                                                                                |
 
 `incus` and `podman` are only listed when their local API was found at startup. They aren’t supported yet, so are always unavailable, with a diagnosis saying where the API was found and that support is planned. By default they’re only looked for when Docker is disabled or unavailable, see the `incus` and `podman` blocks in the [Configuration Reference](https://updates2mqtt.rhizomatics.org.uk/developer/configuration_reference/#incus-and-podman).
 
