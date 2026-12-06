@@ -339,7 +339,7 @@ Published every `node.healthcheck.interval` seconds, 300 by default, while
 | `providers`       | object          | Status of each enabled provider, keyed by provider, e.g. `docker` |
 | `providers.<provider>.available` | boolean | False while the provider can't reach what it scans, e.g. no Docker daemon |
 | `providers.<provider>.diagnosis` | string or null | Why the provider is unavailable, and what to do about it |
-| `providers.<provider>.api` | string | `incus` and `podman` only: the local API socket found |
+| `providers.<provider>.api` | string | `incus` and `podman` only: the local API socket found, which for `incus` running inside an Incus instance is the guest API, `/dev/incus/sock` |
 | `providers.<provider>.version` | string or null | `incus` and `podman` only: the engine version its API reported |
 
 `incus` and `podman` are only listed when their local API was found at startup. They aren't
