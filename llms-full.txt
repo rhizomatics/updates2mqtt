@@ -239,7 +239,7 @@ See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/config
 
 ### Podman
 
-Updates2MQTT works on Podman hosts through Podman’s Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md).
+Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md). Rootless Podman isn’t supported yet.
 
 # What’s New
 
@@ -247,11 +247,11 @@ Updates2MQTT works on Podman hosts through Podman’s Docker compatible API, see
 
 ## ✨ Enhancements
 
-- **Podman, in beta**: containers on Podman hosts are checked and updated through Podman’s Docker compatible API, using the existing Docker integration. See the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
+- **Podman, in beta, rootful only**: rootless Podman isn’t supported yet. Containers on rootful Podman hosts are checked and updated through Podman’s Docker compatible API, using the existing Docker integration. See the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
 - Install types that work: Updates2MQTT as a container, with Podman’s socket mounted in place of Docker’s, or on the host, with the `podman-docker` package, or with `DOCKER_HOST` set to Podman’s socket and `compose_version: v1`
 - Only containers managed by compose are updated. Containers started with `podman run`, or by Quadlet or systemd units, are checked for updates, but can’t be recreated
-- Tested only with rootful Podman 5.4.2 and `docker-compose` 2.26 on Debian 13. Rootless Podman, `podman-compose`, SELinux hosts, and Updates2MQTT updating its own container on Podman are untested
-- When Docker can’t be reached but Podman’s socket is found, the log and heartbeat give the `DOCKER_HOST` setting that would use it
+- Tested only with rootful Podman 5.4.2 and `docker-compose` 2.26 on Debian 13. `podman-compose`, SELinux hosts, and Updates2MQTT updating its own container on Podman are untested
+- When Docker can’t be reached but rootful Podman’s socket is found, the log and heartbeat give the `DOCKER_HOST` setting that would use it. A rootless Podman socket is reported as not supported yet
 - **Incus, not supported**: Updates2MQTT only confirms that Incus is there. Nothing in Incus is scanned or updated. See [#230](https://github.com/rhizomatics/updates2mqtt/issues/230)
 - When Docker can’t be reached, a local Incus API is reported in the log and heartbeat, with its version
 - Running inside an Incus instance, such as an OCI app container, where the host’s Incus API isn’t passed in, the instance’s guest API at `/dev/incus/sock` is reported instead, with the instance type and host, but no version
@@ -272,7 +272,7 @@ Updates2MQTT works on Podman hosts through Podman’s Docker compatible API, see
 
 ## 📚 Documentation
 
-- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page for the Podman beta: setting up as a container or installed on the host, what’s been tested, and limitations
+- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page for the rootful Podman beta: setting up as a container or installed on the host, what’s been tested, and limitations
 
 # 1.19.1
 
@@ -2397,11 +2397,11 @@ The image will still be pulled when *Update* is pressed in Home Assistant, so a 
 
 # Podman
 
-Updates2MQTT works with [Podman](https://podman.io) through Podman’s Docker compatible API, using the same Docker integration as on a Docker host. Updates are found, pulled and applied with compose the same way, and show up in Home Assistant as Docker images.
+Updates2MQTT works with rootful [Podman](https://podman.io), where Podman runs as root, through Podman’s Docker compatible API, using the same Docker integration as on a Docker host. **Rootless Podman isn’t supported yet.** Updates are found, pulled and applied with compose the same way, and show up in Home Assistant as Docker images.
 
-Beta from v1.20.0
+Beta from v1.20.0, rootful Podman only
 
-Podman support is in beta. It has only been tested with rootful Podman on Debian 13, and only containers managed by compose are updated, see [What’s Tested](#whats-tested) and [Limitations](#limitations). Feedback is welcome on issue [#17](https://github.com/rhizomatics/updates2mqtt/issues/17), where support of Podman’s own is planned.
+Only rootful Podman is supported so far. Rootless Podman, a common reason to choose Podman over Docker, isn’t supported yet. Support is in beta, tested only on Debian 13, and only containers managed by compose are updated, see [What’s Tested](#whats-tested) and [Limitations](#limitations). Feedback is welcome on issue [#17](https://github.com/rhizomatics/updates2mqtt/issues/17), where rootless Podman, and support of Podman’s own, are planned.
 
 ## Enable Podman’s API Socket
 
@@ -2461,19 +2461,20 @@ Tested on Debian 13 with its own packages: Podman 5.4.2 rootful, and `docker-com
 
 Not tested yet, so may need more work:
 
-- **Rootless Podman**: enabled with `systemctl --user enable --now podman.socket`, and its socket is at `/run/user/<uid>/podman/podman.sock`. It may work the same way with that path in place of `/run/podman/podman.sock`
 - **`podman-compose`** as the compose provider, rather than `docker-compose`
 - **SELinux hosts**, such as Fedora and RHEL, where mounting the socket into a container may need extra options
 - **Updates2MQTT updating its own container**, which starts a helper container, see [Updating Updates2MQTT Itself](https://updates2mqtt.rhizomatics.org.uk/installation/#updating-updates2mqtt-itself)
 
 ## Limitations
 
+- **Rootless Podman isn’t supported yet.** Rootless Podman serves its API from `/run/user/<uid>/podman/podman.sock`, enabled with `systemctl --user enable --now podman.socket`. Pointing Updates2MQTT at it hasn’t been tested, and isn’t expected to work fully, so if Updates2MQTT finds a rootless socket, it says rootless isn’t supported yet rather than how to use it. Follow [#17](https://github.com/rhizomatics/updates2mqtt/issues/17) for progress
+
 - Updates are only applied to containers managed by compose. Containers started with `podman run`, or by Quadlet and systemd units, are listed and checked for updates, but can’t be recreated, so show `can_restart` as `false`. Podman’s own `podman auto-update` covers Quadlet containers
 
-- If Updates2MQTT can’t reach Docker but finds Podman’s socket, Podman is there, but Updates2MQTT isn’t set up to use it. It logs where the socket is, with the `DOCKER_HOST` setting that would use it, and a link to this page, and adds the same to the `providers` section of the [heartbeat](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic), for example:
+- If Updates2MQTT can’t reach Docker but finds rootful Podman’s socket, Podman is there, but Updates2MQTT isn’t set up to use it. It logs where the socket is, with the `DOCKER_HOST` setting that would use it, and a link to this page, and adds the same to the `providers` section of the [heartbeat](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic), for example:
 
   ```text
-  Podman 5.4.2 API found at /run/podman/podman.sock. To use it through the Docker integration, set DOCKER_HOST=unix:///run/podman/podman.sock, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/
+  Podman 5.4.2 API found at /run/podman/podman.sock. To use it through the Docker integration, in beta, set DOCKER_HOST=unix:///run/podman/podman.sock, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/
   ```
 
   The `podman` block in the config file only controls that check, see the [Configuration Reference](https://updates2mqtt.rhizomatics.org.uk/developer/configuration_reference/#incus-and-podman)
@@ -3407,7 +3408,7 @@ If the `updates2mqtt` container is not running as root, then ensure that the use
 
 If Docker can’t be reached, a warning in the log says why, such as no socket mounted or no permission to use it, and what to do. Updates2MQTT keeps running and tries again on each scan. The same diagnosis is in the `providers` section of the [heartbeat](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic). If the host has no Docker, set `enabled: false` in the `docker` block.
 
-Incus isn’t supported yet, see issue [#230](https://github.com/rhizomatics/updates2mqtt/issues/230). Podman works, in beta, through its Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md), and support of its own is planned in [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or can’t be reached, Updates2MQTT looks for their local API sockets, and if it finds one, says so in the log and the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to look even when Docker is there.
+Incus isn’t supported yet, see issue [#230](https://github.com/rhizomatics/updates2mqtt/issues/230). Rootful Podman works, in beta, through its Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md), but rootless Podman isn’t supported yet. Rootless Podman and support of its own is planned in [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or can’t be reached, Updates2MQTT looks for their local API sockets, and if it finds one, says so in the log and the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to look even when Docker is there.
 
 Running inside an Incus instance, such as an OCI app container, the host’s Incus API socket isn’t there unless passed in as a device. The Incus guest API at `/dev/incus/sock` is, so that’s reported instead, with the instance type and the host it’s running on.
 

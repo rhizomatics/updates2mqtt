@@ -93,4 +93,4 @@ See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/config
 
 ### Podman
 
-Updates2MQTT works on Podman hosts through Podman’s Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md).
+Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md). Rootless Podman isn’t supported yet.
