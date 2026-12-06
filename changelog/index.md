@@ -1,5 +1,16 @@
 # What’s New
 
+# Unreleased
+
+## 🐞 Bug Fixes
+
+- With Docker enabled, which it is by default, but no Docker daemon to reach, such as an Incus host or a container without the Docker socket mounted, the app no longer exits with a stack trace. It logs a warning saying why Docker can’t be reached and what to do about it, keeps running, and connects to Docker on a later scan once it’s there
+- Entities already published for Docker containers are kept while Docker is unavailable, rather than removed by the scan that found nothing
+
+## 📝 Other changes
+
+- The heartbeat message has a `providers` section, showing whether Docker is available, with the diagnosis when it isn’t, and is published as soon as that changes. See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
+
 # 1.19.1
 
 ## 🔒 Security

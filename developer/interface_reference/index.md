@@ -315,15 +315,20 @@ Plain text, `online` or `offline`, the Home Assistant defaults for `payload_avai
 
 Published every `node.healthcheck.interval` seconds, 300 by default, while `node.healthcheck.enabled` is true. Not under `<topic_root>`, so it can be monitored separately.
 
-| Key               | Type                    | Description                     |
-| ----------------- | ----------------------- | ------------------------------- |
-| `version`         | string                  | Updates2MQTT version            |
-| `node`            | string                  | Node name                       |
-| `heartbeat_raw`   | number                  | Epoch seconds of this heartbeat |
-| `heartbeat_stamp` | ISO 8601 string         | Time of this heartbeat, UTC     |
-| `startup_stamp`   | ISO 8601 string         | When Updates2MQTT started       |
-| `last_scan_stamp` | ISO 8601 string or null | When the last scan ran          |
-| `scan_count`      | integer                 | Scans since startup             |
+| Key                              | Type                    | Description                                                                     |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `version`                        | string                  | Updates2MQTT version                                                            |
+| `node`                           | string                  | Node name                                                                       |
+| `heartbeat_raw`                  | number                  | Epoch seconds of this heartbeat                                                 |
+| `heartbeat_stamp`                | ISO 8601 string         | Time of this heartbeat, UTC                                                     |
+| `startup_stamp`                  | ISO 8601 string         | When Updates2MQTT started                                                       |
+| `last_scan_stamp`                | ISO 8601 string or null | When the last scan ran                                                          |
+| `scan_count`                     | integer                 | Scans since startup, not counting scans skipped while a provider is unavailable |
+| `providers`                      | object                  | Status of each enabled provider, keyed by provider, e.g. `docker`               |
+| `providers.<provider>.available` | boolean                 | False while the provider can’t reach what it scans, e.g. no Docker daemon       |
+| `providers.<provider>.diagnosis` | string or null          | Why the provider is unavailable, and what to do about it                        |
+
+Also published as soon as a provider becomes unavailable, or available again, rather than waiting for the next interval. While a provider is unavailable its scans are skipped, and the entities it published before are left in place rather than removed.
 
 Example: node dockernuc
 
@@ -335,6 +340,29 @@ Example: node dockernuc
   "heartbeat_stamp": "2026-11-20T12:00:04.510000+00:00",
   "startup_stamp": "2026-11-20T09:00:00.120000+00:00",
   "last_scan_stamp": "2026-11-20T12:00:04.200000+00:00",
-  "scan_count": 2
+  "scan_count": 2,
+  "providers": {
+    "docker": {"available": true, "diagnosis": null}
+  }
+}
+```
+
+Example: Docker enabled, but no Docker socket mounted
+
+```json
+{
+  "version": "1.19.0",
+  "node": "incushost",
+  "heartbeat_raw": 1795165204.51,
+  "heartbeat_stamp": "2026-11-20T12:00:04.510000+00:00",
+  "startup_stamp": "2026-11-20T09:00:00.120000+00:00",
+  "last_scan_stamp": "2026-11-20T12:00:04.200000+00:00",
+  "scan_count": 0,
+  "providers": {
+    "docker": {
+      "available": false,
+      "diagnosis": "No Docker socket at /var/run/docker.sock: if running in a container, mount the host's socket as a volume, or set DOCKER_HOST to where the Docker API is, or set `docker: enabled: false` in config if this host has no Docker"
+    }
+  }
 }
 ```

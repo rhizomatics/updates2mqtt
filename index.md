@@ -46,7 +46,7 @@ Once a container has been recreated with its new image, the old image can option
 
 ## Heartbeat
 
-A heartbeat JSON payload is optionally published periodically to a configurable MQTT topic, defaulting to `healthcheck/{node_name}/updates2mqtt`. It contains the current version of Updates2MQTT, the node name, a timestamp, and some basic stats.
+A heartbeat JSON payload is optionally published periodically to a configurable MQTT topic, defaulting to `healthcheck/{node_name}/updates2mqtt`. It contains the current version of Updates2MQTT, the node name, a timestamp, some basic stats, and whether Docker can be reached, with the reason when it can’t.
 
 ## Availability
 
