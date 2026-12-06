@@ -239,11 +239,15 @@ See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/config
 
 # What’s New
 
-# Unreleased
+# 1.19.2
 
 ## ✨ Enhancements
 
-- Groundwork for Incus and Podman support, which is planned, see [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or unavailable, Updates2MQTT looks for a local Incus or Podman API socket and, if it finds one, reports it and the engine’s version in the log and the heartbeat. New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
+- Groundwork for Incus and Podman support
+- Looks for Docker, local Incus or Podman in that order if they are all enabled.
+- At present only logs that Podman or Incus discovered as expected, with the engine’s version in the log and the heartbeat.
+- New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
+- Starts issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17).
 
 ## 🐞 Bug Fixes
 
@@ -253,6 +257,7 @@ See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/config
 ## 📝 Other changes
 
 - The heartbeat message has a `providers` section, showing whether Docker is available, with the diagnosis when it isn’t, and is published as soon as that changes. See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
+- Fixed missing `latest` tag on release images
 
 # 1.19.1
 
