@@ -264,6 +264,17 @@ class ReleaseProvider:
         self.stopped = Event()
         # strong references, as the event loop only keeps weak ones to tasks
         self.background_tasks: set[asyncio.Task[Any]] = set()
+        # why the provider can't reach what it scans, e.g. no Docker daemon, or None while it can
+        self.diagnosis: str | None = None
+
+    @property
+    def available(self) -> bool:
+        """False while the provider can't reach what it scans, so it has nothing to scan or update"""
+        return self.diagnosis is None
+
+    def status(self) -> dict[str, Any]:
+        """Summary for the node's heartbeat"""
+        return {"available": self.available, "diagnosis": self.diagnosis}
 
     def initialize(self) -> None:
         """Initialize any loops or background tasks, make any startup API calls"""

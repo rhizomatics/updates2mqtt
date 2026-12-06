@@ -279,6 +279,33 @@ class ContainerCustomization:
                 )
 
 
+DEFAULT_DOCKER_HOST = "unix:///var/run/docker.sock"
+
+
+class DockerUnavailableError(docker.errors.DockerException):
+    """The Docker daemon can't be reached, so there's nothing to scan or update"""
+
+
+def diagnose_docker_connection(error: Exception, docker_host: str | None = None) -> str:
+    """Explain why the Docker daemon couldn't be reached, and what to do about it, without a stack trace"""
+    host: str = docker_host or os.environ.get("DOCKER_HOST") or DEFAULT_DOCKER_HOST
+    disable_hint = "or set `docker: enabled: false` in config if this host has no Docker"
+    if host.startswith("unix://"):
+        socket_path = Path(host.removeprefix("unix://"))
+        if not socket_path.exists():
+            return (
+                f"No Docker socket at {socket_path}: if running in a container, mount the host's socket as a volume, "
+                f"or set DOCKER_HOST to where the Docker API is, {disable_hint}"
+            )
+        if not os.access(socket_path, os.R_OK | os.W_OK):
+            return (
+                f"No permission to use the Docker socket at {socket_path}: run as root or as a member of the socket's group "
+                f"(gid {socket_path.stat().st_gid}), {disable_hint}"
+            )
+        return f"Docker socket at {socket_path} not answering, is the Docker daemon running? ({error})"
+    return f"Unable to reach the Docker API at {host}, is the Docker daemon running and reachable? ({error})"
+
+
 class DockerProvider(ReleaseProvider):
     def __init__(
         self,
@@ -290,7 +317,7 @@ class DockerProvider(ReleaseProvider):
         release_history: ReleaseHistory | None = None,
     ) -> None:
         super().__init__(node_cfg, "docker")
-        self.client: docker.DockerClient = docker.from_env()
+        self._client: docker.DockerClient | None = None
         self.cfg: DockerConfig = cfg
         # first sightings of each digest, in memory only unless given a persistent one
         self.release_history: ReleaseHistory = release_history or ReleaseHistory()
@@ -321,7 +348,7 @@ class DockerProvider(ReleaseProvider):
             DefaultPackageEnricher(self.cfg),
         ]
         self.docker_client_image_lookup = DockerClientVersionLookup(
-            self.client, self.throttler, self.cfg.registry, self.cfg.default_api_backoff
+            None, self.throttler, self.cfg.registry, self.cfg.default_api_backoff
         )
         self.registry_image_lookup = ContainerDistributionAPIVersionLookup(self.throttler, self.cfg.registry)
         self.release_enricher = SourceReleaseEnricher()
@@ -330,11 +357,49 @@ class DockerProvider(ReleaseProvider):
         else:
             self.github_enricher = None
         self.local_info_builder = LocalContainerInfo()
+        self.connect()
+
+    @property
+    def client(self) -> docker.DockerClient:
+        if self._client is None:
+            raise DockerUnavailableError(self.diagnosis or "Docker daemon not connected")
+        return self._client
+
+    def connect(self) -> bool:
+        """Connect to the Docker daemon if not already, so a daemon started, or a socket mounted, later is picked up
+
+        Logs a warning with a diagnosis, rather than a stack trace, when the daemon can't be reached, and only
+        when that changes, as this is retried on every scan
+        """
+        if self._client is not None:
+            return True
+        try:
+            client: docker.DockerClient = docker.from_env()
+        except docker.errors.DockerException as e:
+            diagnosis: str = diagnose_docker_connection(e)
+            if diagnosis != self.diagnosis:
+                self.log.warning("Docker unavailable, containers not scanned: %s", diagnosis)
+            self.diagnosis = diagnosis
+            return False
+        if self.diagnosis is not None:
+            self.log.info("Docker now available")
+        self._client = client
+        self.docker_client_image_lookup.client = client
+        self.diagnosis = None
+        return True
+
+    def disconnected(self, error: Exception) -> None:
+        """The daemon stopped answering, e.g. restarted or the socket went away, so reconnect on the next scan"""
+        self._client = None
+        self.docker_client_image_lookup.client = None
+        self.diagnosis = diagnose_docker_connection(error)
+        self.log.warning("Docker connection lost, containers not scanned: %s", self.diagnosis)
 
     def initialize(self) -> None:
         for enricher in self.pkg_enrichers:
             enricher.initialize()
-        self.clean_self_bounce_helpers()
+        if self.available:
+            self.clean_self_bounce_helpers()
 
     def close(self) -> None:
         self.registry_image_lookup.close()
@@ -1080,7 +1145,17 @@ class DockerProvider(ReleaseProvider):
         results: int = 0
         throttled: int = 0
 
-        targets: list[Container] = await asyncio.to_thread(self.client.containers.list)
+        if not await asyncio.to_thread(self.connect):
+            logger.info("Skipping scan, Docker unavailable", diagnosis=self.diagnosis)
+            return
+        try:
+            targets: list[Container] = await asyncio.to_thread(self.client.containers.list)
+        except docker.errors.APIError:
+            raise
+        except (docker.errors.DockerException, OSError) as e:
+            # not an API error, so the daemon itself couldn't be reached, e.g. a requests ConnectionError
+            self.disconnected(e)
+            return
         if shuffle:
             random.shuffle(targets)
         logger.debug("Starting scanning %s containers", len(targets))
@@ -1125,6 +1200,8 @@ class DockerProvider(ReleaseProvider):
             elif self.is_self_bouncing():
                 # this container is about to be replaced, which would kill the update part way through
                 logger.warning("Self update pending, command ignored")
+            elif not self.available:
+                logger.warning("Docker unavailable, command ignored", diagnosis=self.diagnosis)
             elif discovery.can_update:
                 rediscovery: Discovery | None = None
                 # shown as installing while queued for a free update slot

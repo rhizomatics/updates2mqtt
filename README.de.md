@@ -66,7 +66,7 @@ Nachdem ein Container mit seinem neuen Image neu erstellt wurde, kann das alte I
 
 ## Heartbeat
 
-Ein Heartbeat-JSON-Payload wird optional regelmäßig an ein konfigurierbares MQTT-Topic veröffentlicht, standardmäßig `healthcheck/{node_name}/updates2mqtt`. Es enthält die aktuelle Version von Updates2MQTT, den Node-Namen, einen Zeitstempel und einige grundlegende Statistiken.
+Ein Heartbeat-JSON-Payload wird optional regelmäßig an ein konfigurierbares MQTT-Topic veröffentlicht, standardmäßig `healthcheck/{node_name}/updates2mqtt`. Es enthält die aktuelle Version von Updates2MQTT, den Node-Namen, einen Zeitstempel, einige grundlegende Statistiken und ob Docker erreichbar ist, mit dem Grund, falls nicht.
 
 ## Verfügbarkeit
 

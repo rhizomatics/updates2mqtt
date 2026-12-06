@@ -127,15 +127,23 @@ class App:
             slog = log.bind(source_type=scanner.source_type, session=session)
             if self.stopped.is_set():
                 break
+            was_available: bool = scanner.available
             slog.info("Scanning ...")
             async for discovery in scanner.scan(session):
                 await self.on_discovery(discovery)
             if self.stopped.is_set():
                 slog.debug("Breaking scan loop on stopped event")
                 break
-            await self.publisher.clean_topics(scanner)
-            self.scan_count += 1
-            slog.info(f"Scan #{self.scan_count} complete")
+            if scanner.available:
+                await self.publisher.clean_topics(scanner)
+                self.scan_count += 1
+                slog.info(f"Scan #{self.scan_count} complete")
+            else:
+                # nothing was discovered, so cleaning would remove every entity this provider published
+                slog.info("Scan skipped, provider unavailable, keeping its published entities")
+            if scanner.available != was_available and self.cfg.node.healthcheck.enabled:
+                # report the change now rather than at the next heartbeat
+                await self.heartbeat()
         self.last_scan_timestamp = datetime.now(UTC).isoformat()
 
     async def main_loop(self) -> int:
@@ -292,6 +300,8 @@ class App:
                 "startup_stamp": self.startup_timestamp,
                 "last_scan_stamp": self.last_scan_timestamp,
                 "scan_count": self.scan_count,
+                # e.g. {"docker": {"available": false, "diagnosis": "No Docker socket at ..."}}
+                "providers": {scanner.source_type: scanner.status() for scanner in self.scanners},
             }
             # worker thread, as waiting for the broker's acknowledgement blocks
             if await asyncio.to_thread(self.publisher.publish_confirmed, self.heartbeat_topic, payload):

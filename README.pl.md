@@ -66,7 +66,7 @@ Po ponownym utworzeniu kontenera z nowym obrazem stary obraz można opcjonalnie 
 
 ## Heartbeat
 
-Ładunek JSON heartbeat jest opcjonalnie publikowany okresowo do konfigurowalnego tematu MQTT, domyślnie `healthcheck/{node_name}/updates2mqtt`. Zawiera bieżącą wersję Updates2MQTT, nazwę węzła, znacznik czasu i podstawowe statystyki.
+Ładunek JSON heartbeat jest opcjonalnie publikowany okresowo do konfigurowalnego tematu MQTT, domyślnie `healthcheck/{node_name}/updates2mqtt`. Zawiera bieżącą wersję Updates2MQTT, nazwę węzła, znacznik czasu, podstawowe statystyki oraz informację, czy Docker jest osiągalny, wraz z przyczyną, jeśli nie jest.
 
 ## Dostępność
 
