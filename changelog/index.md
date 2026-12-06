@@ -4,6 +4,10 @@
 
 ## ✨ Enhancements
 
+- First steps towards Incus and Podman support
+- Detects environment, and confirms accessible - for both new platforms
+- Podman rootful implemented immediately since it already works with docker API client
+- Podman rootless and Incus OCI to follow in future releases
 - **Podman, in beta, rootful only**: rootless Podman isn’t supported yet. Containers on rootful Podman hosts are checked and updated through Podman’s Docker compatible API, using the existing Docker integration. See the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
 - Install types that work: Updates2MQTT as a container, with Podman’s socket mounted in place of Docker’s, or on the host, with the `podman-docker` package, or with `DOCKER_HOST` set to Podman’s socket and `compose_version: v1`
 - Only containers managed by compose are updated. Containers started with `podman run`, or by Quadlet or systemd units, are checked for updates, but can’t be recreated
