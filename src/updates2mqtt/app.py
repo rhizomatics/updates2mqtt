@@ -21,6 +21,9 @@ from updates2mqtt.model import Discovery, ReleaseProvider
 
 from .config import Config, PublishPolicy, UpdatePolicy, load_app_config
 from .integrations.docker import DockerProvider
+from .integrations.incus import IncusProvider
+from .integrations.local_api import PlannedProvider
+from .integrations.podman import PodmanProvider
 from .mqtt import MqttPublisher
 from .supply_chain import ReleaseHistory
 
@@ -106,6 +109,8 @@ class App:
                     release_history=ReleaseHistory(RELEASE_HISTORY_FILE),
                 )
             )
+        # found, but not supported yet, so only reported in the heartbeat, not scanned
+        self.planned_providers: list[PlannedProvider] = self.detect_planned_providers()
         self.stopped = Event()
         self.exit_code: int = 0
         self.main_task: asyncio.Task[Any] | None = None
@@ -120,6 +125,22 @@ class App:
             scan_interval=self.cfg.scan_interval,
             heartbeat_topic=self.heartbeat_topic,
         )
+
+    def detect_planned_providers(self) -> list[PlannedProvider]:
+        """Look for container engines not supported yet, unless disabled, by default only if Docker isn't there"""
+        docker_found: bool = any(scanner.source_type == "docker" and scanner.available for scanner in self.scanners)
+        found: list[PlannedProvider] = []
+        candidates: list[tuple[bool | None, Callable[[], PlannedProvider]]] = [
+            (self.cfg.incus.enabled, lambda: IncusProvider(self.cfg.incus, self.cfg.node)),
+            (self.cfg.podman.enabled, lambda: PodmanProvider(self.cfg.podman, self.cfg.node)),
+        ]
+        for enabled, provider in candidates:
+            if enabled is False or (enabled is None and docker_found):
+                continue
+            planned: PlannedProvider = provider()
+            if planned.detect():
+                found.append(planned)
+        return found
 
     async def scan(self) -> None:
         session = uuid.uuid4().hex
@@ -301,7 +322,9 @@ class App:
                 "last_scan_stamp": self.last_scan_timestamp,
                 "scan_count": self.scan_count,
                 # e.g. {"docker": {"available": false, "diagnosis": "No Docker socket at ..."}}
-                "providers": {scanner.source_type: scanner.status() for scanner in self.scanners},
+                "providers": {
+                    provider.source_type: provider.status() for provider in [*self.scanners, *self.planned_providers]
+                },
             }
             # worker thread, as waiting for the broker's acknowledgement blocks
             if await asyncio.to_thread(self.publisher.publish_confirmed, self.heartbeat_topic, payload):

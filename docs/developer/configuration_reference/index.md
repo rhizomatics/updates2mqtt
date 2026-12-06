@@ -32,3 +32,13 @@ marks a mandatory value. Nested blocks default to the defaults of their own clas
 ## GitHub
 
 ::: updates2mqtt.config.GitHubConfig
+
+## Incus and Podman
+
+Not supported yet. With `enabled` unset, the default, each is only looked for when Docker is
+disabled or unavailable at startup, and if its local API is found, that's reported in the log and
+the heartbeat with a note that support is planned.
+
+::: updates2mqtt.config.IncusConfig
+
+::: updates2mqtt.config.PodmanConfig

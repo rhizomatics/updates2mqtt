@@ -339,6 +339,13 @@ Published every `node.healthcheck.interval` seconds, 300 by default, while
 | `providers`       | object          | Status of each enabled provider, keyed by provider, e.g. `docker` |
 | `providers.<provider>.available` | boolean | False while the provider can't reach what it scans, e.g. no Docker daemon |
 | `providers.<provider>.diagnosis` | string or null | Why the provider is unavailable, and what to do about it |
+| `providers.<provider>.api` | string | `incus` and `podman` only: the local API socket found |
+| `providers.<provider>.version` | string or null | `incus` and `podman` only: the engine version its API reported |
+
+`incus` and `podman` are only listed when their local API was found at startup. They aren't
+supported yet, so are always unavailable, with a diagnosis saying where the API was found and that
+support is planned. By default they're only looked for when Docker is disabled or unavailable, see
+the `incus` and `podman` blocks in the [Configuration Reference](configuration_reference/index.md#incus-and-podman).
 
 Also published as soon as a provider becomes unavailable, or available again, rather than waiting
 for the next interval. While a provider is unavailable its scans are skipped, and the entities it
@@ -372,6 +379,12 @@ published before are left in place rather than removed.
     "docker": {
       "available": false,
       "diagnosis": "No Docker socket at /var/run/docker.sock: if running in a container, mount the host's socket as a volume, or set DOCKER_HOST to where the Docker API is, or set `docker: enabled: false` in config if this host has no Docker"
+    },
+    "incus": {
+      "available": false,
+      "diagnosis": "Incus 6.0.5 API found at /var/lib/incus/unix.socket. Incus isn't supported yet, support is planned, see https://github.com/rhizomatics/updates2mqtt/issues/230",
+      "api": "/var/lib/incus/unix.socket",
+      "version": "6.0.5"
     }
   }
 }

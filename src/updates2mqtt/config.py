@@ -294,6 +294,24 @@ class DockerConfig:
 
 
 @dataclass
+class IncusConfig:
+    """Incus, the `incus` block. Not supported yet, see https://github.com/rhizomatics/updates2mqtt/issues/230"""
+
+    enabled: bool | None = None
+    """Check for a local Incus API, and report it in the log and heartbeat if found.
+    Unset to check only when Docker is disabled or unavailable, `false` never to check"""
+
+
+@dataclass
+class PodmanConfig:
+    """Podman, the `podman` block. Not supported yet, see https://github.com/rhizomatics/updates2mqtt/issues/17"""
+
+    enabled: bool | None = None
+    """Check for a local Podman API, and report it in the log and heartbeat if found.
+    Unset to check only when Docker is disabled or unavailable, `false` never to check"""
+
+
+@dataclass
 class HomeAssistantDiscoveryConfig:
     """Home Assistant MQTT discovery, the `homeassistant.discovery` block"""
 
@@ -380,6 +398,10 @@ class Config:
     """Home Assistant integration"""
     docker: DockerConfig = field(default_factory=DockerConfig)
     """Docker containers"""
+    incus: IncusConfig = field(default_factory=IncusConfig)
+    """Incus, support planned"""
+    podman: PodmanConfig = field(default_factory=PodmanConfig)
+    """Podman, support planned"""
     github: GitHubConfig = field(default_factory=GitHubConfig)
     """GitHub API access"""
     scan_interval: int = 60 * 60 * 3
