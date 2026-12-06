@@ -93,6 +93,9 @@ def app_with_mocked_external_dependencies(
 ) -> App:
     cfg: DictConfig = OmegaConf.structured(Config)
     cfg.node.healthcheck.heartbeat_file = str(tmp_path / "updates2mqtt.heartbeat")
+    # so a test host's own Incus or Podman socket isn't found
+    cfg.incus.enabled = False
+    cfg.podman.enabled = False
     monkeypatch.setattr(updates2mqtt.app, "load_app_config", lambda *_args, **__kwargs: cfg)
     monkeypatch.setattr(updates2mqtt.app, "DockerProvider", mock_provider_class)
     monkeypatch.setattr(updates2mqtt.app, "MqttPublisher", mock_publisher_class)
