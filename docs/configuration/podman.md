@@ -7,8 +7,11 @@ Updates2MQTT works with [Podman](https://podman.io) through Podman's Docker comp
 same Docker integration as on a Docker host. Updates are found, pulled and applied with compose the
 same way, and show up in Home Assistant as Docker images.
 
-Podman support of its own is planned, see issue [#17](https://github.com/rhizomatics/updates2mqtt/issues/17).
-This page covers what works now.
+!!! info "Beta from v1.20.0"
+    Podman support is in beta. It has only been tested with rootful Podman on Debian 13, and only
+    containers managed by compose are updated, see [What's Tested](#whats-tested) and
+    [Limitations](#limitations). Feedback is welcome on issue
+    [#17](https://github.com/rhizomatics/updates2mqtt/issues/17), where support of Podman's own is planned.
 
 ## Enable Podman's API Socket
 
