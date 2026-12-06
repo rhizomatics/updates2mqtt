@@ -103,9 +103,13 @@ class PlannedProvider(ReleaseProvider):
         if found is None:
             self.diagnosis = f"No {self.product} API found"
             return False
-        self.diagnosis = f"{found}. {self.product} isn't supported yet, support is planned, see {self.issue_url}"
+        self.diagnosis = f"{found}. {self.next_step()}"
         self.log.info(self.diagnosis)
         return True
+
+    def next_step(self) -> str:
+        """What to do about the engine having been found, added to the diagnosis"""
+        return f"{self.product} isn't supported yet, support is planned, see {self.issue_url}"
 
     def status(self) -> dict[str, Any]:
         status: dict[str, Any] = super().status()

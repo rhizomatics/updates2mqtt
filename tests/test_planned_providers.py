@@ -195,8 +195,25 @@ def test_podman_detected(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[
     uut = PodmanProvider(PodmanConfig(), NodeConfig())
     assert uut.detect()
     assert uut.diagnosis is not None
-    assert uut.diagnosis.startswith(f"Podman 5.4.2 API found at {socket_path}. Podman isn't supported yet")
-    assert uut.diagnosis.endswith("issues/17")
+    assert uut.diagnosis == (
+        f"Podman 5.4.2 API found at {socket_path}. To use it through the Docker integration, "
+        f"set DOCKER_HOST=unix://{socket_path}, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/"
+    )
+
+
+def test_podman_detected_unusable(monkeypatch: pytest.MonkeyPatch, short_dir: Path) -> None:
+    """No DOCKER_HOST advice for a socket that can't be used as it is"""
+    stale: Path = short_dir / "podman.sock"
+    stale.touch()
+    monkeypatch.setenv("CONTAINER_HOST", f"unix://{stale}")
+    monkeypatch.setattr("updates2mqtt.integrations.local_api.PROBE_TIMEOUT", 1)
+    uut = PodmanProvider(PodmanConfig(), NodeConfig())
+    assert uut.detect()
+    assert uut.diagnosis is not None
+    assert uut.diagnosis.startswith(f"Podman API socket found at {stale}, but not answering")
+    assert uut.diagnosis.endswith(
+        "Podman works through its Docker compatible API, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/"
+    )
 
 
 def test_detected_without_version(monkeypatch: pytest.MonkeyPatch, short_dir: Path) -> None:
