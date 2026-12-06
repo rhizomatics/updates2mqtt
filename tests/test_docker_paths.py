@@ -154,6 +154,44 @@ async def test_execute_compose_detects_v1(mock_docker_client: DockerClient, tmp_
     assert uut.compose_args(DockerComposeCommand.UP, [], "svc")[0] == "docker-compose"
 
 
+async def test_execute_compose_retries_without_yes(
+    mock_docker_client: DockerClient, tmp_path: Path, fake_process: FakeProcess
+) -> None:
+    """Compose older than `--yes`, such as 2.26 packaged in Debian 13"""
+    uut = provider(mock_docker_client)
+    fake_process.register(
+        ["docker", "compose", "up", "--detach", "--yes", "--pull", "never", "svc"],
+        returncode=16,
+        stderr="unknown flag: --yes\n",
+    )
+    fake_process.register(["docker", "compose", "up", "--detach", "--pull", "never", "svc"], returncode=0)
+
+    assert await uut.execute_compose(DockerComposeCommand.UP, uut.compose_up_args(), "svc", str(tmp_path), uut.log)
+
+    assert not uut.compose_yes
+    assert uut.compose_up_args() == ["--detach", "--pull", "never"]
+    assert fake_process.call_count(["docker", "compose", "up", "--detach", "--yes", "--pull", "never", "svc"]) == 1
+
+
+async def test_execute_compose_other_failure_keeps_yes(
+    mock_docker_client: DockerClient, tmp_path: Path, fake_process: FakeProcess
+) -> None:
+    uut = provider(mock_docker_client)
+    fake_process.register(
+        ["docker", "compose", "up", "--detach", "--yes", "--pull", "never", "svc"], returncode=1, stderr="no such service: svc"
+    )
+    assert not await uut.execute_compose(DockerComposeCommand.UP, uut.compose_up_args(), "svc", str(tmp_path), uut.log)
+    assert uut.compose_yes
+    assert "--yes" in uut.compose_up_args()
+
+
+def test_is_unknown_flag() -> None:
+    assert mut.is_unknown_flag("unknown flag: --yes\n", "--yes")
+    assert mut.is_unknown_flag("Error: No such option: --yes", "--yes")
+    assert not mut.is_unknown_flag("unknown flag: --pull", "--yes")
+    assert not mut.is_unknown_flag("", "--yes")
+
+
 async def test_restart_needs_service_info(mock_docker_client: DockerClient) -> None:
     uut = provider(mock_docker_client)
     assert not await uut.restart(discovery_for(uut))

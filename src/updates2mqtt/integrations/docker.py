@@ -98,6 +98,9 @@ COMPOSE_TIMEOUT = 60 * 60
 # Images are pulled by digest beforehand, so compose mustn't pull the tag again, as it would for a
 # service with `pull_policy: always`, and install something other than what was checked
 COMPOSE_UP_ARGS: tuple[str, ...] = ("--detach", "--yes", "--pull", "never")
+# answers compose's prompts, such as to recreate a changed volume, but older compose, e.g. 2.26 as
+# packaged in Debian 13, has neither the prompts nor the flag, and rejects it
+COMPOSE_YES = "--yes"
 # Docker writes per-container files under .../containers/<id>/, bind mounted into the container
 CONTAINER_ID_RE = re.compile(r"/containers/([0-9a-f]{64})/")
 # Recreation may complete after the restart call returns, e.g. Portainer redeploy,
@@ -282,6 +285,12 @@ class ContainerCustomization:
 DEFAULT_DOCKER_HOST = "unix:///var/run/docker.sock"
 
 
+def is_unknown_flag(stderr: str, flag: str) -> bool:
+    """Compose rejected `flag`, as v2 (`unknown flag: --yes`) or v1 (`No such option: --yes`) word it"""
+    lowered: str = stderr.lower()
+    return f"unknown flag: {flag}" in lowered or f"no such option: {flag}" in lowered
+
+
 class DockerUnavailableError(docker.errors.DockerException):
     """The Docker daemon can't be reached, so there's nothing to scan or update"""
 
@@ -330,6 +339,8 @@ class DockerProvider(ReleaseProvider):
         self.project_locks: dict[str, asyncio.Lock] = {}
         self.active_updates: set[str] = set()
         self.analysis_lock: asyncio.Lock = asyncio.Lock()
+        # until compose is found to be too old for it
+        self.compose_yes: bool = True
 
         # TODO: refresh discovered packages periodically
         self.throttler = Throttler(self.cfg.default_api_backoff, self.log, self.stopped)
@@ -618,6 +629,9 @@ class DockerProvider(ReleaseProvider):
             project=service_info.compose_project,
         )
 
+    def compose_up_args(self) -> list[str]:
+        return [arg for arg in COMPOSE_UP_ARGS if self.compose_yes or arg != COMPOSE_YES]
+
     def compose_args(
         self, command: DockerComposeCommand, args: list[str], service: str | None, project: str | None = None
     ) -> list[str]:
@@ -656,6 +670,12 @@ class DockerProvider(ReleaseProvider):
         ):
             logger.warning("docker compose set to wrong version, seems like v1 installed")
             self.cfg.compose_version = "v1"
+        elif COMPOSE_YES in args and is_unknown_flag(result.stderr, COMPOSE_YES):
+            logger.info("Compose too old for %s, retrying without it", COMPOSE_YES)
+            self.compose_yes = False
+            return await self.execute_compose(
+                command, [arg for arg in args if arg != COMPOSE_YES], service, cwd, logger, project=project
+            )
         logger.warning(f"{command.value} failed: %s", result.returncode, stderr=result.stderr[-2000:])
         return False
 
@@ -684,7 +704,7 @@ class DockerProvider(ReleaseProvider):
             recreate = partial(
                 self.execute_compose,
                 command=DockerComposeCommand.UP,
-                args=list(COMPOSE_UP_ARGS),
+                args=self.compose_up_args(),
                 service=service_info.compose_service,
                 cwd=service_info.compose_path,
                 logger=logger,
@@ -798,7 +818,7 @@ class DockerProvider(ReleaseProvider):
             return None
         own_name: str = own.name or own.id[:12]
         cmd: list[str] = self.compose_args(
-            DockerComposeCommand.UP, list(COMPOSE_UP_ARGS), service_info.compose_service, service_info.compose_project
+            DockerComposeCommand.UP, self.compose_up_args(), service_info.compose_service, service_info.compose_project
         )
         try:
             helper: Container = self.client.containers.run(
