@@ -237,15 +237,20 @@ One case where access tokens help is if there either no version label in the ima
 
 See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/index.md) section.
 
+### Podman
+
+Updates2MQTT works on Podman hosts through Podman’s Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md).
+
 # What’s New
 
-# 1.19.2
+# 1.20.0
 
 ## ✨ Enhancements
 
 - Groundwork for Incus and Podman support
 - Looks for Docker, local Incus or Podman in that order if they are all enabled.
 - At present only logs that Podman or Incus discovered as expected, with the engine’s version in the log and the heartbeat.
+- Podman already works through its Docker compatible API, so when Podman is found, the log and heartbeat say how to point `DOCKER_HOST` at its socket, and link the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page
 - Running inside an Incus instance, such as an OCI app container, where the host’s Incus API isn’t passed in, Incus is found from the guest API at `/dev/incus/sock`, and reported with the instance type and host, but no version
 - New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
 - Starts issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17).
@@ -262,6 +267,10 @@ See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/config
 - Shows which providers, e.g. Docker, are available, with diagnosis when it isn’t, and updated if becomes available
 - See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
 - Fixed missing `latest` tag on release images
+
+## 📚 Documentation
+
+- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page: running on Podman hosts through Podman’s Docker compatible API, as a container or installed on the host, with what’s been tested so far. See [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
 
 # 1.19.1
 
@@ -2384,6 +2393,87 @@ Without Portainer API access, Updates2MQTT will:
 
 The image will still be pulled when *Update* is pressed in Home Assistant, so a following *Re-deploy* in Portainer is quick, but the running container isn’t changed until then. Containers managed by plain `docker compose` on the same host are not affected, and update as normal.
 
+# Podman
+
+Updates2MQTT works with [Podman](https://podman.io) through Podman’s Docker compatible API, using the same Docker integration as on a Docker host. Updates are found, pulled and applied with compose the same way, and show up in Home Assistant as Docker images.
+
+Podman support of its own is planned, see issue [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). This page covers what works now.
+
+## Enable Podman’s API Socket
+
+Podman only serves its API when its socket is enabled. For rootful Podman:
+
+```bash
+sudo systemctl enable --now podman.socket
+```
+
+The socket is then at `/run/podman/podman.sock`.
+
+## Running as a Container
+
+Run Updates2MQTT as in the example [docker-compose.yaml](https://updates2mqtt.rhizomatics.org.uk/configuration/examples/docker_compose/index.md), but mount Podman’s socket where Updates2MQTT expects Docker’s:
+
+compose snippet
+
+```yaml
+volumes:
+  - ./conf:/app/conf
+  # Podman's API socket, in place of Docker's
+  - /run/podman/podman.sock:/var/run/docker.sock
+  # As for Docker, the directories of compose files, at the same path inside and outside
+  - /my/container/home:/my/container/home
+```
+
+Start it with `podman compose up -d`. If you use the `restarter` service from the example, change its socket mount the same way.
+
+The Updates2MQTT image has its own `docker` CLI and compose, so an update runs `docker compose` inside the container, and that talks to Podman through the mounted socket. Nothing needs to be set in the config file for Podman.
+
+## Running on the Host
+
+When Updates2MQTT is [installed without a container](https://updates2mqtt.rhizomatics.org.uk/installation/#without-docker), it uses the host’s compose to recreate containers. Install a compose provider; on Debian and Ubuntu, that’s the `docker-compose` package. `podman compose` uses it too.
+
+Then do one of these:
+
+- **Install `podman-docker`** (Debian and Ubuntu package name). It links `/var/run/docker.sock` to Podman’s socket and adds a `docker` command that runs Podman, so `docker compose` works and Updates2MQTT needs no further settings.
+
+- **Without `podman-docker`**, point Updates2MQTT at Podman’s socket, and have it run the `docker-compose` command, as there’s no `docker` command:
+
+  ```bash
+  export DOCKER_HOST=unix:///run/podman/podman.sock
+  ```
+
+  config.yaml
+
+  ```yaml
+  docker:
+    compose_version: v1 # runs `docker-compose` rather than `docker compose`
+  ```
+
+Use v1.20.0 or later with the compose packaged in older distributions, such as 2.26 in Debian 13. Earlier versions pass compose the `--yes` option, which older compose doesn’t have, so the image is pulled but the container isn’t recreated. The Updates2MQTT image isn’t affected, as it has its own compose.
+
+## What’s Tested
+
+Tested on Debian 13 with its own packages: Podman 5.4.2 rootful, and `docker-compose` 2.26 as the compose provider. For containers managed by compose, Updates2MQTT found the containers, detected an outdated image, pulled the new one by digest, recreated the container with compose, and updated the state in MQTT. This worked both as a container, with an update started over MQTT, and installed on the host.
+
+Not tested yet, so may need more work:
+
+- **Rootless Podman**: enabled with `systemctl --user enable --now podman.socket`, and its socket is at `/run/user/<uid>/podman/podman.sock`. It may work the same way with that path in place of `/run/podman/podman.sock`
+- **`podman-compose`** as the compose provider, rather than `docker-compose`
+- **SELinux hosts**, such as Fedora and RHEL, where mounting the socket into a container may need extra options
+- **Updates2MQTT updating its own container**, which starts a helper container, see [Updating Updates2MQTT Itself](https://updates2mqtt.rhizomatics.org.uk/installation/#updating-updates2mqtt-itself)
+
+## Limitations
+
+- Updates are only applied to containers managed by compose. Containers started with `podman run`, or by Quadlet and systemd units, are listed and checked for updates, but can’t be recreated, so show `can_restart` as `false`. Podman’s own `podman auto-update` covers Quadlet containers
+
+- If Updates2MQTT can’t reach Docker but finds Podman’s socket, Podman is there, but Updates2MQTT isn’t set up to use it. It logs where the socket is, with the `DOCKER_HOST` setting that would use it, and a link to this page, and adds the same to the `providers` section of the [heartbeat](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic), for example:
+
+  ```text
+  Podman 5.4.2 API found at /run/podman/podman.sock. To use it through the Docker integration, set DOCKER_HOST=unix:///run/podman/podman.sock, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/
+  ```
+
+  The `podman` block in the config file only controls that check, see the [Configuration Reference](https://updates2mqtt.rhizomatics.org.uk/developer/configuration_reference/#incus-and-podman)
+
 # Remote API Usage
 
 Updates2MQTT uses several remote APIs to check for new versions, or pull in useful metadata, in addition to local API calls to the Docker daemon.
@@ -3313,7 +3403,7 @@ If the `updates2mqtt` container is not running as root, then ensure that the use
 
 If Docker can’t be reached, a warning in the log says why, such as no socket mounted or no permission to use it, and what to do. Updates2MQTT keeps running and tries again on each scan. The same diagnosis is in the `providers` section of the [heartbeat](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic). If the host has no Docker, set `enabled: false` in the `docker` block.
 
-Incus and Podman aren’t supported yet, see issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or can’t be reached, Updates2MQTT looks for their local API sockets, and if it finds one, says so in the log and the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to look even when Docker is there.
+Incus isn’t supported yet, see issue [#230](https://github.com/rhizomatics/updates2mqtt/issues/230). Podman works through its Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md), and support of its own is planned in [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or can’t be reached, Updates2MQTT looks for their local API sockets, and if it finds one, says so in the log and the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to look even when Docker is there.
 
 Running inside an Incus instance, such as an OCI app container, the host’s Incus API socket isn’t there unless passed in as a device. The Incus guest API at `/dev/incus/sock` is, so that’s reported instead, with the instance type and the host it’s running on.
 

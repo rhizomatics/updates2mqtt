@@ -41,6 +41,11 @@
         <changefreq>daily</changefreq>
     </url>
     <url>
+        <loc>https://updates2mqtt.rhizomatics.org.uk/configuration/podman/</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+    </url>
+    <url>
         <loc>https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/</loc>
         <lastmod>2026-12-06</lastmod>
         <changefreq>daily</changefreq>

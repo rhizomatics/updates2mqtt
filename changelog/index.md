@@ -1,12 +1,13 @@
 # What’s New
 
-# 1.19.2
+# 1.20.0
 
 ## ✨ Enhancements
 
 - Groundwork for Incus and Podman support
 - Looks for Docker, local Incus or Podman in that order if they are all enabled.
 - At present only logs that Podman or Incus discovered as expected, with the engine’s version in the log and the heartbeat.
+- Podman already works through its Docker compatible API, so when Podman is found, the log and heartbeat say how to point `DOCKER_HOST` at its socket, and link the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page
 - Running inside an Incus instance, such as an OCI app container, where the host’s Incus API isn’t passed in, Incus is found from the guest API at `/dev/incus/sock`, and reported with the instance type and host, but no version
 - New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
 - Starts issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17).
@@ -23,6 +24,10 @@
 - Shows which providers, e.g. Docker, are available, with diagnosis when it isn’t, and updated if becomes available
 - See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
 - Fixed missing `latest` tag on release images
+
+## 📚 Documentation
+
+- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page: running on Podman hosts through Podman’s Docker compatible API, as a container or installed on the host, with what’s been tested so far. See [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
 
 # 1.19.1
 

@@ -90,3 +90,7 @@ One case where access tokens help is if there either no version label in the ima
 ### Portainer
 
 See the [Portainer Configuration](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/index.md) section.
+
+### Podman
+
+Updates2MQTT works on Podman hosts through Podman’s Docker compatible API, see [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/index.md).
