@@ -4,7 +4,7 @@ name: Create and publish a Docker image
 # Runs when a version tag is pushed. A version tag, such as `1.18.0`, is published once and never
 # pushed again: if it's already in the registry the run fails. A rebuild of an existing release, to
 # pick up base image and apt fixes, is published as a new revision, `1.18.0-r1`, `1.18.0-r2` and so
-# on, and only the floating `1.18` and `release` tags move to it.
+# on, and only the floating `1.18`, `release` and `latest` tags move to it.
 on:
   # the version tag; the PyPI package and GitHub release are published by pypi-publish.yml, started by the same tag
   push:
@@ -151,12 +151,16 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # `latest` is one of the tags below, set only for a release, never by the action's own default
+          flavor: |
+            latest=false
           # the version tag, or the revision for a rebuild, then the floating tags that move to it
           tags: |
             type=raw,value=${{ steps.version.outputs.tag }},enable=${{ steps.version.outputs.tag != '' }},priority=1000
             type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }},enable=${{ steps.version.outputs.version != '' }}
             type=ref,event=branch,enable=${{ inputs.release_tag == '' }}
             type=raw,value=release,enable=${{ steps.version.outputs.version != '' && !contains(steps.version.outputs.version, '-') }}
+            type=raw,value=latest,enable=${{ steps.version.outputs.version != '' && !contains(steps.version.outputs.version, '-') }}
           # a rebuild keeps its release's version and commit, rather than the revision tag and the commit of main
           labels: |
             org.opencontainers.image.version=${{ steps.version.outputs.label_version }}

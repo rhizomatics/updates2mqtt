@@ -3,7 +3,7 @@
 # when a rebuild would pick up a fix. No new release is needed.
 #
 # Version tags are immutable, so a rebuild is published as a new revision, e.g. `1.18.0-r1`, and the
-# floating `1.18` and `release` tags move to it, see docker-publish.yml.
+# floating `1.18`, `release` and `latest` tags move to it, see docker-publish.yml.
 #
 # The base image is pinned by digest in the Dockerfile. A rebuild moves to the tag's current digest
 # only once that has been out for BASE_COOLDOWN_DAYS, the same wait Dependabot applies before it
