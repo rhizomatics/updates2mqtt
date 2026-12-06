@@ -54,6 +54,22 @@ docker: DockerConfig = field(default_factory=DockerConfig)
 
 Docker containers
 
+### incus
+
+```python
+incus: IncusConfig = field(default_factory=IncusConfig)
+```
+
+Incus, support planned
+
+### podman
+
+```python
+podman: PodmanConfig = field(default_factory=PodmanConfig)
+```
+
+Podman, support planned
+
 ### github
 
 ```python
@@ -234,3 +250,31 @@ mutable_cache_ttl: int = 60 * 60 * 15
 ```
 
 Seconds to cache GitHub release lookups
+
+## Incus and Podman
+
+Not supported yet. With `enabled` unset, the default, each is only looked for when Docker is disabled or unavailable at startup, and if its local API is found, that’s reported in the log and the heartbeat with a note that support is planned.
+
+## IncusConfig
+
+Incus, the `incus` block. Not supported yet, see https://github.com/rhizomatics/updates2mqtt/issues/230
+
+### enabled
+
+```python
+enabled: bool | None = None
+```
+
+Check for a local Incus API, and report it in the log and heartbeat if found. Unset to check only when Docker is disabled or unavailable, `false` never to check
+
+## PodmanConfig
+
+Podman, the `podman` block. Not supported yet, see https://github.com/rhizomatics/updates2mqtt/issues/17
+
+### enabled
+
+```python
+enabled: bool | None = None
+```
+
+Check for a local Podman API, and report it in the log and heartbeat if found. Unset to check only when Docker is disabled or unavailable, `false` never to check

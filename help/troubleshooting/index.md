@@ -153,6 +153,10 @@ Where `docker-compose` projects are being automatically updated and restarted, o
 
 If the `updates2mqtt` container is not running as root, then ensure that the user is a member of the local `docker` group. (If it is running as root, then consider moving to a defined user, see [Running as Non-Root](https://updates2mqtt.rhizomatics.org.uk/configuration/security/#running-as-non-root)).
 
+If Docker can’t be reached, a warning in the log says why, such as no socket mounted or no permission to use it, and what to do. Updates2MQTT keeps running and tries again on each scan. The same diagnosis is in the `providers` section of the [heartbeat](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic). If the host has no Docker, set `enabled: false` in the `docker` block.
+
+Incus and Podman aren’t supported yet, see issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or can’t be reached, Updates2MQTT looks for their local API sockets, and if it finds one, says so in the log and the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to look even when Docker is there.
+
 ### Docker Help
 
 Best place to start is the `docker-py` [Issues](https://github.com/docker/docker-py/issues?q=is%3Aissue) on GitHub, since this is the primary component inside Updates2MQTT.

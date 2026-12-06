@@ -2,6 +2,10 @@
 
 # Unreleased
 
+## ✨ Enhancements
+
+- Groundwork for Incus and Podman support, which is planned, see [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17). When Docker is disabled or unavailable, Updates2MQTT looks for a local Incus or Podman API socket and, if it finds one, reports it and the engine’s version in the log and the heartbeat. New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
+
 ## 🐞 Bug Fixes
 
 - With Docker enabled, which it is by default, but no Docker daemon to reach, such as an Incus host or a container without the Docker socket mounted, the app no longer exits with a stack trace. It logs a warning saying why Docker can’t be reached and what to do about it, keeps running, and connects to Docker on a later scan once it’s there
