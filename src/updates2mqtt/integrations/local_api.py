@@ -24,6 +24,8 @@ class LocalApiProbe:
     """A unix socket found where a container engine serves its API, and what it said when asked its version"""
 
     socket_path: Path
+    body: Any = None
+    """The decoded JSON response"""
     version: str | None = None
     error: str | None = None
 
@@ -35,10 +37,8 @@ def unix_socket_path(url: str | None) -> Path | None:
     return None
 
 
-def probe_unix_socket(
-    socket_path: Path, url_path: str, version_of: Callable[[Any], str | None], timeout: float = PROBE_TIMEOUT
-) -> LocalApiProbe | None:
-    """Ask the API on a unix socket for its version, or None if there's no socket there"""
+def probe_unix_socket(socket_path: Path, url_path: str, timeout: float | None = None) -> LocalApiProbe | None:
+    """GET `url_path` from the API on a unix socket, or None if there's no socket there"""
     if not socket_path.exists():
         return None
     probe = LocalApiProbe(socket_path)
@@ -46,11 +46,11 @@ def probe_unix_socket(
         probe.error = f"no permission to use the socket (gid {socket_path.stat().st_gid})"
         return probe
     try:
-        with httpx.Client(transport=httpx.HTTPTransport(uds=str(socket_path)), timeout=timeout) as client:
+        with httpx.Client(transport=httpx.HTTPTransport(uds=str(socket_path)), timeout=timeout or PROBE_TIMEOUT) as client:
             response: httpx.Response = client.get(f"http://localhost{url_path}")
             response.raise_for_status()
-            probe.version = version_of(response.json())
-    except (httpx.HTTPError, ValueError, AttributeError, TypeError) as e:
+            probe.body = response.json()
+    except (httpx.HTTPError, ValueError) as e:
         probe.error = f"not answering ({e})"
     return probe
 
@@ -78,22 +78,31 @@ class PlannedProvider(ReleaseProvider):
     def version_of(self, body: Any) -> str | None:
         """The engine's version, from the response to `version_path`"""
 
-    def detect(self) -> bool:
-        """Look for the engine's local API, and report it if found, with a note that support is planned"""
+    def find(self) -> str | None:
+        """Look for the engine's local API, returning what was found, or None"""
         candidates: list[Path] = self.socket_candidates()
         for socket_path in dict.fromkeys(candidates):
-            self.probe = probe_unix_socket(socket_path, self.version_path, self.version_of)
+            self.probe = probe_unix_socket(socket_path, self.version_path)
             if self.probe is not None:
                 break
         if self.probe is None:
-            self.diagnosis = f"No {self.product} API found"
             self.log.debug("No %s API found", self.product, checked=[str(p) for p in candidates])
-            return False
+            return None
         if self.probe.error:
-            found: str = f"{self.product} API socket found at {self.probe.socket_path}, but {self.probe.error}"
-        else:
-            version: str = f" {self.probe.version}" if self.probe.version else ""
-            found = f"{self.product}{version} API found at {self.probe.socket_path}"
+            return f"{self.product} API socket found at {self.probe.socket_path}, but {self.probe.error}"
+        try:
+            self.probe.version = self.version_of(self.probe.body)
+        except (AttributeError, TypeError) as e:
+            self.log.debug("Unexpected %s version response: %s", self.product, e)
+        version: str = f" {self.probe.version}" if self.probe.version else ""
+        return f"{self.product}{version} API found at {self.probe.socket_path}"
+
+    def detect(self) -> bool:
+        """Report the engine's local API if found, with a note that support is planned"""
+        found: str | None = self.find()
+        if found is None:
+            self.diagnosis = f"No {self.product} API found"
+            return False
         self.diagnosis = f"{found}. {self.product} isn't supported yet, support is planned, see {self.issue_url}"
         self.log.info(self.diagnosis)
         return True

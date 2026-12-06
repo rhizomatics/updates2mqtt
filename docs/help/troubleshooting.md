@@ -196,6 +196,10 @@ reached, Updates2MQTT looks for their local API sockets, and if it finds one, sa
 the heartbeat. Set `enabled: false` in the `incus` or `podman` block to stop it looking, or `true` to
 look even when Docker is there.
 
+Running inside an Incus instance, such as an OCI app container, the host's Incus API socket isn't
+there unless passed in as a device. The Incus guest API at `/dev/incus/sock` is, so that's reported
+instead, with the instance type and the host it's running on.
+
 ### Docker Help
 
 Best place to start is the `docker-py` [Issues](https://github.com/docker/docker-py/issues?q=is%3Aissue) on GitHub, since this is the primary component inside Updates2MQTT.

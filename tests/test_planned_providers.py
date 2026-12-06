@@ -21,6 +21,12 @@ from updates2mqtt.integrations.local_api import PlannedProvider, probe_unix_sock
 from updates2mqtt.integrations.podman import PodmanProvider
 
 INCUS_VERSION_BODY: dict[str, Any] = {"metadata": {"environment": {"server_version": "6.0.5"}}}
+INCUS_GUEST_BODY: dict[str, Any] = {
+    "state": "Started",
+    "api_version": "1.0",
+    "instance_type": "container",
+    "location": "incushost",
+}
 PODMAN_VERSION_BODY: dict[str, Any] = {"Version": "5.4.2", "ApiVersion": "1.41"}
 
 
@@ -68,9 +74,13 @@ def api_server(short_dir: Path) -> Iterator[Callable[[str, bytes], Path]]:
         server.server_close()
 
 
-def incus_at(monkeypatch: pytest.MonkeyPatch, socket_path: Path) -> IncusProvider:
+def incus_at(monkeypatch: pytest.MonkeyPatch, socket_path: Path, guest_socket: Path | None = None) -> IncusProvider:
+    """Incus API only at `socket_path`, and the guest API only at `guest_socket`"""
     monkeypatch.setenv("INCUS_SOCKET", str(socket_path))
     monkeypatch.setattr("updates2mqtt.integrations.incus.INCUS_DIRS", ())
+    monkeypatch.setattr(
+        "updates2mqtt.integrations.incus.GUEST_API_SOCKET", str(guest_socket or socket_path.with_name("no-guest.sock"))
+    )
     monkeypatch.delenv("INCUS_DIR", raising=False)
     return IncusProvider(IncusConfig(), NodeConfig())
 
@@ -85,22 +95,22 @@ def test_unix_socket_path() -> None:
 
 
 def test_probe_no_socket(short_dir: Path) -> None:
-    assert probe_unix_socket(short_dir / "none.sock", "/version", lambda b: b["Version"]) is None
+    assert probe_unix_socket(short_dir / "none.sock", "/version") is None
 
 
 def test_probe_reads_version(api_server: Callable[[str, bytes], Path]) -> None:
     socket_path: Path = api_server("podman.sock", json.dumps(PODMAN_VERSION_BODY).encode())
-    probe = probe_unix_socket(socket_path, "/version", lambda b: b["Version"])
+    probe = probe_unix_socket(socket_path, "/version")
     assert probe is not None
-    assert probe.version == "5.4.2"
+    assert probe.body == PODMAN_VERSION_BODY
     assert probe.error is None
 
 
 def test_probe_unexpected_response(api_server: Callable[[str, bytes], Path]) -> None:
     socket_path: Path = api_server("odd.sock", b"not json")
-    probe = probe_unix_socket(socket_path, "/version", lambda b: b["Version"])
+    probe = probe_unix_socket(socket_path, "/version")
     assert probe is not None
-    assert probe.version is None
+    assert probe.body is None
     assert probe.error is not None
     assert probe.error.startswith("not answering")
 
@@ -108,7 +118,7 @@ def test_probe_unexpected_response(api_server: Callable[[str, bytes], Path]) -> 
 def test_probe_nothing_listening(short_dir: Path) -> None:
     stale: Path = short_dir / "stale.sock"
     stale.touch()
-    probe = probe_unix_socket(stale, "/version", lambda b: b["Version"], timeout=1)
+    probe = probe_unix_socket(stale, "/version", timeout=1)
     assert probe is not None
     assert probe.error is not None
     assert probe.error.startswith("not answering")
@@ -118,7 +128,7 @@ def test_probe_nothing_listening(short_dir: Path) -> None:
 def test_probe_no_permission(short_dir: Path) -> None:
     locked: Path = short_dir / "locked.sock"
     locked.touch(mode=0o000)
-    probe = probe_unix_socket(locked, "/version", lambda b: b["Version"])
+    probe = probe_unix_socket(locked, "/version")
     assert probe is not None
     assert probe.error == f"no permission to use the socket (gid {locked.stat().st_gid})"
 
@@ -198,6 +208,54 @@ def test_detected_without_version(monkeypatch: pytest.MonkeyPatch, short_dir: Pa
     assert uut.diagnosis is not None
     assert uut.diagnosis.startswith(f"Incus API socket found at {stale}, but not answering")
     assert uut.status()["version"] is None
+
+
+def test_incus_guest_detected(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
+    """Running in an Incus container, only the guest API is there, as in an OCI app container"""
+    guest: Path = api_server("guest.sock", json.dumps(INCUS_GUEST_BODY).encode())
+    uut: IncusProvider = incus_at(monkeypatch, guest.with_name("none.sock"), guest_socket=guest)
+    assert uut.detect()
+    assert uut.diagnosis == (
+        f"Running in an Incus container on incushost, found from the guest API at {guest}, which can't list or "
+        "update instances. Incus isn't supported yet, support is planned, "
+        "see https://github.com/rhizomatics/updates2mqtt/issues/230"
+    )
+    assert uut.status() == {"available": False, "diagnosis": uut.diagnosis, "api": str(guest), "version": None}
+
+
+def test_incus_host_api_preferred_to_guest(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
+    host: Path = api_server("incus.sock", json.dumps(INCUS_VERSION_BODY).encode())
+    guest: Path = api_server("guest.sock", json.dumps(INCUS_GUEST_BODY).encode())
+    uut: IncusProvider = incus_at(monkeypatch, host, guest_socket=guest)
+    assert uut.detect()
+    assert uut.status()["api"] == str(host)
+    assert uut.status()["version"] == "6.0.5"
+
+
+def test_incus_guest_unexpected_response(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
+    guest: Path = api_server("guest.sock", b"[]")
+    uut: IncusProvider = incus_at(monkeypatch, guest.with_name("none.sock"), guest_socket=guest)
+    assert uut.detect()
+    assert uut.diagnosis is not None
+    assert uut.diagnosis.startswith(f"Running in an Incus instance, found from the guest API at {guest}")
+
+
+def test_incus_guest_not_answering(monkeypatch: pytest.MonkeyPatch, short_dir: Path) -> None:
+    guest: Path = short_dir / "guest.sock"
+    guest.touch()
+    monkeypatch.setattr("updates2mqtt.integrations.local_api.PROBE_TIMEOUT", 1)
+    uut: IncusProvider = incus_at(monkeypatch, short_dir / "none.sock", guest_socket=guest)
+    assert uut.detect()
+    assert uut.diagnosis is not None
+    assert uut.diagnosis.startswith(f"Incus guest API socket found at {guest}, but not answering")
+
+
+def test_version_response_unexpected(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
+    socket_path: Path = api_server("incus.sock", b"[1, 2]")
+    uut: IncusProvider = incus_at(monkeypatch, socket_path)
+    assert uut.detect()
+    assert uut.diagnosis is not None
+    assert uut.diagnosis.startswith(f"Incus API found at {socket_path}. Incus isn't supported yet")
 
 
 def test_not_detected(monkeypatch: pytest.MonkeyPatch, short_dir: Path) -> None:
