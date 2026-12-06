@@ -66,7 +66,7 @@ Une fois qu'un conteneur a été recréé avec sa nouvelle image, l'ancienne ima
 
 ## Battement de Cœur (Heartbeat)
 
-Un payload JSON de battement de cœur est optionnellement publié périodiquement sur un topic MQTT configurable, par défaut `healthcheck/{node_name}/updates2mqtt`. Il contient la version actuelle d'Updates2MQTT, le nom du nœud, un horodatage et quelques statistiques de base.
+Un payload JSON de battement de cœur est optionnellement publié périodiquement sur un topic MQTT configurable, par défaut `healthcheck/{node_name}/updates2mqtt`. Il contient la version actuelle d'Updates2MQTT, le nom du nœud, un horodatage, quelques statistiques de base, et si Docker est joignable, avec la raison lorsqu'il ne l'est pas.
 
 ## Disponibilité
 

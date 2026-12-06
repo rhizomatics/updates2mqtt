@@ -985,8 +985,11 @@ class DockerClientVersionLookup(VersionLookup):
     No auth needed, however uses the old v1 APIs, and only Index available via API
     """
 
-    def __init__(self, client: docker.DockerClient, throttler: Throttler, cfg: RegistryConfig, api_backoff: int = 30) -> None:
-        self.client: docker.DockerClient = client
+    def __init__(
+        self, client: docker.DockerClient | None, throttler: Throttler, cfg: RegistryConfig, api_backoff: int = 30
+    ) -> None:
+        # None until the Docker daemon has been reached, set by the provider once it connects
+        self.client: docker.DockerClient | None = client
         self.throttler: Throttler = throttler
         self.cfg: RegistryConfig = cfg
         self.api_backoff: int = api_backoff
@@ -999,6 +1002,9 @@ class DockerClientVersionLookup(VersionLookup):
 
         result = DockerImageInfo(local_image_info.ref)
         if local_image_info.index_name is None or local_image_info.ref is None:
+            return result
+        if self.client is None:
+            result.error = "Docker daemon not connected"
             return result
 
         while reg_data is None and retries_left > 0:

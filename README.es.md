@@ -66,7 +66,7 @@ Una vez que un contenedor se ha recreado con su nueva imagen, la imagen antigua 
 
 ## Latido (Heartbeat)
 
-Un payload JSON de latido se publica opcionalmente de forma periódica en un topic MQTT configurable, cuyo valor predeterminado es `healthcheck/{node_name}/updates2mqtt`. Contiene la versión actual de Updates2MQTT, el nombre del nodo, una marca de tiempo y algunas estadísticas básicas.
+Un payload JSON de latido se publica opcionalmente de forma periódica en un topic MQTT configurable, cuyo valor predeterminado es `healthcheck/{node_name}/updates2mqtt`. Contiene la versión actual de Updates2MQTT, el nombre del nodo, una marca de tiempo, algunas estadísticas básicas y si Docker está accesible, con el motivo cuando no lo está.
 
 ## Disponibilidad
 

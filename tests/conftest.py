@@ -145,6 +145,8 @@ def mock_provider() -> ReleaseProvider:
     provider.discoveries = {"fooey": discovery}
     provider.background_tasks = set()
     provider.close = Mock()  # type: ignore[method-assign]
+    provider.available = True  # type: ignore[misc]
+    provider.status = Mock(return_value={"available": True, "diagnosis": None})  # type: ignore[method-assign]
     return provider
 
 

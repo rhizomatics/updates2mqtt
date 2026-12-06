@@ -66,7 +66,7 @@ export MQTT_HOST=192.168.1.1;export MQTT_USER=user1;export MQTT_PASS=user1;uv ru
 
 ## 心跳
 
-可选地将心跳 JSON 负载定期发布到可配置的 MQTT 主题，默认为 `healthcheck/{node_name}/updates2mqtt`。包含 Updates2MQTT 的当前版本、节点名称、时间戳和一些基本统计信息。
+可选地将心跳 JSON 负载定期发布到可配置的 MQTT 主题，默认为 `healthcheck/{node_name}/updates2mqtt`。包含 Updates2MQTT 的当前版本、节点名称、时间戳、一些基本统计信息，以及 Docker 是否可访问（不可访问时附带原因）。
 
 ## 可用性
 

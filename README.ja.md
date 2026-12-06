@@ -66,7 +66,7 @@ export MQTT_HOST=192.168.1.1;export MQTT_USER=user1;export MQTT_PASS=user1;uv ru
 
 ## ハートビート
 
-ハートビートJSONペイロードは、設定可能なMQTTトピック（デフォルト：`healthcheck/{node_name}/updates2mqtt`）に定期的にオプションで公開されます。Updates2MQTTの現在のバージョン、ノード名、タイムスタンプ、基本的な統計が含まれます。
+ハートビートJSONペイロードは、設定可能なMQTTトピック（デフォルト：`healthcheck/{node_name}/updates2mqtt`）に定期的にオプションで公開されます。Updates2MQTTの現在のバージョン、ノード名、タイムスタンプ、基本的な統計、およびDockerに接続できるかどうか（できない場合はその理由）が含まれます。
 
 ## 可用性
 
