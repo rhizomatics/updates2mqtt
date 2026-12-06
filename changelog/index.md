@@ -4,13 +4,15 @@
 
 ## ✨ Enhancements
 
-- Groundwork for Incus and Podman support
-- Looks for Docker, local Incus or Podman in that order if they are all enabled.
-- At present only logs that Podman or Incus discovered as expected, with the engine’s version in the log and the heartbeat.
-- Podman already works through its Docker compatible API, so when Podman is found, the log and heartbeat say how to point `DOCKER_HOST` at its socket, and link the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page
-- Running inside an Incus instance, such as an OCI app container, where the host’s Incus API isn’t passed in, Incus is found from the guest API at `/dev/incus/sock`, and reported with the instance type and host, but no version
-- New `incus` and `podman` config blocks with an `enabled` option: unset checks only when Docker isn’t there, `true` always checks, `false` never checks
-- Starts issues [#230](https://github.com/rhizomatics/updates2mqtt/issues/230) and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17).
+- **Podman, in beta**: containers on Podman hosts are checked and updated through Podman’s Docker compatible API, using the existing Docker integration. See the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
+- Install types that work: Updates2MQTT as a container, with Podman’s socket mounted in place of Docker’s, or on the host, with the `podman-docker` package, or with `DOCKER_HOST` set to Podman’s socket and `compose_version: v1`
+- Only containers managed by compose are updated. Containers started with `podman run`, or by Quadlet or systemd units, are checked for updates, but can’t be recreated
+- Tested only with rootful Podman 5.4.2 and `docker-compose` 2.26 on Debian 13. Rootless Podman, `podman-compose`, SELinux hosts, and Updates2MQTT updating its own container on Podman are untested
+- When Docker can’t be reached but Podman’s socket is found, the log and heartbeat give the `DOCKER_HOST` setting that would use it
+- **Incus, not supported**: Updates2MQTT only confirms that Incus is there. Nothing in Incus is scanned or updated. See [#230](https://github.com/rhizomatics/updates2mqtt/issues/230)
+- When Docker can’t be reached, a local Incus API is reported in the log and heartbeat, with its version
+- Running inside an Incus instance, such as an OCI app container, where the host’s Incus API isn’t passed in, the instance’s guest API at `/dev/incus/sock` is reported instead, with the instance type and host, but no version
+- New `incus` and `podman` config blocks, each with an `enabled` option for these checks: unset checks only when Docker is disabled or can’t be reached, `true` always checks, `false` never checks
 
 ## 🐞 Bug Fixes
 
@@ -27,7 +29,7 @@
 
 ## 📚 Documentation
 
-- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page: running on Podman hosts through Podman’s Docker compatible API, as a container or installed on the host, with what’s been tested so far. See [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
+- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page for the Podman beta: setting up as a container or installed on the host, what’s been tested, and limitations
 
 # 1.19.1
 
