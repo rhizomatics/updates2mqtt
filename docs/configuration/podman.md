@@ -1,17 +1,19 @@
 ---
-description: Running Updates2MQTT on Podman hosts, through Podman's Docker compatible API, as a container or installed on the host.
+description: Running Updates2MQTT on rootful Podman hosts, in beta, through Podman's Docker compatible API. Rootless Podman isn't supported yet.
 ---
 # Podman
 
-Updates2MQTT works with [Podman](https://podman.io) through Podman's Docker compatible API, using the
-same Docker integration as on a Docker host. Updates are found, pulled and applied with compose the
+Updates2MQTT works with rootful [Podman](https://podman.io), where Podman runs as root, through
+Podman's Docker compatible API, using the same Docker integration as on a Docker host. **Rootless
+Podman isn't supported yet.** Updates are found, pulled and applied with compose the
 same way, and show up in Home Assistant as Docker images.
 
-!!! info "Beta from v1.20.0"
-    Podman support is in beta. It has only been tested with rootful Podman on Debian 13, and only
-    containers managed by compose are updated, see [What's Tested](#whats-tested) and
-    [Limitations](#limitations). Feedback is welcome on issue
-    [#17](https://github.com/rhizomatics/updates2mqtt/issues/17), where support of Podman's own is planned.
+!!! warning "Beta from v1.20.0, rootful Podman only"
+    Only rootful Podman is supported so far. Rootless Podman, a common reason to choose Podman over
+    Docker, isn't supported yet. Support is in beta, tested only on Debian 13, and only containers
+    managed by compose are updated, see [What's Tested](#whats-tested) and [Limitations](#limitations).
+    Feedback is welcome on issue [#17](https://github.com/rhizomatics/updates2mqtt/issues/17), where
+    rootless Podman, and support of Podman's own, are planned.
 
 ## Enable Podman's API Socket
 
@@ -82,9 +84,6 @@ host.
 
 Not tested yet, so may need more work:
 
-- **Rootless Podman**: enabled with `systemctl --user enable --now podman.socket`, and its socket is
-  at `/run/user/<uid>/podman/podman.sock`. It may work the same way with that path in place of
-  `/run/podman/podman.sock`
 - **`podman-compose`** as the compose provider, rather than `docker-compose`
 - **SELinux hosts**, such as Fedora and RHEL, where mounting the socket into a container may need
   extra options
@@ -93,16 +92,21 @@ Not tested yet, so may need more work:
 
 ## Limitations
 
+- **Rootless Podman isn't supported yet.** Rootless Podman serves its API from
+  `/run/user/<uid>/podman/podman.sock`, enabled with `systemctl --user enable --now podman.socket`.
+  Pointing Updates2MQTT at it hasn't been tested, and isn't expected to work fully, so if Updates2MQTT
+  finds a rootless socket, it says rootless isn't supported yet rather than how to use it. Follow
+  [#17](https://github.com/rhizomatics/updates2mqtt/issues/17) for progress
 - Updates are only applied to containers managed by compose. Containers started with `podman run`, or
   by Quadlet and systemd units, are listed and checked for updates, but can't be recreated, so show
   `can_restart` as `false`. Podman's own `podman auto-update` covers Quadlet containers
-- If Updates2MQTT can't reach Docker but finds Podman's socket, Podman is there, but Updates2MQTT
-  isn't set up to use it. It logs where the socket is, with the `DOCKER_HOST` setting that would use
-  it, and a link to this page, and adds the same to the `providers` section of the
+- If Updates2MQTT can't reach Docker but finds rootful Podman's socket, Podman is there, but
+  Updates2MQTT isn't set up to use it. It logs where the socket is, with the `DOCKER_HOST` setting that
+  would use it, and a link to this page, and adds the same to the `providers` section of the
   [heartbeat](../developer/interface_reference.md#heartbeat-topic), for example:
 
     ```text
-    Podman 5.4.2 API found at /run/podman/podman.sock. To use it through the Docker integration, set DOCKER_HOST=unix:///run/podman/podman.sock, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/
+    Podman 5.4.2 API found at /run/podman/podman.sock. To use it through the Docker integration, in beta, set DOCKER_HOST=unix:///run/podman/podman.sock, see https://updates2mqtt.rhizomatics.org.uk/configuration/podman/
     ```
 
     The `podman` block in the config file only controls that check, see the

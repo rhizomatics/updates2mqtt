@@ -66,7 +66,7 @@ plugins:
           - configuration/customizing_containers.md: Per-container logos, release notes, update and ignore settings via env vars or labels
           - configuration/common_packages.md: Built-in package metadata, and automatic linuxserver.io and hotio.dev lookups
           - configuration/portainer.md: Running on Portainer hosts and redeploying Portainer stacks
-          - configuration/podman.md: Running on Podman hosts through Podman's Docker compatible API
+          - configuration/podman.md: Running on rootful Podman hosts, in beta, through Podman's Docker compatible API; rootless isn't supported yet
           - configuration/remote_api_usage.md: Remote APIs called, private registry credentials and rate limits
           - configuration/security.md: Moving secrets out of config, restricting MQTT update commands and Docker API access, and other hardening
           - configuration/supply_chain.md: Supply chain protection - digest-pinned installs, release history, version tag moves and update cooldowns

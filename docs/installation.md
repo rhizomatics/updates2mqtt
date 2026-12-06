@@ -112,4 +112,5 @@ See the [Portainer Configuration](configuration/portainer.md) section.
 
 ### Podman
 
-Updates2MQTT works on Podman hosts through Podman's Docker compatible API, see [Podman](configuration/podman.md).
+Updates2MQTT works on rootful Podman hosts, in beta, through Podman's Docker compatible API, see
+[Podman](configuration/podman.md). Rootless Podman isn't supported yet.

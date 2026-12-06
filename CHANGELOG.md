@@ -2,11 +2,11 @@
 
 # 1.20.0
 ## ✨ Enhancements
-- **Podman, in beta**: containers on Podman hosts are checked and updated through Podman's Docker compatible API, using the existing Docker integration. See the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
+- **Podman, in beta, rootful only**: rootless Podman isn't supported yet. Containers on rootful Podman hosts are checked and updated through Podman's Docker compatible API, using the existing Docker integration. See the new [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page and [#17](https://github.com/rhizomatics/updates2mqtt/issues/17)
    - Install types that work: Updates2MQTT as a container, with Podman's socket mounted in place of Docker's, or on the host, with the `podman-docker` package, or with `DOCKER_HOST` set to Podman's socket and `compose_version: v1`
    - Only containers managed by compose are updated. Containers started with `podman run`, or by Quadlet or systemd units, are checked for updates, but can't be recreated
-   - Tested only with rootful Podman 5.4.2 and `docker-compose` 2.26 on Debian 13. Rootless Podman, `podman-compose`, SELinux hosts, and Updates2MQTT updating its own container on Podman are untested
-   - When Docker can't be reached but Podman's socket is found, the log and heartbeat give the `DOCKER_HOST` setting that would use it
+   - Tested only with rootful Podman 5.4.2 and `docker-compose` 2.26 on Debian 13. `podman-compose`, SELinux hosts, and Updates2MQTT updating its own container on Podman are untested
+   - When Docker can't be reached but rootful Podman's socket is found, the log and heartbeat give the `DOCKER_HOST` setting that would use it. A rootless Podman socket is reported as not supported yet
 - **Incus, not supported**: Updates2MQTT only confirms that Incus is there. Nothing in Incus is scanned or updated. See [#230](https://github.com/rhizomatics/updates2mqtt/issues/230)
    - When Docker can't be reached, a local Incus API is reported in the log and heartbeat, with its version
    - Running inside an Incus instance, such as an OCI app container, where the host's Incus API isn't passed in, the instance's guest API at `/dev/incus/sock` is reported instead, with the instance type and host, but no version
@@ -22,7 +22,7 @@
 - See [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
 - Fixed missing `latest` tag on release images
 ## 📚 Documentation
-- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page for the Podman beta: setting up as a container or installed on the host, what's been tested, and limitations
+- New [Podman](https://updates2mqtt.rhizomatics.org.uk/configuration/podman/) page for the rootful Podman beta: setting up as a container or installed on the host, what's been tested, and limitations
 
 # 1.19.1
 ## 🔒 Security
