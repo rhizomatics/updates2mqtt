@@ -84,7 +84,12 @@ class TagMove:
     moved: dt.datetime
 
     def as_dict(self) -> dict[str, Any]:
-        return {"tag": self.tag, "previous_digest": self.previous_digest, "digest": self.digest, "moved": iso(self.moved)}
+        return {
+            "tag": self.tag,
+            "previous_digest": self.previous_digest,
+            "digest": self.digest,
+            "moved": iso(self.moved),
+        }
 
 
 @dataclass
@@ -125,7 +130,8 @@ class ReleaseHistory:
                 raise ValueError(f"unsupported format version {raw.get('version') if isinstance(raw, dict) else raw}")
             for image, entry in (raw.get("images") or {}).items():
                 self.images[image] = ImageHistory(
-                    digests=dict(entry.get("digests") or {}), tags={k: dict(v) for k, v in (entry.get("tags") or {}).items()}
+                    digests=dict(entry.get("digests") or {}),
+                    tags={k: dict(v) for k, v in (entry.get("tags") or {}).items()},
                 )
             log.debug("Loaded release history", path=str(self.path), images=len(self.images))
         except Exception as e:
@@ -175,10 +181,19 @@ class ReleaseHistory:
                     self.prune(entry.tags, MAX_TAGS_PER_IMAGE, key="since")
                 elif tag_entry.get("digest") != digest:
                     previous: str = tag_entry.get("digest", "")
-                    entry.tags[tag] = {"digest": digest, "since": iso(now) or "", "previous": previous, "moved": iso(now) or ""}
+                    entry.tags[tag] = {
+                        "digest": digest,
+                        "since": iso(now) or "",
+                        "previous": previous,
+                        "moved": iso(now) or "",
+                    }
                     changed = True
                     log.info(
-                        "Versioned tag now points to a different digest", image=image, tag=tag, previous=previous, digest=digest
+                        "Versioned tag now points to a different digest",
+                        image=image,
+                        tag=tag,
+                        previous=previous,
+                        digest=digest,
                     )
                 if entry.tags[tag].get("previous"):
                     tag_move = TagMove(

@@ -129,7 +129,9 @@ class Manifest:
     response: HttpResponse | None = field(default=None, repr=False)
 
     @classmethod
-    def from_response(cls, response: HttpResponse, expected_digest: str | None = None, strict: bool = False) -> Manifest:
+    def from_response(
+        cls, response: HttpResponse, expected_digest: str | None = None, strict: bool = False
+    ) -> Manifest:
         """Parse a manifest response, checking it against `expected_digest` if fetched by digest
 
         Strict mode also checks the registry's `Docker-Content-Digest` header, which is otherwise
@@ -148,7 +150,9 @@ class Manifest:
         if not isinstance(content, dict):
             raise OCIError(f"Manifest at {response.request.url} isn't a JSON object")
         digest: str = expected_digest or header_digest or compute_digest(raw)
-        media_type: str | None = content.get("mediaType") or response.headers.get("content-type", "").split(";")[0] or None
+        media_type: str | None = (
+            content.get("mediaType") or response.headers.get("content-type", "").split(";")[0] or None
+        )
         return cls(media_type=media_type, digest=digest, content=content, raw=raw, response=response)
 
     @property
@@ -181,7 +185,9 @@ class Manifest:
     def select(self, platform: Platform) -> Descriptor | None:
         """Best index entry for a platform, preferring an exact variant match"""
         candidates: list[Descriptor] = [
-            d for d in self.manifests if d.platform is not None and not d.is_attestation and d.platform.matches(platform)
+            d
+            for d in self.manifests
+            if d.platform is not None and not d.is_attestation and d.platform.matches(platform)
         ]
         for candidate in candidates:
             if candidate.platform is not None and candidate.platform.normalized_variant == platform.normalized_variant:
@@ -233,4 +239,6 @@ class ResolvedImage:
         if not self.config:
             return None
         inner: Any = self.config.get("config") or self.config.get("Config") or {}
-        return self.config.get("created") or (inner.get("created") or inner.get("Created") if isinstance(inner, dict) else None)
+        return self.config.get("created") or (
+            inner.get("created") or inner.get("Created") if isinstance(inner, dict) else None
+        )

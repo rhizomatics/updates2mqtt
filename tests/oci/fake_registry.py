@@ -185,7 +185,10 @@ class FakeRegistry:
     def token(self, request: Recorded) -> Reply:
         if request.method == "POST":
             form: dict[str, list[str]] = parse_qs(request.body.decode())
-            if form.get("grant_type") != ["refresh_token"] or form.get("refresh_token", [""])[0] not in self.identity_tokens:
+            if (
+                form.get("grant_type") != ["refresh_token"]
+                or form.get("refresh_token", [""])[0] not in self.identity_tokens
+            ):
                 return 401, [], b""
             token: str = f"oauth-{len(self.issued)}"
             self.issued[token] = form.get("scope", [""])[0]
@@ -261,7 +264,9 @@ class FakeRegistry:
                 length: int = int(self.headers.get("Content-Length") or 0)
                 body: bytes = self.rfile.read(length) if length else b""
                 host: str = self.headers.get("Host", "")
-                status, headers, content = fake.handle(self.command, f"http://{host}{self.path}", dict(self.headers), body)
+                status, headers, content = fake.handle(
+                    self.command, f"http://{host}{self.path}", dict(self.headers), body
+                )
                 self.send_response(status)
                 for name, value in headers:
                     self.send_header(name, value)

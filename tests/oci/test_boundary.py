@@ -45,4 +45,6 @@ def test_imports_stay_inside(path: Path) -> None:
         if top == "updates2mqtt":
             assert name == "updates2mqtt.oci" or name.startswith("updates2mqtt.oci."), f"{relative} imports {name}"
             continue
-        assert top in sys.stdlib_module_names or top == "__future__" or top in allowed, f"{relative} imports third party {name}"
+        assert top in sys.stdlib_module_names or top == "__future__" or top in allowed, (
+            f"{relative} imports third party {name}"
+        )

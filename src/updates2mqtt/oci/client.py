@@ -98,7 +98,9 @@ class RegistryProtocol:
         self.insecure_registries: frozenset[str] = frozenset(normalize_registry(r) for r in insecure_registries)
 
     def url(self, ref: Reference, path: str) -> str:
-        insecure: bool = ref.registry in self.insecure_registries or registry_host(ref.registry) in self.insecure_registries
+        insecure: bool = (
+            ref.registry in self.insecure_registries or registry_host(ref.registry) in self.insecure_registries
+        )
         return f"{'http' if insecure else 'https'}://{ref.api_host}/v2/{ref.repository}/{path}"
 
     def request(
@@ -142,7 +144,13 @@ class RegistryProtocol:
         identifier: str = ref.identifier
         digest: str | None = identifier if is_digest(identifier) else None
         response: HttpResponse = yield self.request(
-            "GET", self.url(ref, f"manifests/{identifier}"), ref, "manifest", accept, token, immutable=digest is not None
+            "GET",
+            self.url(ref, f"manifests/{identifier}"),
+            ref,
+            "manifest",
+            accept,
+            token,
+            immutable=digest is not None,
         )
         check_response(response, f"Manifest {ref}")
         return Manifest.from_response(response, expected_digest=digest, strict=self.strict)
@@ -160,7 +168,13 @@ class RegistryProtocol:
 
     def blob_flow(self, ref: Reference, digest: str, media_type: str | None, token: str | None) -> Flow[Blob]:
         response: HttpResponse = yield self.request(
-            "GET", self.url(ref, f"blobs/{digest}"), ref, "blob", [media_type] if media_type else None, token, immutable=True
+            "GET",
+            self.url(ref, f"blobs/{digest}"),
+            ref,
+            "blob",
+            [media_type] if media_type else None,
+            token,
+            immutable=True,
         )
         check_response(response, f"Blob {digest} of {ref}")
         verify_digest(response.content, digest, self.strict)
@@ -352,7 +366,9 @@ class AsyncRegistryClient(RegistryProtocol):
     ) -> str | None:
         return await self.run(self.head_manifest_flow(as_reference(ref), accept, token))
 
-    async def get_blob(self, ref: RefLike, digest: str, *, media_type: str | None = None, token: str | None = None) -> Blob:
+    async def get_blob(
+        self, ref: RefLike, digest: str, *, media_type: str | None = None, token: str | None = None
+    ) -> Blob:
         return await self.run(self.blob_flow(as_reference(ref), digest, media_type, token))
 
     async def list_tags(

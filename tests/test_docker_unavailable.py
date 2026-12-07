@@ -123,7 +123,9 @@ async def test_scan_lost_connection_marks_unavailable(
         uut = mut.DockerProvider(docker_config(discover_metadata={}), NodeConfig(), self_bounce=Event())
     assert uut.available
     monkeypatch.setattr(
-        mock_docker_client.containers, "list", Mock(side_effect=requests.exceptions.ConnectionError("Connection aborted."))
+        mock_docker_client.containers,
+        "list",
+        Mock(side_effect=requests.exceptions.ConnectionError("Connection aborted.")),
     )
 
     assert await scan_all(uut) == []
@@ -193,4 +195,6 @@ async def test_app_heartbeat_on_availability_change(app_with_mocked_external_dep
 
     uut.publisher.publish_confirmed.assert_called_once()  # type: ignore[attr-defined]
     _topic, payload = uut.publisher.publish_confirmed.call_args.args  # type: ignore[attr-defined]
-    assert payload["providers"] == {"unit_test": {"available": False, "diagnosis": "No Docker socket at /var/run/docker.sock"}}
+    assert payload["providers"] == {
+        "unit_test": {"available": False, "diagnosis": "No Docker socket at /var/run/docker.sock"}
+    }

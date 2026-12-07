@@ -110,7 +110,7 @@ exclude = ["tests"]
 unused-type-ignore-comment="ignore"
 
 [tool.ruff]
-line-length = 128
+line-length = 120
 indent-width = 4
 target-version = "py313"
 exclude = [

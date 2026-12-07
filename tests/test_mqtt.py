@@ -31,7 +31,9 @@ def test_publish(mock_mqtt_client: Mock, protocol: str, node_cfg: NodeConfig) ->
 
         uut.publish("test.topic.123", {"foo": "a8", "bar": False})
         mock_mqtt_client.connect.assert_called_once()
-        mock_mqtt_client.publish.assert_called_with("test.topic.123", payload='{"foo": "a8", "bar": false}', qos=1, retain=True)
+        mock_mqtt_client.publish.assert_called_with(
+            "test.topic.123", payload='{"foo": "a8", "bar": false}', qos=1, retain=True
+        )
 
 
 def test_start_configures_tls_ca_certs_only(mock_mqtt_client: Mock, node_cfg: NodeConfig) -> None:
@@ -171,7 +173,9 @@ async def test_execute_command_remote(mock_mqtt_client: Mock, mock_provider: Rel
 
 
 @pytest.mark.asyncio
-async def test_execute_command_ignores_duplicate_in_progress(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+async def test_execute_command_ignores_duplicate_in_progress(
+    mock_mqtt_client: Mock, mock_provider: ReleaseProvider
+) -> None:
     config = OmegaConf.structured(MqttConfig)
     hass_config = OmegaConf.structured(HomeAssistantConfig)
     node_config = OmegaConf.structured(NodeConfig)
@@ -847,7 +851,9 @@ def test_stop_publishes_offline_before_disconnect(mock_mqtt_client: Mock) -> Non
         mock_mqtt_client.reset_mock()
         uut.stop()
 
-    mock_mqtt_client.publish.assert_called_once_with("updates2mqtt/offnode/availability", payload="offline", qos=1, retain=True)
+    mock_mqtt_client.publish.assert_called_once_with(
+        "updates2mqtt/offnode/availability", payload="offline", qos=1, retain=True
+    )
     mock_mqtt_client.publish.return_value.wait_for_publish.assert_called_once()
     call_names = [c[0] for c in mock_mqtt_client.method_calls]
     assert call_names.index("publish") < call_names.index("disconnect") < call_names.index("loop_stop")
@@ -903,7 +909,9 @@ def test_publish_hass_config_includes_availability(mock_mqtt_client: Mock, mock_
     ):
         uut = MqttPublisher(config, node_config, hass_config)
         uut.start()
-        discovery = Discovery(mock_provider, "mypkg", "sess003", "availnode", current_version="1.0", latest_version="2.0")
+        discovery = Discovery(
+            mock_provider, "mypkg", "sess003", "availnode", current_version="1.0", latest_version="2.0"
+        )
         uut.publish_hass_config(discovery)
 
     payload = json.loads(mock_mqtt_client.publish.call_args[1]["payload"])

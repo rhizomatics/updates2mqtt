@@ -70,7 +70,9 @@ class AsyncHttpxTransport:
         self, client: httpx.AsyncClient | None = None, prepare: Prepare | None = None, timeout: float = DEFAULT_TIMEOUT
     ) -> None:
         self.owns_client: bool = client is None
-        self.client: httpx.AsyncClient = client or httpx.AsyncClient(timeout=timeout, headers={"User-Agent": USER_AGENT})
+        self.client: httpx.AsyncClient = client or httpx.AsyncClient(
+            timeout=timeout, headers={"User-Agent": USER_AGENT}
+        )
         self.prepare: Prepare | None = prepare
 
     async def send(self, request: HttpRequest) -> HttpResponse:

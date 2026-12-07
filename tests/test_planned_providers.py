@@ -266,7 +266,9 @@ def test_incus_guest_detected(monkeypatch: pytest.MonkeyPatch, api_server: Calla
     assert uut.status() == {"available": False, "diagnosis": uut.diagnosis, "api": str(guest), "version": None}
 
 
-def test_incus_host_api_preferred_to_guest(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
+def test_incus_host_api_preferred_to_guest(
+    monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]
+) -> None:
     host: Path = api_server("incus.sock", json.dumps(INCUS_VERSION_BODY).encode())
     guest: Path = api_server("guest.sock", json.dumps(INCUS_GUEST_BODY).encode())
     uut: IncusProvider = incus_at(monkeypatch, host, guest_socket=guest)
@@ -275,7 +277,9 @@ def test_incus_host_api_preferred_to_guest(monkeypatch: pytest.MonkeyPatch, api_
     assert uut.status()["version"] == "6.0.5"
 
 
-def test_incus_guest_unexpected_response(monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]) -> None:
+def test_incus_guest_unexpected_response(
+    monkeypatch: pytest.MonkeyPatch, api_server: Callable[[str, bytes], Path]
+) -> None:
     guest: Path = api_server("guest.sock", b"[]")
     uut: IncusProvider = incus_at(monkeypatch, guest.with_name("none.sock"), guest_socket=guest)
     assert uut.detect()

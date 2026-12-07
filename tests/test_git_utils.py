@@ -162,7 +162,9 @@ def test_repo_url_key_matches_remote_forms(url: str) -> None:
     assert repo_url_key(url) == "github.com/rhizomatics/anpr2mqtt"
 
 
-@pytest.mark.parametrize("url", [None, "", "/srv/git/anpr2mqtt", "../anpr2mqtt", "https://github.com", "https://github.com/"])
+@pytest.mark.parametrize(
+    "url", [None, "", "/srv/git/anpr2mqtt", "../anpr2mqtt", "https://github.com", "https://github.com/"]
+)
 def test_repo_url_key_unusable(url: str | None) -> None:
     assert repo_url_key(url) is None
 
@@ -171,4 +173,6 @@ def test_repo_url_key_keeps_repos_apart() -> None:
     assert repo_url_key("https://github.com/rhizomatics/anpr2mqtt") != repo_url_key(
         "https://github.com/rhizomatics/updates2mqtt"
     )
-    assert repo_url_key("https://github.com/rhizomatics/anpr2mqtt") != repo_url_key("https://gitlab.com/rhizomatics/anpr2mqtt")
+    assert repo_url_key("https://github.com/rhizomatics/anpr2mqtt") != repo_url_key(
+        "https://gitlab.com/rhizomatics/anpr2mqtt"
+    )

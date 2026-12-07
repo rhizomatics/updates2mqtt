@@ -90,7 +90,9 @@ def test_docker_image_info_with_digest_qualifier() -> None:
 
 
 def test_docker_image_info_with_digest() -> None:
-    uut = DockerImageInfo("ghcr.io/immich-app/postgres@sha256:41eacbe83eca995561fe43814fd4891e16e39632806253848efaf04d3c8a8b84")
+    uut = DockerImageInfo(
+        "ghcr.io/immich-app/postgres@sha256:41eacbe83eca995561fe43814fd4891e16e39632806253848efaf04d3c8a8b84"
+    )
     assert uut.index_name == REGISTRY_GHCR
     assert uut.tag_or_digest == "sha256:41eacbe83eca995561fe43814fd4891e16e39632806253848efaf04d3c8a8b84"
     assert uut.tag is None
@@ -162,7 +164,8 @@ def test_docker_image_qualified_repo_ids() -> None:
 
 def test_docker_image_single_repo_id() -> None:
     uut = DockerImageInfo(
-        "test", attributes={"RepoDigests": ["docker@sha256:931f63d7100eb6734405d92d8bd9f4aa708c587510e5cc673bb9ac196a3d733f"]}
+        "test",
+        attributes={"RepoDigests": ["docker@sha256:931f63d7100eb6734405d92d8bd9f4aa708c587510e5cc673bb9ac196a3d733f"]},
     )
     assert uut.repo_digest == "sha256:931f63d7100eb6734405d92d8bd9f4aa708c587510e5cc673bb9ac196a3d733f"
     assert uut.repo_digests == ["sha256:931f63d7100eb6734405d92d8bd9f4aa708c587510e5cc673bb9ac196a3d733f"]
@@ -329,14 +332,18 @@ def test_label_enricher_unqualified_docker(mock_throttler: Throttler) -> None:
 @pytest.mark.slow
 def test_label_enricher_vanilla_docker(mock_throttler: Throttler) -> None:
     uut = ContainerDistributionAPIVersionLookup(mock_throttler, RegistryConfig())
-    v: DockerImageInfo = uut.lookup(DockerImageInfo("jellyfin/jellyfin", attributes={"Os": "linux", "Architecture": "amd64"}))
+    v: DockerImageInfo = uut.lookup(
+        DockerImageInfo("jellyfin/jellyfin", attributes={"Os": "linux", "Architecture": "amd64"})
+    )
     assert v.annotations is not None
 
 
 @pytest.mark.slow
 def test_label_enricher_vanilla_docker_v1(mock_throttler: Throttler) -> None:
     uut = DockerClientVersionLookup(docker.from_env(), mock_throttler, RegistryConfig())
-    v: DockerImageInfo = uut.lookup(DockerImageInfo("jellyfin/jellyfin", attributes={"Os": "linux", "Architecture": "amd64"}))
+    v: DockerImageInfo = uut.lookup(
+        DockerImageInfo("jellyfin/jellyfin", attributes={"Os": "linux", "Architecture": "amd64"})
+    )
     assert v.annotations is not None
 
 
@@ -344,7 +351,9 @@ def test_label_enricher_vanilla_docker_v1(mock_throttler: Throttler) -> None:
 def test_label_enricher_gitlab(mock_throttler: Throttler) -> None:
     uut = ContainerDistributionAPIVersionLookup(mock_throttler, RegistryConfig())
     v: DockerImageInfo = uut.lookup(
-        DockerImageInfo("registry.gitlab.com/elad.bar/dahuavto2mqtt", attributes={"Os": "linux", "Architecture": "amd64"})
+        DockerImageInfo(
+            "registry.gitlab.com/elad.bar/dahuavto2mqtt", attributes={"Os": "linux", "Architecture": "amd64"}
+        )
     )
     assert v.annotations is not None
 
@@ -704,11 +713,17 @@ def _throttler() -> Mock:
 
 def _lookup(fake: FakeRegistry, throttler: Mock | None = None, **kwargs: Any) -> ContainerDistributionAPIVersionLookup:
     return ContainerDistributionAPIVersionLookup(
-        throttler or _throttler(), RegistryConfig(), credentials=StaticCredentials({}), transport=fake.transport(), **kwargs
+        throttler or _throttler(),
+        RegistryConfig(),
+        credentials=StaticCredentials({}),
+        transport=fake.transport(),
+        **kwargs,
     )
 
 
-def _image(fake: FakeRegistry, media_type: str = mt.OCI_MANIFEST, config_media_type: str = mt.OCI_CONFIG) -> tuple[str, str]:
+def _image(
+    fake: FakeRegistry, media_type: str = mt.OCI_MANIFEST, config_media_type: str = mt.OCI_CONFIG
+) -> tuple[str, str]:
     """Platform manifest, untagged, returns manifest and config digests"""
     config_digest: str = fake.add_blob(
         {
@@ -737,7 +752,11 @@ def _index(fake: FakeRegistry, manifest_digest: str, arch: str = "amd64") -> str
             "schemaVersion": 2,
             "mediaType": mt.OCI_INDEX,
             "manifests": [
-                {"mediaType": mt.OCI_MANIFEST, "digest": manifest_digest, "platform": {"os": "linux", "architecture": arch}}
+                {
+                    "mediaType": mt.OCI_MANIFEST,
+                    "digest": manifest_digest,
+                    "platform": {"os": "linux", "architecture": arch},
+                }
             ],
             "annotations": {"org.opencontainers.image.source": "https://github.com/szabis/iventoy"},
         },
@@ -949,7 +968,9 @@ def test_caching_transport_counts_stats() -> None:
     stats = APIStatsCounter()
     uut = CachingRegistryTransport(RegistryConfig(), stats)
     uut.client = httpx.Client(transport=fake.httpx_transport())
-    response = uut.send(HttpRequest("GET", f"https://{FAKE_REGISTRY}/v2/szabis/iventoy/manifests/latest", kind="manifest"))
+    response = uut.send(
+        HttpRequest("GET", f"https://{FAKE_REGISTRY}/v2/szabis/iventoy/manifests/latest", kind="manifest")
+    )
     assert response.is_success
     assert stats.host_stats[FAKE_REGISTRY].fetches == 1
 

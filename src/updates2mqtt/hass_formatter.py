@@ -18,7 +18,9 @@ HASS_UPDATE_SCHEMA = [
 ]
 # the attributes topic carries the general payload, which repeats some update entity fields;
 # Home Assistant lets json attributes override the entity's own, so filter those out
-HASS_ATTRIBUTES_TEMPLATE = "{{ dict(value_json.items() | rejectattr('0', 'in', " + repr(HASS_UPDATE_SCHEMA) + ")) | to_json }}"
+HASS_ATTRIBUTES_TEMPLATE = (
+    "{{ dict(value_json.items() | rejectattr('0', 'in', " + repr(HASS_UPDATE_SCHEMA) + ")) | to_json }}"
+)
 
 
 def hass_format_config(
@@ -72,7 +74,9 @@ def hass_format_config(
     return config
 
 
-def hass_format_state(discovery: Discovery, in_progress: bool = False, release_summary_max_size: int = 6144) -> dict[str, Any]:
+def hass_format_state(
+    discovery: Discovery, in_progress: bool = False, release_summary_max_size: int = 6144
+) -> dict[str, Any]:
     state: dict[str, str | dict[str, Any] | list[Any] | bool | None] = {
         "installed_version": discovery.current_version,
         "latest_version": discovery.latest_version,

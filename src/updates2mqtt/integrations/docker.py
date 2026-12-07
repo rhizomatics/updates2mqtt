@@ -215,7 +215,9 @@ class ContainerCustomization:
                         )
                         continue
                     if attr in self.url_settings and not str(candidate).lower().startswith(("http://", "https://")):
-                        self.warn_once(container, f"url:{key}", "Ignoring container setting that isn't an http(s) URL", key)
+                        self.warn_once(
+                            container, f"url:{key}", "Ignoring container setting that isn't an http(s) URL", key
+                        )
                         continue
                     v = candidate
                     log.debug(
@@ -421,7 +423,9 @@ class DockerProvider(ReleaseProvider):
             return max(1, int(self.cfg.max_concurrent_updates))
         except (TypeError, ValueError):
             self.log.warning(
-                "Invalid max_concurrent_updates %s, using %s", self.cfg.max_concurrent_updates, DEFAULT_MAX_CONCURRENT_UPDATES
+                "Invalid max_concurrent_updates %s, using %s",
+                self.cfg.max_concurrent_updates,
+                DEFAULT_MAX_CONCURRENT_UPDATES,
             )
             return DEFAULT_MAX_CONCURRENT_UPDATES
 
@@ -516,7 +520,9 @@ class DockerProvider(ReleaseProvider):
                         image_ref=image_ref,
                     )
                     return None
-                logger.warning("No registry digest from the last scan, pulling the tag as it is now", image_ref=image_ref)
+                logger.warning(
+                    "No registry digest from the last scan, pulling the tag as it is now", image_ref=image_ref
+                )
             logger.info("Pulling", image_ref=image_ref, platform=platform)
             # Docker SDK is blocking, so pull in a worker thread to leave the event loop free
             image: Image = await asyncio.to_thread(self.pull_image, image_ref, platform)
@@ -541,7 +547,9 @@ class DockerProvider(ReleaseProvider):
                     logger.debug("Skipping git_pull, no update")
         return None
 
-    async def pull_approved(self, image_ref: str, tag: str, digest: str, platform: str | None, logger: Any) -> str | None:
+    async def pull_approved(
+        self, image_ref: str, tag: str, digest: str, platform: str | None, logger: Any
+    ) -> str | None:
         """Pull exactly the digest found by the last scan, then tag it locally so compose and Portainer use it
 
         Pulling the tag instead would take whatever the registry serves at install time, which may not be what
@@ -716,7 +724,9 @@ class DockerProvider(ReleaseProvider):
             self.self_bounce.set()
             # Deferred so that the in-flight command handling can finish and publish
             # the final (non in-progress) state before this container is stopped/replaced.
-            self.spawn(self.self_bounce_recreate(discovery.name, service_info, recreate, via_portainer), name="self-bounce")
+            self.spawn(
+                self.self_bounce_recreate(discovery.name, service_info, recreate, via_portainer), name="self-bounce"
+            )
             return True
 
         async with self.project_lock(service_info):
@@ -753,11 +763,15 @@ class DockerProvider(ReleaseProvider):
                     logger.info("Recreating self via Portainer")
                     recreated = await recreate()
                 else:
-                    helper: Container | None = await asyncio.to_thread(self.launch_self_bounce_helper, service_info, logger)
+                    helper: Container | None = await asyncio.to_thread(
+                        self.launch_self_bounce_helper, service_info, logger
+                    )
                     if helper is not None:
                         await self.wait_for_self_bounce_helper(helper, logger)
                     else:
-                        logger.warning("Recreating from inside this container, which may be interrupted as it is stopped")
+                        logger.warning(
+                            "Recreating from inside this container, which may be interrupted as it is stopped"
+                        )
                         recreated = await recreate()
             if recreated:
                 # the replacement container may already be up, and this one is about to be stopped
@@ -902,7 +916,9 @@ class DockerProvider(ReleaseProvider):
         try:
             c: Container = await asyncio.to_thread(self.client.containers.get, discovery.name)
             if c:
-                rediscovery: Discovery | None = await self.analyze_off_loop(c, discovery.session, previous_discovery=discovery)
+                rediscovery: Discovery | None = await self.analyze_off_loop(
+                    c, discovery.session, previous_discovery=discovery
+                )
                 if rediscovery and not rediscovery.throttled:
                     self.discoveries[rediscovery.name] = rediscovery
                     return rediscovery
@@ -979,7 +995,9 @@ class DockerProvider(ReleaseProvider):
                 version_policy = customization.version_policy
             elif self.cfg.version_policy == VersionPolicy.AUTO and pkg_info.docker:
                 logger.debug(
-                    "Version policy, pkg level %s, config level: %s", pkg_info.docker.version_policy, self.cfg.version_policy
+                    "Version policy, pkg level %s, config level: %s",
+                    pkg_info.docker.version_policy,
+                    self.cfg.version_policy,
                 )
                 version_policy = pkg_info.docker.version_policy or self.cfg.version_policy
             else:
@@ -1049,7 +1067,8 @@ class DockerProvider(ReleaseProvider):
                 if not can_build:
                     if service_info.git_repo_path is not None:
                         logger.debug(
-                            "Local build ignored for git_repo_path=%s because no compose_path", service_info.git_repo_path
+                            "Local build ignored for git_repo_path=%s because no compose_path",
+                            service_info.git_repo_path,
                         )
                 else:
                     full_repo_path = self.full_repo_path(service_info.compose_path, service_info.git_repo_path)
@@ -1304,7 +1323,9 @@ def comparable_digests(installed: DockerImageInfo, latest: DockerImageInfo) -> t
     return installed.short_digest, latest.short_digest
 
 
-def select_versions(version_policy: VersionPolicy, installed: DockerImageInfo, latest: DockerImageInfo) -> tuple[str, str, str]:
+def select_versions(
+    version_policy: VersionPolicy, installed: DockerImageInfo, latest: DockerImageInfo
+) -> tuple[str, str, str]:
     """Pick the best version string to display based on the version policy and available data
 
     Ensures that both local installed and remote latest versions are derived in same way
@@ -1338,14 +1359,18 @@ def select_versions(version_policy: VersionPolicy, installed: DockerImageInfo, l
     elif installed.image_digest in latest.repo_digests:
         # TODO: avoid this by better adaptations for different registries and single/multi manifests
         log.debug(
-            "Matching new repo_digest against installed image digest for %s image %s", installed.index_name, installed.name
+            "Matching new repo_digest against installed image digest for %s image %s",
+            installed.index_name,
+            installed.name,
         )
         shortcircuit = "FGA"
         latest = installed
     elif latest.image_digest in installed.repo_digests:
         # TODO: avoid this by better adaptations for different registries and single/multi manifests
         log.debug(
-            "Matching new image_digest against installed repo digest for %s image %s", installed.index_name, installed.name
+            "Matching new image_digest against installed repo digest for %s image %s",
+            installed.index_name,
+            installed.name,
         )
         shortcircuit = "FGB"
         latest = installed
@@ -1384,7 +1409,8 @@ def select_versions(version_policy: VersionPolicy, installed: DockerImageInfo, l
         and installed.created
         and latest.created
         and (
-            (latest.created > installed.created and changed_digest) or (latest.created == installed.created and matching_digest)
+            (latest.created > installed.created and changed_digest)
+            or (latest.created == installed.created and matching_digest)
         )
     ):
         return installed.created, latest.created, basis("timestamp")
@@ -1461,7 +1487,8 @@ def select_versions(version_policy: VersionPolicy, installed: DockerImageInfo, l
         installed.created
         and latest.created
         and (
-            (latest.created > installed.created and changed_digest) or (latest.created == installed.created and matching_digest)
+            (latest.created > installed.created and changed_digest)
+            or (latest.created == installed.created and matching_digest)
         )
     ):
         return installed.created, latest.created, basis("timestamp")

@@ -46,7 +46,9 @@ def probe_unix_socket(socket_path: Path, url_path: str, timeout: float | None = 
         probe.error = f"no permission to use the socket (gid {socket_path.stat().st_gid})"
         return probe
     try:
-        with httpx.Client(transport=httpx.HTTPTransport(uds=str(socket_path)), timeout=timeout or PROBE_TIMEOUT) as client:
+        with httpx.Client(
+            transport=httpx.HTTPTransport(uds=str(socket_path)), timeout=timeout or PROBE_TIMEOUT
+        ) as client:
             response: httpx.Response = client.get(f"http://localhost{url_path}")
             response.raise_for_status()
             probe.body = response.json()

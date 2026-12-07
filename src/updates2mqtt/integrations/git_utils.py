@@ -196,7 +196,9 @@ def git_check_update_available(repo_path: Path, git_path: Path, timeout: int = 1
                     path=repo_path,
                 )
                 return int(count_match.group(1))
-            log.debug("Local git repo no update available", action="git_check", path=repo_path, status=result.stdout.strip())
+            log.debug(
+                "Local git repo no update available", action="git_check", path=repo_path, status=result.stdout.strip()
+            )
             return 0
 
         log.debug(
@@ -208,13 +210,17 @@ def git_check_update_available(repo_path: Path, git_path: Path, timeout: int = 1
             stderr=result.stderr,
         )
     except Exception as e:
-        log.warning("GIT Unable to check status %s: %s", result.stdout if result else "<NO RESULT>", e, action="git_check")
+        log.warning(
+            "GIT Unable to check status %s: %s", result.stdout if result else "<NO RESULT>", e, action="git_check"
+        )
     return 0
 
 
 async def git_pull(repo_path: Path, git_path: Path) -> bool:
     log.info("GIT Pulling git at %s", repo_path, action="git_pull")
-    result: ProcessResult = await run_process(git_command(git_path, repo_path, "pull"), cwd=repo_path, timeout=GIT_PULL_TIMEOUT)
+    result: ProcessResult = await run_process(
+        git_command(git_path, repo_path, "pull"), cwd=repo_path, timeout=GIT_PULL_TIMEOUT
+    )
     if result.ok:
         log.info("GIT pull at %s successful", repo_path, action="git_pull")
         return True

@@ -450,7 +450,9 @@ KNOWN_U2M_ENV_VARS: frozenset[str] = frozenset(
 def unrecognised_env_vars(environ: typing.Mapping[str, str] | None = None) -> list[str]:
     """Env vars that look aimed at Updates2MQTT but that it doesn't use, usually typos or from old blog posts"""
     environ = os.environ if environ is None else environ
-    return sorted(k for k in environ if k.startswith("UPDATES2MQTT_") or (k.startswith("U2M_") and k not in KNOWN_U2M_ENV_VARS))
+    return sorted(
+        k for k in environ if k.startswith("UPDATES2MQTT_") or (k.startswith("U2M_") and k not in KNOWN_U2M_ENV_VARS)
+    )
 
 
 def warn_unrecognised_env_vars(environ: typing.Mapping[str, str] | None = None) -> None:

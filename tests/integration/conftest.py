@@ -214,7 +214,9 @@ def portainer(request: pytest.FixtureRequest, dind: Dind) -> Generator[Portainer
             response = client.post("/api/endpoints", data={"Name": "local", "EndpointCreationType": "1"})
             response.raise_for_status()
             endpoint_id = int(response.json()["Id"])
-            response = client.post("/api/users/1/tokens", json={"description": "u2m-test", "password": PORTAINER_PASSWORD})
+            response = client.post(
+                "/api/users/1/tokens", json={"description": "u2m-test", "password": PORTAINER_PASSWORD}
+            )
             response.raise_for_status()
             yield Portainer(version, url, response.json()["rawAPIKey"], endpoint_id)
     finally:

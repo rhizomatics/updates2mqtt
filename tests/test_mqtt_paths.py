@@ -132,7 +132,9 @@ async def test_clean_initial_clears_lingering_in_progress(uut: MqttPublisher, mo
     assert republished[f"{base}/fooey"]["update"]["in_progress"] is False
 
 
-async def test_clean_initial_clears_incomplete_state_and_bad_json(uut: MqttPublisher, mock_provider: ReleaseProvider) -> None:
+async def test_clean_initial_clears_incomplete_state_and_bad_json(
+    uut: MqttPublisher, mock_provider: ReleaseProvider
+) -> None:
     base = f"updates2mqtt/{NODE}/unit_test"
     published = await run_clean(
         uut,
@@ -224,21 +226,27 @@ def test_validate_command_with_matching_digest(uut: MqttPublisher, mock_provider
 
 
 @pytest.mark.parametrize("payload", ["unit_test|fooey|install|sha256:other", "unit_test|fooey|install|"])
-def test_validate_command_rejects_other_digest(uut: MqttPublisher, mock_provider: ReleaseProvider, payload: str) -> None:
+def test_validate_command_rejects_other_digest(
+    uut: MqttPublisher, mock_provider: ReleaseProvider, payload: str
+) -> None:
     mock_provider.discoveries["fooey"].latest_detail = Mock(image_digest="sha256:abc")
     assert uut.validate_command(command("updates2mqtt/cleannode/unit_test", payload)) is None
     assert uut.commands_in_progress == set()
 
 
 def test_validate_command_rejects_digest_when_none_known(uut: MqttPublisher) -> None:
-    assert uut.validate_command(command("updates2mqtt/cleannode/unit_test", "unit_test|fooey|install|sha256:abc")) is None
+    assert (
+        uut.validate_command(command("updates2mqtt/cleannode/unit_test", "unit_test|fooey|install|sha256:abc")) is None
+    )
 
 
 @pytest.mark.parametrize(
     ("host", "tls_mode", "warned"),
     [("broker.example.com", "off", True), ("localhost", "off", False), ("broker.example.com", "on", False)],
 )
-def test_start_warns_of_unencrypted_remote_broker(mock_mqtt_client: Mock, host: str, tls_mode: str, warned: bool) -> None:
+def test_start_warns_of_unencrypted_remote_broker(
+    mock_mqtt_client: Mock, host: str, tls_mode: str, warned: bool
+) -> None:
     with patch.object(paho.mqtt.client.Client, "__new__", lambda *_args, **_kwargs: mock_mqtt_client):
         publisher = new_publisher()
         publisher.cfg.host = host
@@ -259,7 +267,9 @@ def test_handle_message_without_event_loop(mock_provider: ReleaseProvider) -> No
 # === command execution ===
 
 
-async def test_execute_command_no_change(uut: MqttPublisher, mock_provider: ReleaseProvider, mock_mqtt_client: Mock) -> None:
+async def test_execute_command_no_change(
+    uut: MqttPublisher, mock_provider: ReleaseProvider, mock_mqtt_client: Mock
+) -> None:
     mock_provider.command.return_value = False  # type: ignore[attr-defined]
     mock_mqtt_client.publish.reset_mock()
     await uut.execute_command(mock_provider, "fooey", "install", Mock(), Mock())
@@ -299,7 +309,9 @@ async def test_handle_message_reports_progress(mock_mqtt_client: Mock, mock_prov
             break
     assert progress == ["done"]
     in_progress_flags = [
-        json.loads(c.kwargs["payload"]).get("in_progress", json.loads(c.kwargs["payload"]).get("update", {}).get("in_progress"))
+        json.loads(c.kwargs["payload"]).get(
+            "in_progress", json.loads(c.kwargs["payload"]).get("update", {}).get("in_progress")
+        )
         for c in mock_mqtt_client.publish.call_args_list
     ]
     # state and attributes for HomeAssistant, attributes only for MQTT, nothing for silent
@@ -309,7 +321,9 @@ async def test_handle_message_reports_progress(mock_mqtt_client: Mock, mock_prov
 # === publish policies ===
 
 
-def test_silent_discoveries_not_published(uut: MqttPublisher, mock_provider: ReleaseProvider, mock_mqtt_client: Mock) -> None:
+def test_silent_discoveries_not_published(
+    uut: MqttPublisher, mock_provider: ReleaseProvider, mock_mqtt_client: Mock
+) -> None:
     mock_mqtt_client.publish.reset_mock()
     silent = discovery_of(mock_provider, publish_policy=PublishPolicy.SILENT)
     uut.publish_discovery(silent)

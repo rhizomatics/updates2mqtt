@@ -59,7 +59,11 @@ class GithubReleaseEnricher:
                     for t in tags:
                         if re.fullmatch(VERSION_RE, t):
                             self.log.debug(
-                                "Matched %s version %s created on %s last updated %s", image.name, t, created_ts, updated_ts
+                                "Matched %s version %s created on %s last updated %s",
+                                image.name,
+                                t,
+                                created_ts,
+                                updated_ts,
                             )
                             detail.version = t
 
@@ -82,7 +86,9 @@ class GithubReleaseEnricher:
                 if alt_api_response and alt_api_response.is_success:
                     alt_api_results = httpx_json_content(alt_api_response, {})
                     if alt_api_results and re.fullmatch(f"(V|v|r|R)?{detail.version}", alt_api_results.get("tag_name")):
-                        self.log.info(f"Matched {image.name} {detail.version} to latest release {alt_api_results['tag_name']}")
+                        self.log.info(
+                            f"Matched {image.name} {detail.version} to latest release {alt_api_results['tag_name']}"
+                        )
                         api_response = alt_api_response
                     elif alt_api_results:
                         self.log.debug(
@@ -148,7 +154,9 @@ class GithubReleaseEnricher:
             return None
         if not api_result.is_success:
             self.log.warning(
-                "Unable to retrieve GitHub packages API result, %s response: %s", api_result.status_code, api_result.text
+                "Unable to retrieve GitHub packages API result, %s response: %s",
+                api_result.status_code,
+                api_result.text,
             )
             if api_result.status_code == 401:
                 self.log.warning("Disabling Github access token for this session")

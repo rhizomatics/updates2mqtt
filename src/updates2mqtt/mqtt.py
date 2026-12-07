@@ -118,10 +118,14 @@ class MqttPublisher:
 
             # poll so a credentials rejection ends the wait early rather than running to timeout
             deadline: float = time.monotonic() + self.cfg.connect_timeout
-            while not self.connected.wait(timeout=0.1) and not self.fatal_failure.is_set() and time.monotonic() < deadline:
+            while (
+                not self.connected.wait(timeout=0.1) and not self.fatal_failure.is_set() and time.monotonic() < deadline
+            ):
                 pass
             if not self.connected.is_set() and not self.fatal_failure.is_set():
-                logger.warning("Timed out waiting for broker connection, continuing anyway", timeout=self.cfg.connect_timeout)
+                logger.warning(
+                    "Timed out waiting for broker connection, continuing anyway", timeout=self.cfg.connect_timeout
+                )
 
             logger.debug("MQTT Publisher loop started", host=self.cfg.host, port=self.cfg.port)
         except Exception as e:
@@ -211,13 +215,21 @@ class MqttPublisher:
             logger.info("Not connected to broker, clean cycle skipped")
             return
 
-        results: dict[str, Any] = {"cleaned": 0, "matched": 0, "discovered": 0, "ignored": 0, "last_timestamp": time.time()}
+        results: dict[str, Any] = {
+            "cleaned": 0,
+            "matched": 0,
+            "discovered": 0,
+            "ignored": 0,
+            "last_timestamp": time.time(),
+        }
         # below the command topic, so commands arriving while cleaning still reach on_message
         filters: list[str] = [
             f"{self.hass_cfg.discovery.prefix}/update/#",
             f"{self.cfg.topic_root}/{self.node_cfg.name}/{provider.source_type}/+/#",
         ]
-        handler: Callable[[mqtt.Client, Any, mqtt.MQTTMessage], None] = self.cleanup_handler(provider, initial, results, logger)
+        handler: Callable[[mqtt.Client, Any, mqtt.MQTTMessage], None] = self.cleanup_handler(
+            provider, initial, results, logger
+        )
         try:
             logger.info("Starting clean cycle, wait time: %s, max time: %s, initial: %s", wait_time, max_time, initial)
             cutoff_time: float = time.time() + max_time
@@ -261,7 +273,9 @@ class MqttPublisher:
                 # an already deleted topic, including the echo of our own deletes, so nothing to clean
                 return
             discovery: Discovery | None = None
-            if msg.topic.startswith(f"{self.hass_cfg.discovery.prefix}/update/{self.node_cfg.name}_{provider.source_type}_"):
+            if msg.topic.startswith(
+                f"{self.hass_cfg.discovery.prefix}/update/{self.node_cfg.name}_{provider.source_type}_"
+            ):
                 discovery = self.reverse_config_topic(msg.topic, provider.source_type)
             elif msg.topic.startswith(
                 f"{self.cfg.topic_root}/{self.node_cfg.name}/{provider.source_type}/"
@@ -284,7 +298,9 @@ class MqttPublisher:
             try:
                 payload = json.loads(msg.payload)
                 update_section = payload.get("update") if isinstance(payload.get("update"), dict) else None
-                lingering_in_progress = payload.get("in_progress") or (update_section and update_section.get("in_progress"))
+                lingering_in_progress = payload.get("in_progress") or (
+                    update_section and update_section.get("in_progress")
+                )
                 if lingering_in_progress and initial:
                     logger.info("Clearing lingering in-progress state at %s", msg.topic)
                     payload["in_progress"] = False
@@ -341,7 +357,9 @@ class MqttPublisher:
                 payload = msg.payload
             parts: list[str] = payload.split("|") if payload else []
             if len(parts) not in (3, 4):
-                logger.warning("Invalid command format, expecting `source_type|comp_name|command` with an optional `|digest`")
+                logger.warning(
+                    "Invalid command format, expecting `source_type|comp_name|command` with an optional `|digest`"
+                )
                 return None
             source_type, comp_name, command = parts[:3]
             # optional, so a script or automation can say which release it means to install
@@ -367,7 +385,9 @@ class MqttPublisher:
                 latest_digest: str | None = discovery.latest_digest if discovery else None
                 if not expected_digest or latest_digest != expected_digest:
                     logger.warning(
-                        "Command is for digest %s, but the latest scan found %s, ignored", expected_digest, latest_digest
+                        "Command is for digest %s, but the latest scan found %s, ignored",
+                        expected_digest,
+                        latest_digest,
                     )
                     return None
 
@@ -448,7 +468,11 @@ class MqttPublisher:
         properties: Properties | None = None,
     ) -> None:
         self.log.debug(
-            "on_unsubscribe, userdata=%s, mid=%s, reasons=%s, properties=%s", userdata, mid, reason_code_list, properties
+            "on_unsubscribe, userdata=%s, mid=%s, reasons=%s, properties=%s",
+            userdata,
+            mid,
+            reason_code_list,
+            properties,
         )
 
     def on_message(self, _client: mqtt.Client, _userdata: Any, msg: mqtt.MQTTMessage) -> None:
@@ -514,7 +538,10 @@ class MqttPublisher:
         )
         if match and len(match.groups()) == 1:
             discovery_name: str = match.group(1)
-            if source_type in self.providers_by_type and discovery_name in self.providers_by_type[source_type].discoveries:
+            if (
+                source_type in self.providers_by_type
+                and discovery_name in self.providers_by_type[source_type].discoveries
+            ):
                 return self.providers_by_type[source_type].discoveries[discovery_name]
 
         self.log.debug("MQTT CONFIG no match for %s", topic)
@@ -630,7 +657,12 @@ class MqttPublisher:
             info: MQTTMessageInfo = self.client.publish(topic, payload=json.dumps(payload), qos=qos, retain=retain)
             if info.rc == MQTTErrorCode.MQTT_ERR_SUCCESS:
                 self.log.debug(
-                    "Publish to %s, mid: %s, published: %s, qos: %s, rc: %s", topic, info.mid, info.is_published(), qos, info.rc
+                    "Publish to %s, mid: %s, published: %s, qos: %s, rc: %s",
+                    topic,
+                    info.mid,
+                    info.is_published(),
+                    qos,
+                    info.rc,
                 )
             elif info.rc == MQTTErrorCode.MQTT_ERR_NO_CONN and qos > 0:
                 self.log.debug(

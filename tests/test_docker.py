@@ -71,7 +71,11 @@ async def test_build(mock_docker_client: DockerClient, fake_process: FakeProcess
     with patch("docker.from_env", return_value=mock_docker_client):
         uut = mut.DockerProvider(docker_config(discover_metadata={}), NodeConfig())
         d = Discovery(
-            uut, "build-test-dummy", "test-123", "node003", installation_detail=DockerServiceDetails(compose_path=str(tmpdir))
+            uut,
+            "build-test-dummy",
+            "test-123",
+            "node003",
+            installation_detail=DockerServiceDetails(compose_path=str(tmpdir)),
         )
         fake_process.register(["docker", "compose", "build"], returncode=0)
         assert await uut.build(d)
@@ -343,7 +347,12 @@ async def test_command_install_update_fails(mock_docker_client: DockerClient) ->
     with patch("docker.from_env", return_value=mock_docker_client):
         uut = mut.DockerProvider(docker_config(discover_metadata={}), NodeConfig())
         discovery = Discovery(
-            uut, "test-container", "test-session", "node001", can_pull=True, current_detail=DockerImageInfo("nginx:latest")
+            uut,
+            "test-container",
+            "test-session",
+            "node001",
+            can_pull=True,
+            current_detail=DockerImageInfo("nginx:latest"),
         )
         uut.discoveries["test-container"] = discovery
 
@@ -630,7 +639,9 @@ def test_analyze_local_build_matches_package_by_git_remote(
 
 
 @pytest.mark.usefixtures("no_url_checks")
-def test_analyze_local_build_picture_label_beats_git_remote_match(mock_docker_client: DockerClient, tmpdir: Path) -> None:
+def test_analyze_local_build_picture_label_beats_git_remote_match(
+    mock_docker_client: DockerClient, tmpdir: Path
+) -> None:
     container = local_build_container(tmpdir)
     container.labels["updates2mqtt.picture"] = "https://example.com/custom.svg"
 
@@ -731,7 +742,8 @@ async def test_execute_compose_passes_project_name(
             ),
         )
         fake_process.register(
-            ["docker", "compose", "-p", "identity", "up", "--detach", "--yes", "--pull", "never", "keycloak"], returncode=0
+            ["docker", "compose", "-p", "identity", "up", "--detach", "--yes", "--pull", "never", "keycloak"],
+            returncode=0,
         )
         assert await uut.restart(d)
 
@@ -859,7 +871,9 @@ async def test_update_waits_for_recreate(mock_docker_client: DockerClient) -> No
     assert mock_docker_client.containers.get.call_count == 3  # type: ignore[attr-defined]
 
 
-async def test_update_wait_for_recreate_times_out(mock_docker_client: DockerClient, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_update_wait_for_recreate_times_out(
+    mock_docker_client: DockerClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(mut, "RECREATE_WAIT_TIMEOUT", 0)
     uut = recreate_provider(mock_docker_client, ["sha256:old", "sha256:old"])
     d = Discovery(uut, "fred", "test-123", "node003")
@@ -1036,7 +1050,9 @@ def test_supply_chain_checks_cooldown_and_label_override(mock_docker_client: Doc
         assert tag_move is None
 
         customization.cooldown = "0"
-        assert uut.supply_chain_checks(customization, local, registry_info("eclipse-mosquitto:2.0.18"), None, True, logger) == (
+        assert uut.supply_chain_checks(
+            customization, local, registry_info("eclipse-mosquitto:2.0.18"), None, True, logger
+        ) == (
             None,
             None,
         )
@@ -1057,7 +1073,12 @@ def test_supply_chain_checks_no_update_still_records_tag_move(mock_docker_client
         local = DockerImageInfo("eclipse-mosquitto:2.0.18")
         uut.supply_chain_checks(customization, local, registry_info("eclipse-mosquitto:2.0.18"), None, False, Mock())
         cooldown, tag_move = uut.supply_chain_checks(
-            customization, local, registry_info("eclipse-mosquitto:2.0.18", digest="sha256:" + "e" * 64), None, False, Mock()
+            customization,
+            local,
+            registry_info("eclipse-mosquitto:2.0.18", digest="sha256:" + "e" * 64),
+            None,
+            False,
+            Mock(),
         )
         assert cooldown is None
         assert tag_move is not None
@@ -1357,7 +1378,18 @@ def test_is_trusted_image(image_ref: str | None, trusted: list[str], expected: b
 
 @pytest.mark.parametrize(
     "entry",
-    ["*", "ghcr.io/me/*", "ghcr.io/*/app", "ghcr.io/me/app:*", ".*", "ghcr.io/me/.*", "^ghcr.io/me/app$", "app?", "", "a b"],
+    [
+        "*",
+        "ghcr.io/me/*",
+        "ghcr.io/*/app",
+        "ghcr.io/me/app:*",
+        ".*",
+        "ghcr.io/me/.*",
+        "^ghcr.io/me/app$",
+        "app?",
+        "",
+        "a b",
+    ],
 )
 def test_trusted_image_refs_refuses_wildcards_and_patterns(entry: str) -> None:
     logger = Mock()

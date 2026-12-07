@@ -54,7 +54,9 @@ def test_parse_without_scope_and_unquoted() -> None:
 
 
 def test_parse_multiple_challenges() -> None:
-    challenges = parse_www_authenticate('Basic realm="registry", Bearer realm="https://a/token",service="s"', "Negotiate")
+    challenges = parse_www_authenticate(
+        'Basic realm="registry", Bearer realm="https://a/token",service="s"', "Negotiate"
+    )
     assert [c.scheme for c in challenges] == ["basic", "bearer", "negotiate"]
     assert challenges[1].service == "s"
 
@@ -117,7 +119,10 @@ def test_auths_fields_and_tokens(tmp_path: Path) -> None:
         {
             "auths": {
                 "ghcr.io": {"username": "u", "password": "p"},
-                "myacr.azurecr.io": {"auth": b64("00000000-0000-0000-0000-000000000000", ""), "identitytoken": "refresh"},
+                "myacr.azurecr.io": {
+                    "auth": b64("00000000-0000-0000-0000-000000000000", ""),
+                    "identitytoken": "refresh",
+                },
                 "registry.example": {"registrytoken": "bearer-token"},
                 "empty.example": {},
             }

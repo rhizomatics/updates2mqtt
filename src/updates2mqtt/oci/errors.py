@@ -20,7 +20,9 @@ class TransportError(OCIError):
 class RegistryError(OCIError):
     """Registry returned an unsuccessful response"""
 
-    def __init__(self, message: str, status_code: int | None = None, errors: list[dict[str, Any]] | None = None) -> None:
+    def __init__(
+        self, message: str, status_code: int | None = None, errors: list[dict[str, Any]] | None = None
+    ) -> None:
         super().__init__(message)
         self.status_code: int | None = status_code
         # OCI error body entries, each with `code` and `message`
@@ -38,7 +40,9 @@ class NotFoundError(RegistryError):
 class RateLimitedError(RegistryError):
     """Registry returned 429, retry_after is in seconds if the registry said"""
 
-    def __init__(self, message: str, retry_after: float | None = None, errors: list[dict[str, Any]] | None = None) -> None:
+    def __init__(
+        self, message: str, retry_after: float | None = None, errors: list[dict[str, Any]] | None = None
+    ) -> None:
         super().__init__(message, status_code=429, errors=errors)
         self.retry_after: float | None = retry_after
 

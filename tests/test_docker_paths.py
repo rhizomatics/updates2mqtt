@@ -31,7 +31,9 @@ from updates2mqtt.integrations.docker_enrich import DockerImageInfo, DockerServi
 from updates2mqtt.model import Discovery
 
 
-def provider(mock_docker_client: DockerClient, api: RegistryAPI = RegistryAPI.DISABLED, **kwargs: Any) -> mut.DockerProvider:
+def provider(
+    mock_docker_client: DockerClient, api: RegistryAPI = RegistryAPI.DISABLED, **kwargs: Any
+) -> mut.DockerProvider:
     """Registry lookups disabled unless asked for, so no network calls"""
     with patch("docker.from_env", return_value=mock_docker_client):
         return mut.DockerProvider(
@@ -146,7 +148,9 @@ async def test_execute_compose_skips_invisible_path(mock_docker_client: DockerCl
     assert not await uut.execute_compose(DockerComposeCommand.UP, [], "svc", None, uut.log)
 
 
-async def test_execute_compose_detects_v1(mock_docker_client: DockerClient, tmp_path: Path, fake_process: FakeProcess) -> None:
+async def test_execute_compose_detects_v1(
+    mock_docker_client: DockerClient, tmp_path: Path, fake_process: FakeProcess
+) -> None:
     uut = provider(mock_docker_client)
     fake_process.register(["docker", "compose", "up", "svc"], returncode=1, stderr="'compose' is not a docker command")
     assert not await uut.execute_compose(DockerComposeCommand.UP, [], "svc", str(tmp_path), uut.log)
@@ -178,7 +182,9 @@ async def test_execute_compose_other_failure_keeps_yes(
 ) -> None:
     uut = provider(mock_docker_client)
     fake_process.register(
-        ["docker", "compose", "up", "--detach", "--yes", "--pull", "never", "svc"], returncode=1, stderr="no such service: svc"
+        ["docker", "compose", "up", "--detach", "--yes", "--pull", "never", "svc"],
+        returncode=1,
+        stderr="no such service: svc",
     )
     assert not await uut.execute_compose(DockerComposeCommand.UP, uut.compose_up_args(), "svc", str(tmp_path), uut.log)
     assert uut.compose_yes

@@ -99,7 +99,9 @@ def test_corrupt_history_starts_afresh(tmp_path: Path) -> None:
 
 def test_unsupported_version_starts_afresh(tmp_path: Path) -> None:
     path = tmp_path / "release_history.json"
-    path.write_text(json.dumps({"version": 99, "images": {IMAGE: {"digests": {DIGEST_A: "2020-01-01T00:00:00+00:00"}}}}))
+    path.write_text(
+        json.dumps({"version": 99, "images": {IMAGE: {"digests": {DIGEST_A: "2020-01-01T00:00:00+00:00"}}}})
+    )
     assert ReleaseHistory(path).observe(IMAGE, DIGEST_A, now=T0).first_seen == T0
 
 

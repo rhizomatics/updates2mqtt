@@ -12,7 +12,9 @@ from updates2mqtt.integrations.github_enrich import GithubReleaseEnricher, githu
 from updates2mqtt.model import ReleaseDetail
 
 
-def make_detail(version: str | None = "1.2.3", source_repo_url: str | None = "https://github.com/org/repo") -> ReleaseDetail:
+def make_detail(
+    version: str | None = "1.2.3", source_repo_url: str | None = "https://github.com/org/repo"
+) -> ReleaseDetail:
     detail = ReleaseDetail(name="test-pkg")
     detail.version = version
     detail.source_repo_url = source_repo_url

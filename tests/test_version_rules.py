@@ -39,7 +39,11 @@ def test_no_version_and_digest_matching() -> None:
     assert select_versions(VersionPolicy.AUTO, installed, latest) == ("b5c7fd5f595a", "b5c7fd5f595a", "digest-4-SDM")
     assert select_versions(VersionPolicy.VERSION, installed, latest) == ("b5c7fd5f595a", "b5c7fd5f595a", "digest-4-SDM")
     assert select_versions(VersionPolicy.DIGEST, installed, latest) == ("b5c7fd5f595a", "b5c7fd5f595a", "digest-0-SDM")
-    assert select_versions(VersionPolicy.VERSION_DIGEST, installed, latest) == ("b5c7fd5f595a", "b5c7fd5f595a", "digest-4-SDM")
+    assert select_versions(VersionPolicy.VERSION_DIGEST, installed, latest) == (
+        "b5c7fd5f595a",
+        "b5c7fd5f595a",
+        "digest-4-SDM",
+    )
 
 
 def test_git_local_versions() -> None:
@@ -225,7 +229,11 @@ def test_semver_tags() -> None:
 def test_installed_version_kept_when_latest_has_only_git_digest() -> None:
     latest = DockerImageInfo("foo")
     latest.git_digest = "abc"
-    assert select_versions(VersionPolicy.AUTO, DockerImageInfo("foo", version="1.0"), latest) == ("1.0", "1.0", "version-4")
+    assert select_versions(VersionPolicy.AUTO, DockerImageInfo("foo", version="1.0"), latest) == (
+        "1.0",
+        "1.0",
+        "version-4",
+    )
 
 
 def test_installed_without_digest_evened_out() -> None:

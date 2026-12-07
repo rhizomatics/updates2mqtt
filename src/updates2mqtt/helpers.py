@@ -90,7 +90,9 @@ class Throttler:
                 del self.pause_api_until[index_name]
                 self.log.info("%s throttling wait complete", index_name)
             else:
-                self.log.debug("%s throttling has %0.3f secs left", index_name, self.pause_api_until[index_name] - time.time())
+                self.log.debug(
+                    "%s throttling has %0.3f secs left", index_name, self.pause_api_until[index_name] - time.time()
+                )
                 return True
         return False
 
@@ -189,7 +191,8 @@ class APIStatsCounter:
             self.fetches += 1
             if self.fetches % self.stats_report_interval == 0:
                 self.log.info(
-                    "OCI_V2 API Stats Summary\n%s", "\n".join(f"{host} {stats}" for host, stats in self.host_stats.items())
+                    "OCI_V2 API Stats Summary\n%s",
+                    "\n".join(f"{host} {stats}" for host, stats in self.host_stats.items()),
                 )
         except Exception as e:
             self.log.warning("Failed to tick stats: %s", e)
@@ -226,7 +229,9 @@ def fetch_url(
             response: Response = client.request(method=method, url=url, extensions={"hishel_ttl": cache_ttl})
             cache_metadata: CacheMetadata = CacheMetadata(response)
             if not response.is_success:
-                log.debug("URL %s fetch returned non-success status: %s, %s", url, response.status_code, cache_metadata.stored)
+                log.debug(
+                    "URL %s fetch returned non-success status: %s, %s", url, response.status_code, cache_metadata.stored
+                )
             elif response:
                 log.debug(
                     "URL response: status: %s, cached: %s, revalidated: %s, cache age: %s, stored: %s",
@@ -316,7 +321,9 @@ class ProcessResult:
         return self.returncode == 0
 
 
-async def run_process(args: Sequence[str], cwd: str | Path | None = None, timeout: float | None = None) -> ProcessResult:
+async def run_process(
+    args: Sequence[str], cwd: str | Path | None = None, timeout: float | None = None
+) -> ProcessResult:
     """Run a command as an asyncio subprocess, without a shell, so the event loop stays responsive
 
     The process is killed on timeout, or if the awaiting task is cancelled, e.g. at shutdown

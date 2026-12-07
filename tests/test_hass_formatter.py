@@ -103,12 +103,20 @@ def test_attributes_template_drops_update_entity_fields() -> None:
     env = jinja2.Environment(autoescape=False)
     env.filters["to_json"] = json.dumps
     rendered = env.from_string(HASS_ATTRIBUTES_TEMPLATE).render(
-        value_json={"installed_version": "a", "latest_version": "b", "title": "t", "version_basis": "x", "nested": {"k": 1}}
+        value_json={
+            "installed_version": "a",
+            "latest_version": "b",
+            "title": "t",
+            "version_basis": "x",
+            "nested": {"k": 1},
+        }
     )
     assert json.loads(rendered) == {"version_basis": "x", "nested": {"k": 1}}
 
 
-def test_hass_format_config_with_entity_picture(mock_discoveries: list[Discovery], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hass_format_config_with_entity_picture(
+    mock_discoveries: list[Discovery], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(updates2mqtt, "version", "3.0.0")
     discovery = mock_discoveries[0]
     discovery.entity_picture_url = "https://example.com/icon.png"
@@ -116,7 +124,9 @@ def test_hass_format_config_with_entity_picture(mock_discoveries: list[Discovery
     assert msg["entity_picture"] == "https://example.com/icon.png"
 
 
-def test_hass_format_config_with_device_icon(mock_discoveries: list[Discovery], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hass_format_config_with_device_icon(
+    mock_discoveries: list[Discovery], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(updates2mqtt, "version", "3.0.0")
     discovery = mock_discoveries[0]
     discovery.device_icon = "mdi:docker"

@@ -106,7 +106,9 @@ def docker_provider(cli_conf: DictConfig) -> DockerProvider:
     docker_scanner = DockerProvider(
         typing.cast(
             "DockerConfig",
-            OmegaConf.structured(DockerConfig(registry=RegistryConfig(api=RegistryAPI[str(cli_conf.get("api", "OCI_V2"))]))),
+            OmegaConf.structured(
+                DockerConfig(registry=RegistryConfig(api=RegistryAPI[str(cli_conf.get("api", "OCI_V2"))]))
+            ),
         ),
         NodeConfig(),
         packages={},
@@ -279,7 +281,8 @@ def check_docker_settings(conf_file_path: Path) -> bool:
     valid: bool = report_settings(docker_cfg, prefix="docker.", keys=DOCKER_SETTINGS)
     portainer_cfg: DictConfig = docker_cfg.portainer
     valid = (
-        report_settings(portainer_cfg, prefix="docker.portainer.", secrets=PORTAINER_SECRETS, files=PORTAINER_FILES) and valid
+        report_settings(portainer_cfg, prefix="docker.portainer.", secrets=PORTAINER_SECRETS, files=PORTAINER_FILES)
+        and valid
     )
     if portainer_cfg.url and not portainer_cfg.api_key:
         log.warning("docker.portainer.url set without api_key, Portainer redeploy disabled")

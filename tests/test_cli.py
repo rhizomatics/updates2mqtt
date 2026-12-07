@@ -355,7 +355,9 @@ def test_check_mqtt_connects(mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch
 
 @patch("updates2mqtt.cli.log")
 @patch("updates2mqtt.cli.MqttPublisher")
-def test_check_mqtt_masks_secrets(mock_pub_cls: Mock, mock_log: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+def test_check_mqtt_masks_secrets(
+    mock_pub_cls: Mock, mock_log: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
     from updates2mqtt.cli import check_mqtt
 
     _mqtt_env(monkeypatch, MQTT_USER="u2m", MQTT_PASS="s3cret")
@@ -369,7 +371,9 @@ def test_check_mqtt_masks_secrets(mock_pub_cls: Mock, mock_log: Mock, monkeypatc
 
 
 @patch("updates2mqtt.cli.MqttPublisher")
-def test_check_mqtt_missing_user_skips_connect(mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+def test_check_mqtt_missing_user_skips_connect(
+    mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
     from updates2mqtt.cli import check_mqtt
 
     _mqtt_env(monkeypatch)
@@ -379,7 +383,9 @@ def test_check_mqtt_missing_user_skips_connect(mock_pub_cls: Mock, monkeypatch: 
 
 
 @patch("updates2mqtt.cli.MqttPublisher")
-def test_check_mqtt_missing_cert_file_skips_connect(mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+def test_check_mqtt_missing_cert_file_skips_connect(
+    mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
     from updates2mqtt.cli import check_mqtt
 
     _mqtt_env(monkeypatch, MQTT_USER="u2m", MQTT_TLS_MODE="on", MQTT_CA_CERTS=str(tmp_path / "ca.pem"))
@@ -487,7 +493,9 @@ def test_check_mqtt_reports_docker_config_file(
 
 
 @patch("updates2mqtt.cli.MqttPublisher")
-def test_check_mqtt_missing_portainer_ca_certs(mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+def test_check_mqtt_missing_portainer_ca_certs(
+    mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
     from updates2mqtt.cli import check_mqtt
 
     _mqtt_env(monkeypatch, MQTT_USER="u2m", PORTAINER_CA_CERTS=str(tmp_path / "missing.pem"))

@@ -194,7 +194,9 @@ class App:
 
         if self.cfg.node.healthcheck.enabled:
             await self.heartbeat()  # initial eager heartbeat
-            log.info(f"Setting up heartbeat every {self.cfg.node.healthcheck.interval} seconds to topic {self.heartbeat_topic}")
+            log.info(
+                f"Setting up heartbeat every {self.cfg.node.healthcheck.interval} seconds to topic {self.heartbeat_topic}"
+            )
             self.heartbeat_loop_task = asyncio.create_task(
                 repeated_call(self.heartbeat, interval=self.cfg.node.healthcheck.interval), name="heartbeat"
             )
@@ -348,7 +350,9 @@ class App:
                 f.write(f"{int(time.time())} {int(self.last_mqtt_heartbeat or 0)}\n")
             Path(tmp_name).replace(path)
         except OSError as e:
-            log.warning("Unable to write heartbeat file for healthcheck, not trying again until restart: %s", e, path=path_name)
+            log.warning(
+                "Unable to write heartbeat file for healthcheck, not trying again until restart: %s", e, path=path_name
+            )
             self.heartbeat_file_failed = True
 
 

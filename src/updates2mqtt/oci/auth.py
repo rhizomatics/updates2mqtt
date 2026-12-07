@@ -400,7 +400,8 @@ class RegistryAuth:
         response: HttpResponse = yield token_request
         if response.status_code == 429:
             raise RateLimitedError(
-                f"Token service {realm} rate limited", retry_after=parse_retry_after(response.headers.get("retry-after"))
+                f"Token service {realm} rate limited",
+                retry_after=parse_retry_after(response.headers.get("retry-after")),
             )
         if not response.is_success:
             log.warning("Token request to %s for %s failed: %s", realm, scope, response.status_code)

@@ -44,7 +44,9 @@ def add_stack_responses(httpx_mock: HTTPXMock, *stacks: dict[str, Any]) -> None:
 
 
 def add_web_editor_redeploy(httpx_mock: HTTPXMock) -> None:
-    httpx_mock.add_response(url=f"{PORTAINER_URL}/api/stacks/52/file", method="GET", json={"StackFileContent": "services: {}"})
+    httpx_mock.add_response(
+        url=f"{PORTAINER_URL}/api/stacks/52/file", method="GET", json={"StackFileContent": "services: {}"}
+    )
     httpx_mock.add_response(url=f"{PORTAINER_URL}/api/stacks/52?endpointId=3", method="PUT", json=stack())
 
 
@@ -174,7 +176,9 @@ def test_ssl_verify() -> None:
     assert PortainerClient(portainer_cfg()).ssl_verify() is True
     assert PortainerClient(portainer_config(url=PORTAINER_URL, api_key="k", verify_ssl=False)).ssl_verify() is False
     with patch("updates2mqtt.integrations.portainer.ssl.create_default_context") as ctx:
-        verify = PortainerClient(portainer_config(url=PORTAINER_URL, api_key="k", ca_certs="/certs/ca.pem")).ssl_verify()
+        verify = PortainerClient(
+            portainer_config(url=PORTAINER_URL, api_key="k", ca_certs="/certs/ca.pem")
+        ).ssl_verify()
     ctx.assert_called_once_with(cafile="/certs/ca.pem")
     assert verify is ctx.return_value
 
@@ -226,7 +230,8 @@ def test_analyze_cannot_restart_portainer_itself(mock_docker_client: DockerClien
 def test_url_without_key_disables_portainer(mock_docker_client: DockerClient) -> None:
     with patch("docker.from_env", return_value=mock_docker_client):
         uut = mut.DockerProvider(
-            docker_config(discover_metadata={}, portainer=portainer_config(url=PORTAINER_URL, api_key=None)), NodeConfig()
+            docker_config(discover_metadata={}, portainer=portainer_config(url=PORTAINER_URL, api_key=None)),
+            NodeConfig(),
         )
     assert uut.portainer is None
 

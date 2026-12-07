@@ -166,7 +166,11 @@ class DockerImageInfo(DiscoveryArtefactDetail):
 
         self.name = remote_name
 
-        if remote_name and ":" in remote_name and ("@" not in remote_name or remote_name.index("@") > remote_name.index(":")):
+        if (
+            remote_name
+            and ":" in remote_name
+            and ("@" not in remote_name or remote_name.index("@") > remote_name.index(":"))
+        ):
             # name:tag format
             self.name, self.tag_or_digest = remote_name.split(":", 1)
             self.untagged_ref = ref.split(":", 1)[0]
@@ -316,7 +320,9 @@ class DockerImageInfo(DiscoveryArtefactDetail):
 
 
 def id_source_platform(source: str | None) -> str | None:
-    candidates: list[str] = [platform for platform, pattern in SOURCE_PLATFORMS.items() if re.match(pattern, source or "")]
+    candidates: list[str] = [
+        platform for platform, pattern in SOURCE_PLATFORMS.items() if re.match(pattern, source or "")
+    ]
     return candidates[0] if candidates else None
 
 
@@ -636,7 +642,9 @@ class HotioPackageEnricher(PackageEnricher):
             self.pkgs[name] = PackageUpdateInfo(
                 DockerPackageUpdateInfo([f"ghcr.io/hotio/{name}", f"hotio/{name}", f"docker.io/hotio/{name}"]),
                 logo_url=HOTIO_AVATAR_URL.format(name=name) if name in self.avatars else None,
-                release_notes_url=f"{upstream}/releases" if upstream and upstream.startswith("https://github.com/") else None,
+                release_notes_url=f"{upstream}/releases"
+                if upstream and upstream.startswith("https://github.com/")
+                else None,
                 source_repo_url=upstream,
             )
         return super().enrich(image_info)
@@ -671,7 +679,12 @@ class SourceReleaseEnricher:
                     detail.source_url = source_url
                     self.log.info("Implied source from registry: %s", detail.source_url)
 
-        if detail.source_url is None and detail.notes_url is None and detail.revision is None and detail.version is None:
+        if (
+            detail.source_url is None
+            and detail.notes_url is None
+            and detail.revision is None
+            and detail.version is None
+        ):
             return None
 
         if detail.source_url and "#" in detail.source_url:
