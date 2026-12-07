@@ -35,7 +35,13 @@ theme:
     - search.share
 
 extra_css:
+  - assets/stylesheets/shared.css
   - assets/stylesheets/extra.css
+
+hooks:
+  # shared by every docs site, from hq (policies/docs_toolchain.md): child pills, external link icons
+  - docs_hooks/child_pills.py
+  - docs_hooks/external_links.py
 
 extra:
   social:
