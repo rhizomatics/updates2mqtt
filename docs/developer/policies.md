@@ -1,7 +1,9 @@
 ---
 title: Policies and Standards
 icon: material/scale-balance
-description: The Rhizomatics HQ policies this product is built to, its product line's first
+description: >-
+  The policies and standards this product is built to, consistent with the product line and
+  Rhizomatics, administered by HQ.
 ---
 
 <!-- Generated in rhizomatics/hq from its policies (lines/mqtt/policies.md)
@@ -20,17 +22,17 @@ These are the ones that apply to MQTT products.
   scanning.
 - [Dependabot merges][3]: Which Dependabot PRs an agent merges or closes without review, and which wait for the
   maintainer.
-- [Design][4]: RFCs and design principles under each product repo's docs/developer/, and its roadmap at
-  docs/help/roadmap.md.
+- [Design][4]: RFCs and design principles under each product repo's `docs/developer/`, and its roadmap at
+  `docs/help/roadmap.md`.
 - [Documentation][5]: Documentation standards and conventions
-- [Documentation Toolchain][6]: properdocs with the materialx theme for Python projects; Astro Starlight for the rest.
-- [Products][7]: What every product gets: a products.toml entry, GitHub features enabled, Apache-2.0 licence, the HQ
+- [Documentation Toolchain][6]: properdocs with the `materialx` theme for Python projects; Astro Starlight for the rest.
+- [Products][7]: What every product gets: a products.toml entry, GitHub features enabled, `Apache-2.0` licence, the HQ
   badge.
 - [Project Standards][8]: The baseline every repo should meet: tooling, cooldowns, shared admin workflows, Dependabot
   shape.
 - [Release][9]: Immutable, semantically versioned releases with notes in a standard format.
 - [Release workflows][10]: Workflow patterns shared by every immutable release: tag-driven, hash-pinned, least
-  privilege, zizmor-clean.
+  privilege, scanned-clean.
 - [Secrets][11]: No plaintext secrets; agents reach production only through a short lease a human opens.
 - [Security escalation][12]: Which security alerts reach the maintainer, and which are the platform's to fix.
 
