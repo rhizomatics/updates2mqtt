@@ -122,7 +122,6 @@ plugins:
       redirect_maps:
         troubleshooting.md: help/troubleshooting.md
   - pagetree
-  - optimize
   - mermaid2
   - tags:
       tags: false

@@ -1,4 +1,14 @@
 repos:
+  - repo: local
+    hooks:
+      - id: optimize-png
+        name: optimize PNGs
+        entry: python docgen/optimize_png.py
+        language: python
+        additional_dependencies: [pngquant-cli==3.0.3]
+        types: [png]
+        # the docs' own, compressed once as committed, so the docs build needs no pngquant (hq policies/docs_toolchain.md)
+        files: ^docs/
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.22.0
     hooks:

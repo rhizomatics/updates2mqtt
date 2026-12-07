@@ -93,6 +93,4 @@ jobs:
     - name: ProperDocs build check
       run:  |
         uv sync --locked --dev --group docs
-        sudo apt-get update
-        sudo apt-get install pngquant
         uv run properdocs build

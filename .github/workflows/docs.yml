@@ -74,6 +74,4 @@ jobs:
         # gh-deploy adds its commit to origin/gh-pages, which the checkout of main alone doesn't have
         git fetch --no-tags origin +gh-pages:refs/remotes/origin/gh-pages
         uv sync --dev --group docs
-        sudo apt-get update
-        sudo apt-get install pngquant
         uv run properdocs gh-deploy

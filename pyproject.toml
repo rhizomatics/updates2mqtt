@@ -81,7 +81,6 @@ docs=[
     "mkdocs-coverage",
     "pymdown-extensions",
     "mkdocs-meta-descriptions-plugin",
-    "pngquant",
     "mkdocs-mermaid2-plugin",
     "mkdocs-htmlproofer-plugin",
     "mkdocs-llmstxt>=0.5.1",
@@ -98,7 +97,7 @@ module-root = "src"
 module-name = "updates2mqtt"
 
 [tool.bandit]
-exclude_dirs = ["tests"]
+exclude_dirs = ["tests", "docgen"]  # docgen: commit-time tooling, not shipped
 skips=["B404", #import subprocess
 ]
 
