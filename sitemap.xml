@@ -121,6 +121,11 @@
         <changefreq>daily</changefreq>
     </url>
     <url>
+        <loc>https://updates2mqtt.rhizomatics.org.uk/developer/policies/</loc>
+        <lastmod>2026-12-07</lastmod>
+        <changefreq>daily</changefreq>
+    </url>
+    <url>
         <loc>https://updates2mqtt.rhizomatics.org.uk/developer/configuration_reference/</loc>
         <lastmod>2026-12-07</lastmod>
         <changefreq>daily</changefreq>
