@@ -21,7 +21,7 @@
 
 ## Summary
 
-Let Home Assistant tell you about new updates to Docker images for your containers.
+Let Home Assistant tell you about new updates to Docker images for your self-hosted containers.
 
 ![Example Home Assistant update page](images/ha_update_detail.png "Home Assistant Updates")![Example Home Assistant Release Notes](images/ha_release_notes.png "Home Assistant Release Notes"){width=300} 
 
@@ -32,10 +32,12 @@ Read the release notes, and optionally click *Update* to trigger a Docker *pull*
 
 ## Description
 
-Updates2MQTT perioidically checks for new versions of components being available, and publishes new version info to MQTT. HomeAssistant auto discovery is supported, so all updates can be seen in the same place as Home Assistant's own components and add-ins.
+Updates2MQTT perioidically checks for new versions of components being available, and publishes new version info to MQTT. HomeAssistant auto discovery is supported, so all updates can be seen in the same place as Home Assistant's own components and add-ins. Its also useful without Home Assistant, for any other service that can use MQTT ( which could even be a simple shell script using `mosquitto_sub`).
 
 Currently only Docker containers are supported, either via an image registry check (using either v1 Docker APIs or the OCI v2 API), or a git repo for source (see [Local Builds](local_builds.md)), with specific handling for Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay and LinuxServer Registry, with adaptive behaviour to cope with most
-others.  The design is modular, so other update sources can be added, at least for notification. **Portainer** stacks are supported for container rebuild/restart as well as Docker Compose, see [Portainer](configuration/portainer.md). Support for **apt** on Debian based systems may follow.
+others.  
+
+The design is modular, so other update sources can be added, at least for notification. **Portainer** stacks are supported for container rebuild/restart as well as Docker Compose, see [Portainer](configuration/portainer.md), as is Podman, though not yet rootless. Support for **apt** on Debian based systems may follow.
 
 Components can also be updated, either automatically or triggered via MQTT, for example by hitting the *Install* button in the HomeAssistant update dialog. Icons and release notes can be specified for a better HA experience. See [Home Assistant Integration](home_assistant.md) for details.
 
