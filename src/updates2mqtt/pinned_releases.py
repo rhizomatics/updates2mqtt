@@ -74,7 +74,9 @@ def newer_release(current: VersionTag, tags: Iterable[str], level: PinnedRelease
         and candidate.order > current.order
         and candidate.within(current, level)
     ]
-    return max(candidates, key=lambda candidate: candidate.order, default=None)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda candidate: candidate.order)
 
 
 @dataclass
