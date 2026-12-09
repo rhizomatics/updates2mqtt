@@ -11,6 +11,7 @@ theme:
   custom_dir: overrides
   highlightjs: true
   logo: images/updates2mqtt-dark-256x256.png
+  favicon: images/updates2mqtt-dark-256x256.png
   language: en
   icon:
     repo: fontawesome/brands/github
