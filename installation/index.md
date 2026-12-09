@@ -47,6 +47,7 @@ The Docker image includes `/app/healthcheck.sh`, used by the `healthcheck` in th
 
 - If the app has stopped writing heartbeats, it’s assumed stuck, and the check stops it so Docker’s `restart` policy brings it back up
 - If the app is running but the broker hasn’t acknowledged a heartbeat recently, the container is marked *unhealthy* without being restarted, as a restart doesn’t fix a broker or network problem
+- From v1.21.0, if the broker refused the subscription to the command topic, so updates asked for from Home Assistant can’t be received, the container is also marked *unhealthy* without being restarted. Updates2MQTT retries the subscription at each heartbeat, so once the broker’s authorization rules are fixed it recovers by itself. See [Troubleshooting](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#update-commands-not-received)
 
 The check takes an optional maximum age in seconds as its second argument, 480 by default. Older compose files pass the heartbeat topic as the first argument, which still works, but is no longer needed.
 

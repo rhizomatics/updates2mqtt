@@ -65,7 +65,7 @@ Updates2MQTT publishes `online` or `offline` to a retained `updates2mqtt/{node_n
 
 ## Healthcheck
 
-A `healthcheck.sh` script is included in the Docker image, and can be used as a Docker healthcheck. It doesn’t connect to MQTT itself. Instead it reads a heartbeat file the app writes, recording when the app last ran its heartbeat and when the MQTT broker last acknowledged one, so it needs no MQTT settings or extra packages. To test the MQTT settings and the broker connection directly, run `docker exec -it updates2mqtt u2m-cli mqtt=check`.
+A `healthcheck.sh` script is included in the Docker image, and can be used as a Docker healthcheck. It doesn’t connect to MQTT itself. Instead it reads a heartbeat file the app writes, recording when the app last ran its heartbeat, when the MQTT broker last acknowledged one, and whether the broker accepted the subscription to update commands, so it needs no MQTT settings or extra packages. To test the MQTT settings and the broker connection directly, run `docker exec -it updates2mqtt u2m-cli mqtt=check`.
 
 Tip
 
@@ -195,6 +195,7 @@ The Docker image includes `/app/healthcheck.sh`, used by the `healthcheck` in th
 
 - If the app has stopped writing heartbeats, it’s assumed stuck, and the check stops it so Docker’s `restart` policy brings it back up
 - If the app is running but the broker hasn’t acknowledged a heartbeat recently, the container is marked *unhealthy* without being restarted, as a restart doesn’t fix a broker or network problem
+- From v1.21.0, if the broker refused the subscription to the command topic, so updates asked for from Home Assistant can’t be received, the container is also marked *unhealthy* without being restarted. Updates2MQTT retries the subscription at each heartbeat, so once the broker’s authorization rules are fixed it recovers by itself. See [Troubleshooting](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#update-commands-not-received)
 
 The check takes an optional maximum age in seconds as its second argument, 480 by default. Older compose files pass the heartbeat topic as the first argument, which still works, but is no longer needed.
 
@@ -256,6 +257,20 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 - Needs the `OCI_V2` or `OCI_V2_MINIMAL` registry API
 - A newer tag with the same image as installed, for the container’s platform, is shown too, with release notes saying there’s nothing new to run
 - New `update_kind` attribute tells apart a new image for a floating tag like `latest`, a rebuild of a release tag like `1.2.3`, a newer pinned release, with a new image or the same one, and a local build. A rebuild’s release notes start with a line saying it’s the same release rebuilt. See [Kinds of update](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#kinds-of-update)
+
+## 🐞 Bug Fixes
+
+- A subscription the MQTT broker refuses is no longer ignored. If the command topic subscription was refused, for example by broker authorization rules, Updates2MQTT kept running and publishing, but update commands from Home Assistant did nothing, with nothing logged above debug level, until restarted. See [#238](https://github.com/rhizomatics/updates2mqtt/issues/238) and [Update Commands Not Received](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#update-commands-not-received)
+- The refusal is logged as an error, naming the topic
+- It’s retried at each heartbeat, so commands are received again once the broker’s rules are fixed, without a restart
+- The heartbeat has a new `command_subscriptions` section, and the healthcheck marks the container *unhealthy* while a command topic is refused
+- `u2m-cli mqtt=check` tries subscribing to the command topic, and fails if it’s refused
+- A topic cleaning subscription that’s refused is logged, saying its topics weren’t checked
+
+## 📚 Documentation
+
+- Documentation improved for help
+- New product-specific icon
 
 # 1.20.0
 
@@ -1537,7 +1552,7 @@ common_packages:
   updates2mqtt:
     docker:
       image_name: ghcr.io/rhizomatics/updates2mqtt
-    logo_url: https://avatars.githubusercontent.com/u/162821163?s=48&v=4
+    logo_url: https://updates2mqtt.rhizomatics.org.uk/assets/images/icon.png
     release_notes_url: https://github.com/rhizomatics/updates2mqtt/releases
     source_repo_url: https://github.com/rhizomatics/updates2mqtt
 
@@ -3395,7 +3410,18 @@ uvx --from updates2mqtt u2m-cli mqtt=check config=/path/to/config.yaml
 
 It also shows the update settings - `allow_pull`, `allow_restart`, `allow_build`, `remove_old_image`, `max_concurrent_updates` and the Portainer API settings - so you can confirm env vars like `PORTAINER_CA_CERTS` or `U2M_REMOVE_OLD_IMAGE` are being picked up. The Portainer API key is shown only as set or not set.
 
-The check reports missing required values (such as `MQTT_USER`) and certificate files that don’t exist, including the Portainer `ca_certs`. It doesn’t try to connect if the MQTT settings are invalid. It exits with status 0 if the broker connection succeeds and the update settings are valid, and 1 otherwise, so it can also be used in scripts. It uses its own MQTT client id, so is safe to run alongside a live Updates2MQTT without disconnecting it.
+The check reports missing required values (such as `MQTT_USER`) and certificate files that don’t exist, including the Portainer `ca_certs`. It doesn’t try to connect if the MQTT settings are invalid. Once connected, from v1.21.0, it also tries subscribing to the node’s command topic, e.g. `updates2mqtt/dockernuc/docker`, and fails if the broker refuses. It exits with status 0 if the broker connection and subscription succeed and the update settings are valid, and 1 otherwise, so it can also be used in scripts. It uses its own MQTT client id, so is safe to run alongside a live Updates2MQTT without disconnecting it.
+
+### Update Commands Not Received
+
+If pressing *Install* in Home Assistant does nothing, check that the broker lets the Updates2MQTT user subscribe to its command topic, `updates2mqtt/<node>/docker`. A broker’s authorization rules can allow a connection and publishing, but refuse a subscription, for example EMQX with `no_match = deny` and no rule matching the client. From v1.21.0 this is reported:
+
+- An error is logged, `Broker refused the command topic subscription`, naming the topic
+- The heartbeat’s `command_subscriptions` shows the topic as `refused`, see the [Interface Reference](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#heartbeat-topic)
+- The [healthcheck](https://updates2mqtt.rhizomatics.org.uk/installation/#health-check) marks the container *unhealthy*
+- `u2m-cli mqtt=check` fails, saying the subscription was refused
+
+The subscription is retried at each heartbeat, every 5 minutes by default, so once the broker’s rules are fixed, commands are received again without a restart. Before v1.21.0, a refused subscription was only logged at debug level, and needed a restart once fixed.
 
 ### MQTT Clients
 
@@ -3969,20 +3995,21 @@ Plain text, `online` or `offline`, the Home Assistant defaults for `payload_avai
 
 Published every `node.healthcheck.interval` seconds, 300 by default, while `node.healthcheck.enabled` is true. Not under `<topic_root>`, so it can be monitored separately.
 
-| Key                              | Type                    | Description                                                                                                                                   |
-| -------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`                        | string                  | Updates2MQTT version                                                                                                                          |
-| `node`                           | string                  | Node name                                                                                                                                     |
-| `heartbeat_raw`                  | number                  | Epoch seconds of this heartbeat                                                                                                               |
-| `heartbeat_stamp`                | ISO 8601 string         | Time of this heartbeat, UTC                                                                                                                   |
-| `startup_stamp`                  | ISO 8601 string         | When Updates2MQTT started                                                                                                                     |
-| `last_scan_stamp`                | ISO 8601 string or null | When the last scan ran                                                                                                                        |
-| `scan_count`                     | integer                 | Scans since startup, not counting scans skipped while a provider is unavailable                                                               |
-| `providers`                      | object                  | Status of each enabled provider, keyed by provider, e.g. `docker`                                                                             |
-| `providers.<provider>.available` | boolean                 | False while the provider can’t reach what it scans, e.g. no Docker daemon                                                                     |
-| `providers.<provider>.diagnosis` | string or null          | Why the provider is unavailable, and what to do about it                                                                                      |
-| `providers.<provider>.api`       | string                  | `incus` and `podman` only: the local API socket found, which for `incus` running inside an Incus instance is the guest API, `/dev/incus/sock` |
-| `providers.<provider>.version`   | string or null          | `incus` and `podman` only: the engine version its API reported                                                                                |
+| Key                              | Type                    | Description                                                                                                                                                                                                                            |
+| -------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                        | string                  | Updates2MQTT version                                                                                                                                                                                                                   |
+| `node`                           | string                  | Node name                                                                                                                                                                                                                              |
+| `heartbeat_raw`                  | number                  | Epoch seconds of this heartbeat                                                                                                                                                                                                        |
+| `heartbeat_stamp`                | ISO 8601 string         | Time of this heartbeat, UTC                                                                                                                                                                                                            |
+| `startup_stamp`                  | ISO 8601 string         | When Updates2MQTT started                                                                                                                                                                                                              |
+| `last_scan_stamp`                | ISO 8601 string or null | When the last scan ran                                                                                                                                                                                                                 |
+| `scan_count`                     | integer                 | Scans since startup, not counting scans skipped while a provider is unavailable                                                                                                                                                        |
+| `providers`                      | object                  | Status of each enabled provider, keyed by provider, e.g. `docker`                                                                                                                                                                      |
+| `providers.<provider>.available` | boolean                 | False while the provider can’t reach what it scans, e.g. no Docker daemon                                                                                                                                                              |
+| `providers.<provider>.diagnosis` | string or null          | Why the provider is unavailable, and what to do about it                                                                                                                                                                               |
+| `providers.<provider>.api`       | string                  | `incus` and `podman` only: the local API socket found, which for `incus` running inside an Incus instance is the guest API, `/dev/incus/sock`                                                                                          |
+| `providers.<provider>.version`   | string or null          | `incus` and `podman` only: the engine version its API reported                                                                                                                                                                         |
+| `command_subscriptions`          | object                  | From v1.21.0, the state of each command topic subscription, keyed by topic: `subscribed`, `pending` with no answer from the broker yet, or `refused`, when update commands aren’t received. Refused ones are retried at each heartbeat |
 
 `incus` and `podman` are only listed when their local API was found at startup. They aren’t supported yet, so are always unavailable, with a diagnosis saying where the API was found and that support is planned. By default they’re only looked for when Docker is disabled or unavailable, see the `incus` and `podman` blocks in the [Configuration Reference](https://updates2mqtt.rhizomatics.org.uk/developer/configuration_reference/#incus-and-podman).
 
@@ -4001,7 +4028,8 @@ Example: node dockernuc
   "scan_count": 2,
   "providers": {
     "docker": {"available": true, "diagnosis": null}
-  }
+  },
+  "command_subscriptions": {"updates2mqtt/dockernuc/docker": "subscribed"}
 }
 ```
 
