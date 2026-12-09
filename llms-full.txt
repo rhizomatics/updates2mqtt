@@ -3302,7 +3302,7 @@ From the `docker-compose.yaml` directory, execute
 
 (if you have an old Docker install, you may need to use `docker-compose` instead of `docker compose`)
 
-This will give you shell access inside the container, which is a good way of checking for path issues, permissio issues etc. For example, if you have compose directories in the `/containers` directory, you could `cd /containers` and validate that Updates2MQTT can see the other compose directories, `ls` the contents, and run `docker compose` or `git` actions there.
+This will give you shell access inside the container, which is a good way of checking for path issues, permission issues etc. For example, if you have compose directories in the `/containers` directory, you could `cd /containers` and validate that Updates2MQTT can see the other compose directories, `ls` the contents, and run `docker compose` or `git` actions there.
 
 ## MQTT
 
@@ -3394,6 +3394,8 @@ The current state of this can be seen in MQTT, the config message will have two 
 Use the [System Log](https://www.home-assistant.io/integrations/system_log/) to check for MQTT errors, or for positive confirmation that Update entities have been discovered. The *raw* log will show more, and allow you to scroll back for hours.
 
 The [Logger Integration](https://www.home-assistant.io/integrations/logger/#viewing-logs) lets you tweak the levels of specific integrations. This is less useful for Updates2MQTT, since all the work is happening outside of Home Assistant, however it can be useful for general MQTT issues, and the examples in the Home Assistant documentation shows how to tune the MQTT integration.
+
+The most powerful approach is to use [Remote Logger](https://remote-logger.rhizomatics.org.uk) to ship logs as syslog or OTel (Open Telemetry) to a log service, where it can also be aggregated with other services and network devices.
 
 ## Docker
 
