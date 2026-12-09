@@ -1514,7 +1514,7 @@ common_packages:
   anpr2mqtt:
     docker:
       image_name: ghcr.io/rhizomatics/anpr2mqtt
-    logo_url: https://avatars.githubusercontent.com/u/162821163?s=48&v=4
+    logo_url: https://anpr2mqtt.rhizomatics.org.uk/assets/images/icon.png
     source_repo_url: https://github.com/rhizomatics/anpr2mqtt
 
   appwrite:
