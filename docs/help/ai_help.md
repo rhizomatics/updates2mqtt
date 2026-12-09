@@ -10,6 +10,7 @@ tags:
   - help
 title: Google and AI Assisted Help
 description: Using Google and AI agents for help with Updates2MQTT
+icon: material/robot-outline
 ---
 # Google and AI Assisted Help
 

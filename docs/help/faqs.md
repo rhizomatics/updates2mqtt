@@ -5,6 +5,7 @@ tags:
   - help
 title: Frequently Asked Questions
 description: Answers to common Updates2MQTT support queries
+icon: material/frequently-asked-questions
 ---
 # Frequently Asked Questions
 
