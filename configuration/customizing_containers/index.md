@@ -44,6 +44,55 @@ This can be overridden at container level using using the `updates2mqtt.version_
 
 If the chosen option isn’t available, they’ll all fail back to `auto`. A diagnostic code, `version-select` that ties back to precisely which [code](https://github.com/rhizomatics/updates2mqtt/blob/main/src/updates2mqtt/integrations/docker.py#L533) used is included in the attributes.
 
+## Pinned Releases
+
+A container run from a version tag, such as `ghcr.io/blakeblackshear/frigate:0.18.3`, only ever gets rebuilds of `0.18.3`, since that’s all the tag points to. From v1.21.0, Updates2MQTT can look through the registry’s tags for a newer release, `0.18.4` say, and show it in Home Assistant. This works for containers pinned to a digest as well, `frigate:0.18.3@sha256:...`, and for a bare digest where the image has a version label. It’s off by default, and set by `pinned_releases` in the `docker` section of the config, for the level of change to look for:
+
+- `OFF` - don’t look for newer releases
+- `PATCH` - only releases with the same major and minor version, `0.18.4` for `0.18.3`
+- `MINOR` - releases with the same major version, `0.19.0` for `0.18.3`
+- `MAJOR` - any newer release, `1.0.0` for `0.18.3`
+
+config.yaml snippet
+
+```yaml
+docker:
+  pinned_releases: minor
+```
+
+It can be switched on, off or to another level for one container, with the `updates2mqtt.pinned_releases` label or `UPD2MQTT_PINNED_RELEASES` env var:
+
+docker compose snippet
+
+```yaml
+    labels:
+      updates2mqtt.pinned_releases: patch
+```
+
+Only tags of the same form count, so `1.2.3-alpine` is followed by `1.2.4-alpine`, but not by `1.2.4`, `1.3` or `latest`, and pre-releases such as `1.2.4-rc1` are passed over unless the container is already pinned to one. A tag whose image isn’t built for the container’s platform yet is passed over too.
+
+The newer release can’t be installed from Home Assistant, since the compose file names the old tag, and Updates2MQTT never edits compose files. The update entity shows it as the latest version with no *Install* button, even with `force_command_topic` set, and isn’t updated automatically with the `Auto` update policy. The release notes start with the image to change the compose file to.
+
+Sometimes a newer tag has the same image as the installed one, for the container’s platform, as when a release only changes images for other platforms. There’s then nothing new to run, and the release notes start by saying so, but it’s still shown, for anyone who wants to keep to the newest tag.
+
+If an image for the pinned tag itself has changed, that update is shown instead, as it can be installed, and the newer release is still in the entity’s `pinned_release` attribute. Looking for newer releases needs the `OCI_V2` or `OCI_V2_MINIMAL` registry API.
+
+### Kinds of update
+
+The entity’s `update_kind` attribute says what sort of update it is, from v1.21.0:
+
+| Image in the compose file                                                                         | What’s changed                                                                               | `update_kind`               | *Install*                   |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------- | --------------------------- |
+| A tag that follows releases, `app:latest`, `app:stable`, `app:2`, or no tag, which is `latest`    | New image for the tag                                                                        | `floating_tag`              | Yes                         |
+| A tag that names one release, at least major, minor and patch, `app:1.2.3` or `app:v1.2.3-alpine` | New image for the tag, presumably a rebuild. The release notes start by saying so            | `rebuild`                   | Yes                         |
+| A digest, `app@sha256:...` or `app:1.2.3@sha256:...`                                              | Nothing can change, as a digest names one image, so the registry isn’t asked                 | `none`                      | -                           |
+| A release tag, or a digest of one, with `pinned_releases` on                                      | Newer release tag, with a new image                                                          | `pinned_release`            | No, change the compose file |
+| A release tag, or a digest of one, with `pinned_releases` on                                      | Newer release tag, with the same image as installed                                          | `pinned_release_same_image` | No, change the compose file |
+| A local build                                                                                     | New commits in its [git repo](https://updates2mqtt.rhizomatics.org.uk/local_builds/index.md) | `build`                     | Yes                         |
+| Any                                                                                               | Nothing                                                                                      | `none`                      | -                           |
+
+A tag such as `3.19`, with fewer than three numbers, counts as following releases for a new image of its own, but newer tags such as `3.20` can still be shown with `pinned_releases`. A newer pinned release is only shown when there’s nothing that can be installed: a rebuild of the pinned tag is shown first, with the newer release in the `pinned_release` attribute.
+
 ## Display Names
 
 Each container shows up in Home Assistant with a title like `mosquitto Docker Image on nuc`, built from the container name, the type of update and the node name. From v1.17.6, to use a name of your own instead, set the `updates2mqtt.name` label or `UPD2MQTT_NAME` env var:
@@ -113,33 +162,35 @@ If you have something not covered, here are some good places to look for self-ho
 
 The following environment variables can be used to configure containers for `updates2mqtt`:
 
-| Env Var                   | Description                                                                                                                                                                                             | Default                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `UPD2MQTT_UPDATE`         | Update mode, either `Passive` or `Auto`. If `Auto`, updates will be installed automatically.                                                                                                            | `Passive`                   |
-| `UPD2MQTT_PICTURE`        | URL to an icon to use in Home Assistant.                                                                                                                                                                | Docker logo URL             |
-| `UPD2MQTT_RELNOTES`       | URL to release notes for the package.                                                                                                                                                                   |                             |
-| `UPD2MQTT_GIT_REPO_PATH`  | Relative path to a local git repo if the image is built locally.                                                                                                                                        |                             |
-| `UPD2MQTT_IGNORE`         | If set to `True`, the container will be ignored by Updates2MQTT.                                                                                                                                        | False                       |
-| `UPD2MQTT_NAME`           | Display name for the update in Home Assistant, in place of the generated title.                                                                                                                         |                             |
-| `UPD2MQTT_COOLDOWN`       | Update cooldown for this container, e.g. `72h`, `7d`, or `0` for none, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). From v1.18.0 | `docker` `cooldown` setting |
-| `UPD2MQTT_VERSION_POLICY` | Change how version derived from container label or image hash, `Version`,`Digest`,`Version_Digest`,`Timestamp` with default of `Auto`                                                                   |                             |
-| `UPD2MQTT_REGISTRY_TOKEN` | Access token for authentication to container distribution API, as alternative to making a call to `token` service                                                                                       |                             |
+| Env Var                    | Description                                                                                                                                                                                             | Default                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `UPD2MQTT_UPDATE`          | Update mode, either `Passive` or `Auto`. If `Auto`, updates will be installed automatically.                                                                                                            | `Passive`                          |
+| `UPD2MQTT_PICTURE`         | URL to an icon to use in Home Assistant.                                                                                                                                                                | Docker logo URL                    |
+| `UPD2MQTT_RELNOTES`        | URL to release notes for the package.                                                                                                                                                                   |                                    |
+| `UPD2MQTT_GIT_REPO_PATH`   | Relative path to a local git repo if the image is built locally.                                                                                                                                        |                                    |
+| `UPD2MQTT_IGNORE`          | If set to `True`, the container will be ignored by Updates2MQTT.                                                                                                                                        | False                              |
+| `UPD2MQTT_NAME`            | Display name for the update in Home Assistant, in place of the generated title.                                                                                                                         |                                    |
+| `UPD2MQTT_COOLDOWN`        | Update cooldown for this container, e.g. `72h`, `7d`, or `0` for none, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). From v1.18.0 | `docker` `cooldown` setting        |
+| `UPD2MQTT_PINNED_RELEASES` | Newer releases to show for a container pinned to a version, `Off`, `Patch`, `Minor` or `Major`, see [Pinned Releases](#pinned-releases). From v1.21.0                                                   | `docker` `pinned_releases` setting |
+| `UPD2MQTT_VERSION_POLICY`  | Change how version derived from container label or image hash, `Version`,`Digest`,`Version_Digest`,`Timestamp` with default of `Auto`                                                                   |                                    |
+| `UPD2MQTT_REGISTRY_TOKEN`  | Access token for authentication to container distribution API, as alternative to making a call to `token` service                                                                                       |                                    |
 
 ## Docker Labels
 
 Alternatively, use Docker labels
 
-| Label                         | Env Var                   |
-| ----------------------------- | ------------------------- |
-| `updates2mqtt.update`         | `UPD2MQTT_UPDATE`         |
-| `updates2mqtt.picture`        | `UPD2MQTT_PICTURE`        |
-| `updates2mqtt.relnotes`       | `UPD2MQTT_RELNOTES`       |
-| `updates2mqtt.git_repo_path`  | `UPD2MQTT_GIT_REPO_PATH`  |
-| `updates2mqtt.ignore`         | `UPD2MQTT_IGNORE`         |
-| `updates2mqtt.version_policy` | `UPD2MQTT_VERSION_POLICY` |
-| `updates2mqtt.registry_token` | `UPD2MQTT_REGISTRY_TOKEN` |
-| `updates2mqtt.name`           | `UPD2MQTT_NAME`           |
-| `updates2mqtt.cooldown`       | `UPD2MQTT_COOLDOWN`       |
+| Label                          | Env Var                    |
+| ------------------------------ | -------------------------- |
+| `updates2mqtt.update`          | `UPD2MQTT_UPDATE`          |
+| `updates2mqtt.picture`         | `UPD2MQTT_PICTURE`         |
+| `updates2mqtt.relnotes`        | `UPD2MQTT_RELNOTES`        |
+| `updates2mqtt.git_repo_path`   | `UPD2MQTT_GIT_REPO_PATH`   |
+| `updates2mqtt.ignore`          | `UPD2MQTT_IGNORE`          |
+| `updates2mqtt.version_policy`  | `UPD2MQTT_VERSION_POLICY`  |
+| `updates2mqtt.registry_token`  | `UPD2MQTT_REGISTRY_TOKEN`  |
+| `updates2mqtt.name`            | `UPD2MQTT_NAME`            |
+| `updates2mqtt.cooldown`        | `UPD2MQTT_COOLDOWN`        |
+| `updates2mqtt.pinned_releases` | `UPD2MQTT_PINNED_RELEASES` |
 
 Labels take precedence over env vars where both are set. In the list form of compose `labels`, don’t put quotes around the value, since `- updates2mqtt.name="Mosquitto"` makes the quotes part of the name; use the map form shown here, or `- updates2mqtt.name=Mosquitto`.
 

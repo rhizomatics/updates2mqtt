@@ -44,39 +44,41 @@ On startup, Updates2MQTT reads back its own retained topics for the node and cle
 
 The full description of a component, independent of Home Assistant. Home Assistant reads it as the update entity’s `json_attributes_topic`, unless `homeassistant.extra_attributes` is false. Published after every scan, and when an update starts and ends.
 
-| Key                    | Type                    | Description                                                              |
-| ---------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| `name`                 | string                  | Component name, as in the topic                                          |
-| `node`                 | string                  | Node name                                                                |
-| `provider.source_type` | string                  | Integration, e.g. `docker`                                               |
-| `first_scan.timestamp` | ISO 8601 string         | When the component was first scanned since startup                       |
-| `last_scan.timestamp`  | ISO 8601 string         | When it was last scanned                                                 |
-| `last_scan.session`    | string                  | Id of the scan run                                                       |
-| `last_scan.throttled`  | boolean                 | Registry lookups were throttled, so the latest version may be stale      |
-| `scan_count`           | integer                 | Scans since startup                                                      |
-| `installed_version`    | string or null          | Version running now                                                      |
-| `latest_version`       | string or null          | Latest version available                                                 |
-| `version_basis`        | string or null          | How the versions were derived, e.g. `version`, `digest`, `timestamp`     |
-| `title`                | string                  | Display title                                                            |
-| `can_update`           | boolean                 | Any of `can_build`, `can_restart` or pull is possible                    |
-| `can_build`            | boolean                 | Can be rebuilt from a local git repo                                     |
-| `can_restart`          | boolean                 | Can be recreated with `docker compose`                                   |
-| `device_icon`          | string or null          | Material Design Icon, e.g. `mdi:docker`                                  |
-| `update_type`          | string or null          | e.g. `Docker Image`, `Docker Build`                                      |
-| `status`               | string                  | Component status                                                         |
-| `features`             | list of strings         | `INSTALL`, `PROGRESS`, `RELEASE_NOTES`                                   |
-| `entity_picture_url`   | string or null          | Logo URL                                                                 |
-| `update_policy`        | string                  | `Auto` or `Passive`                                                      |
-| `publish_policy`       | string                  | `HomeAssistant`, `MQTT` or `Silent`                                      |
-| `version_policy`       | string                  | `AUTO`, `VERSION`, `DIGEST`, `VERSION_DIGEST` or `TIMESTAMP`             |
-| `update.last_attempt`  | ISO 8601 string or null | When an update was last attempted                                        |
-| `update.in_progress`   | boolean                 | An update is running now                                                 |
-| `installation_detail`  | object or null          | How the component is installed, see [Docker detail](#docker-detail)      |
-| `current_detail`       | object or null          | Installed artefact, see [Docker detail](#docker-detail)                  |
-| `latest_detail`        | object or null          | Latest artefact, see [Docker detail](#docker-detail)                     |
-| `release`              | object                  | Present only when release details are known, see [Release](#release)     |
-| `cooldown`             | object or null          | Supply chain cooldown, see [Cooldown](#cooldown)                         |
-| `tag_moved`            | object or null          | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move) |
+| Key                    | Type                    | Description                                                                                                                                                                                                       |
+| ---------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                 | string                  | Component name, as in the topic                                                                                                                                                                                   |
+| `node`                 | string                  | Node name                                                                                                                                                                                                         |
+| `provider.source_type` | string                  | Integration, e.g. `docker`                                                                                                                                                                                        |
+| `first_scan.timestamp` | ISO 8601 string         | When the component was first scanned since startup                                                                                                                                                                |
+| `last_scan.timestamp`  | ISO 8601 string         | When it was last scanned                                                                                                                                                                                          |
+| `last_scan.session`    | string                  | Id of the scan run                                                                                                                                                                                                |
+| `last_scan.throttled`  | boolean                 | Registry lookups were throttled, so the latest version may be stale                                                                                                                                               |
+| `scan_count`           | integer                 | Scans since startup                                                                                                                                                                                               |
+| `installed_version`    | string or null          | Version running now                                                                                                                                                                                               |
+| `latest_version`       | string or null          | Latest version available                                                                                                                                                                                          |
+| `version_basis`        | string or null          | How the versions were derived, e.g. `version`, `digest`, `timestamp`, `pinned-release`                                                                                                                            |
+| `update_kind`          | string or null          | `none`, `floating_tag`, `rebuild`, `pinned_release`, `pinned_release_same_image` or `build`, see [Kinds of update](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#kinds-of-update) |
+| `title`                | string                  | Display title                                                                                                                                                                                                     |
+| `can_update`           | boolean                 | Any of `can_build`, `can_restart` or pull is possible, and the latest version isn’t a newer pinned release, which needs the compose file changing                                                                 |
+| `can_build`            | boolean                 | Can be rebuilt from a local git repo                                                                                                                                                                              |
+| `can_restart`          | boolean                 | Can be recreated with `docker compose`                                                                                                                                                                            |
+| `device_icon`          | string or null          | Material Design Icon, e.g. `mdi:docker`                                                                                                                                                                           |
+| `update_type`          | string or null          | e.g. `Docker Image`, `Docker Build`                                                                                                                                                                               |
+| `status`               | string                  | Component status                                                                                                                                                                                                  |
+| `features`             | list of strings         | `INSTALL`, `PROGRESS`, `RELEASE_NOTES`                                                                                                                                                                            |
+| `entity_picture_url`   | string or null          | Logo URL                                                                                                                                                                                                          |
+| `update_policy`        | string                  | `Auto` or `Passive`                                                                                                                                                                                               |
+| `publish_policy`       | string                  | `HomeAssistant`, `MQTT` or `Silent`                                                                                                                                                                               |
+| `version_policy`       | string                  | `AUTO`, `VERSION`, `DIGEST`, `VERSION_DIGEST` or `TIMESTAMP`                                                                                                                                                      |
+| `update.last_attempt`  | ISO 8601 string or null | When an update was last attempted                                                                                                                                                                                 |
+| `update.in_progress`   | boolean                 | An update is running now                                                                                                                                                                                          |
+| `installation_detail`  | object or null          | How the component is installed, see [Docker detail](#docker-detail)                                                                                                                                               |
+| `current_detail`       | object or null          | Installed artefact, see [Docker detail](#docker-detail)                                                                                                                                                           |
+| `latest_detail`        | object or null          | Latest artefact, see [Docker detail](#docker-detail)                                                                                                                                                              |
+| `release`              | object                  | Present only when release details are known, see [Release](#release)                                                                                                                                              |
+| `cooldown`             | object or null          | Supply chain cooldown, see [Cooldown](#cooldown)                                                                                                                                                                  |
+| `tag_moved`            | object or null          | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move)                                                                                                                                          |
+| `pinned_release`       | object or null          | A newer release than the pinned version, see [Pinned release](#pinned-release)                                                                                                                                    |
 
 Consumers should ignore keys they don’t recognise, as new ones are added from time to time.
 
@@ -118,6 +120,20 @@ See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configurat
 | `previous_digest` | string          | Digest it pointed at before      |
 | `digest`          | string          | Digest it points at now          |
 | `moved`           | ISO 8601 string | When the move was seen           |
+
+### Pinned Release
+
+See [Pinned Releases](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#pinned-releases).
+
+| Key            | Type           | Description                                                                                                                                    |
+| -------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `installed`    | string         | Version the container is pinned to, its tag, or for a digest the image’s version label                                                         |
+| `latest`       | string         | Newest release’s tag, up to `level`                                                                                                            |
+| `level`        | string         | `PATCH`, `MINOR` or `MAJOR`                                                                                                                    |
+| `image_ref`    | string         | Image to change the compose file to, with the new digest if pinned to one                                                                      |
+| `digest`       | string or null | Registry digest of the newest release’s tag                                                                                                    |
+| `same_content` | boolean        | The newest release’s image is the installed one for this platform, only the tag has changed, `update_kind` is then `pinned_release_same_image` |
+| `advised`      | boolean        | Shown as `latest_version`, as there’s no installable update. `can_update` is then false                                                        |
 
 ### Docker Detail
 
@@ -175,6 +191,7 @@ Example: container jellyfin on node dockernuc
   "installed_version": "10.11.2",
   "latest_version": "10.11.3",
   "version_basis": "version",
+  "update_kind": "floating_tag",
   "title": "Jellyfin",
   "can_update": true,
   "can_build": false,
@@ -193,7 +210,8 @@ Example: container jellyfin on node dockernuc
   "latest_detail": {"image_ref": "jellyfin/jellyfin:latest", "version": "10.11.3", "...": "..."},
   "release": {"notes_url": "https://github.com/jellyfin/jellyfin/releases", "...": "..."},
   "cooldown": {"policy": "3d", "active": false, "enforced": false, "...": "..."},
-  "tag_moved": null
+  "tag_moved": null,
+  "pinned_release": null
 }
 ```
 

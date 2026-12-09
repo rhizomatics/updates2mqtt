@@ -1,5 +1,17 @@
 # What’s New
 
+# 1.21.0
+
+## ✨ Enhancements
+
+- **Pinned releases**: containers pinned to a version tag, such as `frigate:0.18.3`, or a digest, can now be told of newer releases, from the registry’s tags. See [Pinned Releases](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#pinned-releases) and [#229](https://github.com/rhizomatics/updates2mqtt/issues/229)
+- Off by default. `pinned_releases` in the `docker` config sets the level of change looked for, `patch`, `minor` or `major`, and the `updates2mqtt.pinned_releases` label or `UPD2MQTT_PINNED_RELEASES` env var sets it for one container
+- Only tags of the same form count, so `1.2.3-alpine` is followed by `1.2.4-alpine`, never `latest` or a pre-release, and only once built for the container’s platform
+- Shown in Home Assistant as the latest version, but never installable, as Updates2MQTT doesn’t edit compose files: no *Install* button, even with `force_command_topic`, and no automatic update. The release notes start with the image to change the compose file to
+- Needs the `OCI_V2` or `OCI_V2_MINIMAL` registry API
+- A newer tag with the same image as installed, for the container’s platform, is shown too, with release notes saying there’s nothing new to run
+- New `update_kind` attribute tells apart a new image for a floating tag like `latest`, a rebuild of a release tag like `1.2.3`, a newer pinned release, with a new image or the same one, and a local build. A rebuild’s release notes start with a line saying it’s the same release rebuilt. See [Kinds of update](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#kinds-of-update)
+
 # 1.20.0
 
 ## ✨ Enhancements

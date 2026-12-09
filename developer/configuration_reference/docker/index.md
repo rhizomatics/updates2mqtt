@@ -199,6 +199,14 @@ cooldown: str = '3d'
 
 How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Observe only for now, reported in the update attributes, see RFC 0002
 
+### pinned_releases
+
+```python
+pinned_releases: PinnedReleases = PinnedReleases.OFF
+```
+
+For containers pinned to a version, e.g. `frigate:0.18.3`, or to the digest of an image with a version label, report the newest release up to this level of change, `PATCH`, `MINOR` or `MAJOR`, or `OFF` not to look. Reported only, as the compose file has to be changed to install it
+
 ## Registry
 
 ## RegistryConfig
