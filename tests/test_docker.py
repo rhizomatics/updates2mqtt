@@ -18,13 +18,15 @@ from updates2mqtt.config import (
     DockerPackageUpdateInfo,
     NodeConfig,
     PackageUpdateInfo,
+    PinnedReleases,
     RegistryAPI,
     RegistryConfig,
     UpdatePolicy,
 )
 from updates2mqtt.integrations.docker import ContainerCustomization, DockerComposeCommand
 from updates2mqtt.integrations.docker_enrich import DockerImageInfo, DockerServiceDetails, LocalContainerInfo
-from updates2mqtt.model import Discovery
+from updates2mqtt.model import Discovery, UpdateKind
+from updates2mqtt.pinned_releases import PinnedRelease
 
 
 @pytest.mark.httpx_mock(assert_all_requests_were_expected=False)
@@ -1414,3 +1416,155 @@ def test_analyze_honours_image_settings_only_for_trusted_images(mock_docker_clie
     assert untrusted.update_policy == UpdatePolicy.PASSIVE
     assert trusted.update_policy == UpdatePolicy.AUTO
     assert wildcard.update_policy == UpdatePolicy.PASSIVE
+
+
+# === newer releases of pinned versions, and kinds of update, issue #229 ===
+
+
+def _pinned_provider(mock_docker_client: DockerClient, **kwargs: object) -> mut.DockerProvider:
+    with patch("docker.from_env", return_value=mock_docker_client):
+        return mut.DockerProvider(docker_config(discover_metadata={}, **kwargs), NodeConfig())
+
+
+def _newer(ref: str, digest: str = "sha256:" + "4" * 64) -> DockerImageInfo:
+    newer = DockerImageInfo(ref)
+    newer.image_digest = digest
+    newer.short_digest = newer.condense_digest(digest)
+    newer.config_digest = "sha256:" + "5" * 64
+    newer.origin = "OCI_V2"
+    return newer
+
+
+def test_pinned_release_of_tag() -> None:
+    installed = DockerImageInfo("ghcr.io/blakeblackshear/frigate:0.18.3")
+    release = mut.pinned_release_of(installed, _newer("ghcr.io/blakeblackshear/frigate:0.18.4"), PinnedReleases.PATCH)
+    assert release is not None
+    assert (release.installed, release.latest, release.level) == ("0.18.3", "0.18.4", "PATCH")
+    assert release.image_ref == "ghcr.io/blakeblackshear/frigate:0.18.4"
+    assert not release.same_content
+
+
+def test_pinned_release_of_digest_suggests_new_digest() -> None:
+    installed = DockerImageInfo(f"localhost:5000/app:1.2.3@sha256:{'1' * 64}")
+    release = mut.pinned_release_of(installed, _newer("localhost:5000/app:1.2.4"), PinnedReleases.PATCH)
+    assert release is not None
+    assert release.image_ref == f"localhost:5000/app:1.2.4@sha256:{'4' * 64}"
+
+
+def test_pinned_release_same_content() -> None:
+    installed = DockerImageInfo("app:1.2.3", image_digest="sha256:" + "5" * 64)
+    release = mut.pinned_release_of(installed, _newer("app:1.2.4"), PinnedReleases.PATCH)
+    assert release is not None
+    assert release.same_content
+
+
+@pytest.mark.parametrize(
+    ("ref", "update_available", "expected"),
+    [
+        ("app:1.2.3", True, UpdateKind.REBUILD),
+        ("app:1.2.3-alpine", True, UpdateKind.REBUILD),
+        ("app:latest", True, UpdateKind.FLOATING_TAG),
+        ("app:stable", True, UpdateKind.FLOATING_TAG),
+        ("app:2", True, UpdateKind.FLOATING_TAG),
+        ("app:3.19", True, UpdateKind.FLOATING_TAG),
+        ("app:1.2.3", False, UpdateKind.NONE),
+    ],
+)
+def test_classify_update(ref: str, update_available: bool, expected: UpdateKind) -> None:
+    installed = DockerImageInfo(ref, attributes={"RepoDigests": [f"app@sha256:{'1' * 64}"]})
+    assert mut.classify_update(installed, None, update_available) == expected
+
+
+def test_classify_update_local_build_and_pinned_release() -> None:
+    assert mut.classify_update(DockerImageInfo("app:1.2.3"), None, True) == UpdateKind.BUILD
+    advised = PinnedRelease("1.2.3", "1.2.4", "PATCH", "app:1.2.4", advised=True)
+    assert mut.classify_update(DockerImageInfo("app:1.2.3"), advised, False) == UpdateKind.PINNED_RELEASE
+    advised.advised = False
+    assert mut.classify_update(DockerImageInfo("app:1.2.3"), advised, False) == UpdateKind.NONE
+
+
+@pytest.mark.parametrize(("value", "expected"), [("minor", PinnedReleases.MINOR), ("OFF", PinnedReleases.OFF)])
+def test_customization_pinned_releases(value: str, expected: PinnedReleases) -> None:
+    container = build_mock_container("app:1.2.3")
+    container.labels["updates2mqtt.pinned_releases"] = value
+    assert ContainerCustomization(container).pinned_releases == expected
+
+
+def test_customization_invalid_pinned_releases_ignored() -> None:
+    container = build_mock_container("app:1.2.3")
+    container.attrs["Config"]["Env"].append("UPD2MQTT_PINNED_RELEASES=sometimes")
+    assert ContainerCustomization(container).pinned_releases is None
+
+
+def test_analyze_advises_newer_pinned_release(mock_docker_client: DockerClient) -> None:
+    container = build_mock_container("testy/pinned:1.2.3", update_available=False)
+    uut = _pinned_provider(mock_docker_client, pinned_releases=PinnedReleases.PATCH)
+    uut.registry_image_lookup.lookup = lambda local, **_kwargs: local.reuse()  # type: ignore[method-assign]
+    newer_release = Mock(return_value=_newer("docker.io/testy/pinned:1.2.4"))
+    uut.registry_image_lookup.newer_release = newer_release  # type: ignore[method-assign]
+
+    result = uut.analyze(container, "test-session")
+
+    assert result is not None
+    assert (result.current_version, result.latest_version) == ("1.2.3", "1.2.4")
+    assert result.version_basis == "pinned-release"
+    assert result.update_kind == UpdateKind.PINNED_RELEASE
+    assert not result.can_update
+    assert "INSTALL" not in result.features
+    assert result.release_detail is not None
+    assert result.release_detail.summary is not None
+    assert "`testy/pinned:1.2.4`" in result.release_detail.summary
+    assert result.as_dict()["pinned_release"] == result.pinned_release.as_dict()  # type: ignore[union-attr]
+    assert result.pinned_release is not None
+    assert result.pinned_release.advised
+    assert result.as_dict()["update_kind"] == "pinned_release"
+    assert newer_release.call_args.args[1] == PinnedReleases.PATCH
+
+
+def test_analyze_installable_update_beats_pinned_release(mock_docker_client: DockerClient) -> None:
+    """A rebuild of the pinned tag can be installed, so it's shown, with the newer release in the attributes"""
+    container = build_mock_container("testy/pinned:1.2.3", update_available=False)
+    uut = _pinned_provider(mock_docker_client, pinned_releases=PinnedReleases.PATCH)
+    rebuilt: DockerImageInfo = _newer("testy/pinned:1.2.3", digest="sha256:" + "6" * 64)
+    rebuilt.config_digest = "sha256:" + "7" * 64
+    uut.registry_image_lookup.lookup = Mock(return_value=rebuilt)  # type: ignore[method-assign]
+    uut.registry_image_lookup.newer_release = Mock(return_value=_newer("docker.io/testy/pinned:1.2.4"))  # type: ignore[method-assign]
+
+    result = uut.analyze(container, "test-session")
+
+    assert result is not None
+    assert result.current_version != result.latest_version
+    assert result.update_kind == UpdateKind.REBUILD
+    assert result.can_update
+    assert result.pinned_release is not None
+    assert not result.pinned_release.advised
+    assert result.release_detail is not None
+    assert (result.release_detail.summary or "").startswith("**New image for 1.2.3.**")
+
+
+def test_analyze_pinned_releases_per_container(mock_docker_client: DockerClient) -> None:
+    container = build_mock_container("testy/pinned:1.2.3", update_available=False)
+    container.labels["updates2mqtt.pinned_releases"] = "major"
+    uut = _pinned_provider(mock_docker_client)
+    uut.registry_image_lookup.lookup = lambda local, **_kwargs: local.reuse()  # type: ignore[method-assign]
+    newer_release = Mock(return_value=None)
+    uut.registry_image_lookup.newer_release = newer_release  # type: ignore[method-assign]
+
+    result = uut.analyze(container, "test-session")
+
+    assert result is not None
+    assert newer_release.call_args.args[1] == PinnedReleases.MAJOR
+    assert result.update_kind == UpdateKind.NONE
+    assert result.pinned_release is None
+
+
+def test_analyze_pinned_releases_off_by_default(mock_docker_client: DockerClient) -> None:
+    container = build_mock_container("testy/pinned:1.2.3", update_available=False)
+    uut = _pinned_provider(mock_docker_client)
+    uut.registry_image_lookup.lookup = lambda local, **_kwargs: local.reuse()  # type: ignore[method-assign]
+    newer_release = Mock()
+    uut.registry_image_lookup.newer_release = newer_release  # type: ignore[method-assign]
+
+    uut.analyze(container, "test-session")
+
+    newer_release.assert_not_called()

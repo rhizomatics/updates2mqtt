@@ -66,7 +66,8 @@ def hass_format_config(
         }
         if area:
             config["device"]["suggested_area"] = area
-    if command_topic and (discovery.can_update or force_command_topic):
+    # never for a compose change, as Home Assistant shows an Install button wherever there's a command topic
+    if command_topic and (discovery.can_update or (force_command_topic and not discovery.needs_compose_change)):
         config["command_topic"] = command_topic
         if discovery.can_update:
             config["payload_install"] = f"{discovery.source_type}|{discovery.name}|install"

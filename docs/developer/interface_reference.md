@@ -67,9 +67,10 @@ Published after every scan, and when an update starts and ends.
 | `scan_count`           | integer          | Scans since startup |
 | `installed_version`    | string or null   | Version running now |
 | `latest_version`       | string or null   | Latest version available |
-| `version_basis`        | string or null   | How the versions were derived, e.g. `version`, `digest`, `timestamp` |
+| `version_basis`        | string or null   | How the versions were derived, e.g. `version`, `digest`, `timestamp`, `pinned-release` |
+| `update_kind`          | string or null   | `none`, `floating_tag`, `rebuild`, `pinned_release` or `build`, see [Kinds of update](../configuration/customizing_containers.md#kinds-of-update) |
 | `title`                | string           | Display title |
-| `can_update`           | boolean          | Any of `can_build`, `can_restart` or pull is possible |
+| `can_update`           | boolean          | Any of `can_build`, `can_restart` or pull is possible, and the latest version isn't a newer pinned release |
 | `can_build`            | boolean          | Can be rebuilt from a local git repo |
 | `can_restart`          | boolean          | Can be recreated with `docker compose` |
 | `device_icon`          | string or null   | Material Design Icon, e.g. `mdi:docker` |
@@ -88,6 +89,7 @@ Published after every scan, and when an update starts and ends.
 | `release`              | object           | Present only when release details are known, see [Release](#release) |
 | `cooldown`             | object or null   | Supply chain cooldown, see [Cooldown](#cooldown) |
 | `tag_moved`            | object or null   | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move) |
+| `pinned_release`       | object or null   | A newer release than the pinned version, see [Pinned release](#pinned-release) |
 
 Consumers should ignore keys they don't recognise, as new ones are added from time to time.
 
@@ -129,6 +131,20 @@ See [Supply Chain Protection](../configuration/supply_chain.md).
 | `previous_digest` | string          | Digest it pointed at before |
 | `digest`          | string          | Digest it points at now |
 | `moved`           | ISO 8601 string | When the move was seen |
+
+### Pinned Release
+
+See [Pinned Releases](../configuration/customizing_containers.md#pinned-releases).
+
+| Key            | Type           | Description |
+|----------------|----------------|-------------|
+| `installed`    | string         | Version the container is pinned to, its tag, or for a digest the image's version label |
+| `latest`       | string         | Newest release's tag, up to `level` |
+| `level`        | string         | `PATCH`, `MINOR` or `MAJOR` |
+| `image_ref`    | string         | Image to change the compose file to, with the new digest if pinned to one |
+| `digest`       | string or null | Registry digest of the newest release's tag |
+| `same_content` | boolean        | The newest release's image is the installed one, only the tag has changed |
+| `advised`      | boolean        | Shown as `latest_version`, as there's no installable update. `can_update` is then false |
 
 ### Docker Detail
 
@@ -184,6 +200,7 @@ and `current_detail` and `latest_detail` describe an image:
   "installed_version": "10.11.2",
   "latest_version": "10.11.3",
   "version_basis": "version",
+  "update_kind": "floating_tag",
   "title": "Jellyfin",
   "can_update": true,
   "can_build": false,
@@ -202,7 +219,8 @@ and `current_detail` and `latest_detail` describe an image:
   "latest_detail": {"image_ref": "jellyfin/jellyfin:latest", "version": "10.11.3", "...": "..."},
   "release": {"notes_url": "https://github.com/jellyfin/jellyfin/releases", "...": "..."},
   "cooldown": {"policy": "3d", "active": false, "enforced": false, "...": "..."},
-  "tag_moved": null
+  "tag_moved": null,
+  "pinned_release": null
 }
 ```
 
