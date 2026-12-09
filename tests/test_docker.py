@@ -1568,3 +1568,110 @@ def test_analyze_pinned_releases_off_by_default(mock_docker_client: DockerClient
     uut.analyze(container, "test-session")
 
     newer_release.assert_not_called()
+
+
+# --- each case of #229, as published, through analyze ---
+
+PINNED_DIGEST = "sha256:1111bca079387d7965c3a9cee6d0c53f4f4e63ff7637877a83c4c05f2a666112"
+
+
+def _analyze_case(
+    mock_docker_client: DockerClient,
+    ref: str,
+    new_image: bool,
+    newer_tag: str | None = None,
+    same_image: bool = False,
+    level: PinnedReleases = PinnedReleases.MINOR,
+) -> tuple[Discovery, Mock]:
+    """Analyze a container with the registry lookups faked, returning the discovery and the tag lookup"""
+    container = build_mock_container(ref, update_available=False)
+    uut = _pinned_provider(mock_docker_client, pinned_releases=level)
+
+    def lookup(local: DockerImageInfo, **_kwargs: object) -> DockerImageInfo:
+        if not new_image:
+            return local.reuse()
+        rebuilt: DockerImageInfo = _newer(local.ref, digest="sha256:" + "6" * 64)
+        rebuilt.config_digest = "sha256:" + "7" * 64
+        return rebuilt
+
+    def newer_release(local: DockerImageInfo, *_args: object, **_kwargs: object) -> DockerImageInfo | None:
+        if newer_tag is None:
+            return None
+        newer: DockerImageInfo = _newer(f"docker.io/{local.name}:{newer_tag}")
+        if same_image:
+            newer.config_digest = local.config_digest
+        return newer
+
+    uut.registry_image_lookup.lookup = Mock(side_effect=lookup)  # type: ignore[method-assign]
+    tag_lookup = Mock(side_effect=newer_release)
+    uut.registry_image_lookup.newer_release = tag_lookup  # type: ignore[method-assign]
+    result: Discovery | None = uut.analyze(container, "test-session")
+    assert result is not None
+    return result, tag_lookup
+
+
+@pytest.mark.parametrize("ref", ["testy/app:latest", "testy/app", "testy/app:stable", "testy/app:2", "testy/app:3.19"])
+def test_case_floating_tag_new_image(mock_docker_client: DockerClient, ref: str) -> None:
+    """New image for a tag that isn't a release, including the default `latest` where no tag is given"""
+    result, _ = _analyze_case(mock_docker_client, ref, new_image=True)
+    assert result.current_version != result.latest_version
+    assert result.update_kind == UpdateKind.FLOATING_TAG
+    assert result.can_update
+    assert result.as_dict()["update_kind"] == "floating_tag"
+
+
+def test_case_release_tag_rebuilt(mock_docker_client: DockerClient) -> None:
+    """New image for a semver tag, presumed a rebuild"""
+    result, _ = _analyze_case(mock_docker_client, "testy/app:1.2.3", new_image=True)
+    assert result.update_kind == UpdateKind.REBUILD
+    assert result.can_update
+    assert (result.release_detail.summary or "").startswith("**New image for 1.2.3.**")  # type: ignore[union-attr]
+
+
+def test_case_pinned_digest_never_has_new_image(mock_docker_client: DockerClient) -> None:
+    """A digest names one image, so the registry isn't asked what the tag points to"""
+    result, _ = _analyze_case(mock_docker_client, f"testy/app:1.2.3@{PINNED_DIGEST}", new_image=True)
+    assert result.current_version == result.latest_version
+    assert result.update_kind == UpdateKind.NONE
+    assert result.pinned_release is None
+
+
+def test_case_pinned_digest_has_newer_tag(mock_docker_client: DockerClient) -> None:
+    result, _ = _analyze_case(
+        mock_docker_client, f"testy/app:1.2.3@{PINNED_DIGEST}", new_image=False, newer_tag="1.2.4"
+    )
+    assert result.update_kind == UpdateKind.PINNED_RELEASE
+    assert not result.can_update
+    assert result.pinned_release is not None
+    assert result.pinned_release.image_ref == f"testy/app:1.2.4@sha256:{'4' * 64}"
+
+
+def test_case_newer_release_tag_new_image(mock_docker_client: DockerClient) -> None:
+    """Opt-in: a newer semver tag with a different image"""
+    result, _ = _analyze_case(mock_docker_client, "testy/app:1.2.3", new_image=False, newer_tag="1.3.0")
+    assert (result.current_version, result.latest_version) == ("1.2.3", "1.3.0")
+    assert result.update_kind == UpdateKind.PINNED_RELEASE
+    assert not result.can_update
+    assert not result.pinned_release.same_content  # type: ignore[union-attr]
+    assert (result.release_detail.summary or "").startswith("**Pinned to 1.2.3.**")  # type: ignore[union-attr]
+
+
+def test_case_newer_release_tag_same_image(mock_docker_client: DockerClient) -> None:
+    """Opt-in: a newer semver tag for the same image on this platform, as Frigate 0.18.4 was thought to be in #229"""
+    result, _ = _analyze_case(
+        mock_docker_client, "testy/app:1.2.3", new_image=False, newer_tag="1.2.4", same_image=True
+    )
+    assert (result.current_version, result.latest_version) == ("1.2.3", "1.2.4")
+    assert result.update_kind == UpdateKind.PINNED_RELEASE_SAME_IMAGE
+    assert not result.can_update
+    assert result.pinned_release.same_content  # type: ignore[union-attr]
+    assert (result.release_detail.summary or "").startswith("**No change to the image.**")  # type: ignore[union-attr]
+    assert result.as_dict()["update_kind"] == "pinned_release_same_image"
+
+
+def test_case_newer_release_tag_not_looked_for_unless_opted_in(mock_docker_client: DockerClient) -> None:
+    result, tag_lookup = _analyze_case(
+        mock_docker_client, "testy/app:1.2.3", new_image=False, newer_tag="1.3.0", level=PinnedReleases.OFF
+    )
+    tag_lookup.assert_not_called()
+    assert result.update_kind == UpdateKind.NONE

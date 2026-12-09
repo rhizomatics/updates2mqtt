@@ -115,10 +115,11 @@ def test_pinned_release_note() -> None:
     release = PinnedRelease("0.18.3", "0.18.4", "PATCH", "ghcr.io/blakeblackshear/frigate:0.18.4")
     assert release.note().startswith("**Pinned to 0.18.3.**")
     assert "`ghcr.io/blakeblackshear/frigate:0.18.4`" in release.note()
-    assert "only the tag" not in release.note()
 
     release.same_content = True
-    assert "only the tag has changed" in release.note()
+    assert release.note().startswith("**No change to the image.**")
+    assert "nothing new to run" in release.note()
+    assert "`ghcr.io/blakeblackshear/frigate:0.18.4`" in release.note()
 
 
 def test_pinned_release_as_dict() -> None:

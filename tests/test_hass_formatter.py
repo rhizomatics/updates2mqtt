@@ -6,6 +6,7 @@ import pytest
 import updates2mqtt
 from updates2mqtt.hass_formatter import HASS_ATTRIBUTES_TEMPLATE, hass_format_config, hass_format_state
 from updates2mqtt.model import Discovery, ReleaseDetail
+from updates2mqtt.pinned_releases import PinnedRelease
 
 
 def test_formatter_includes_device(mock_discoveries: list[Discovery], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -76,6 +77,16 @@ def test_formatter_forces_command_topic(mock_discoveries: list[Discovery]) -> No
     msg = hass_format_config(discovery, "obj001", "state_topic_1", "command_topic_1", "main_topic", True)
     assert msg["command_topic"] == "command_topic_1"
     assert "payload_install" not in msg
+
+
+def test_formatter_never_forces_command_topic_for_compose_change(mock_discoveries: list[Discovery]) -> None:
+    """A newer pinned release needs the compose file changed, so Home Assistant mustn't show an Install button"""
+    discovery = mock_discoveries[0]
+    discovery.pinned_release = PinnedRelease("1.2.3", "1.2.4", "PATCH", "app:1.2.4", advised=True)
+    msg = hass_format_config(discovery, "obj001", "state_topic_1", "command_topic_1", "main_topic", True)
+    assert "command_topic" not in msg
+    assert "payload_install" not in msg
+    assert "INSTALL" not in msg["supported_features"]
 
 
 def test_formatter_no_update_suppresses_command_topic(mock_discoveries: list[Discovery]) -> None:

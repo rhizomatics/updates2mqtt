@@ -74,22 +74,37 @@ Only tags of the same form count, so `1.2.3-alpine` is followed by `1.2.4-alpine
 `1.2.4`, `1.3` or `latest`, and pre-releases such as `1.2.4-rc1` are passed over unless the container
 is already pinned to one. A tag whose image isn't built for the container's platform yet is passed over too.
 
-The newer release can't be installed from Home Assistant, since the compose file names the old tag.
-The update entity shows it as the latest version with no *Install* button, and the release notes start
-with the image to change the compose file to. If an image for the pinned tag itself has changed, that
+The newer release can't be installed from Home Assistant, since the compose file names the old tag,
+and Updates2MQTT never edits compose files. The update entity shows it as the latest version with no
+*Install* button, even with `force_command_topic` set, and isn't updated automatically with the `Auto`
+update policy. The release notes start with the image to change the compose file to.
+
+Sometimes a newer tag has the same image as the installed one, for the container's platform, as
+when a release only changes images for other platforms. There's then nothing new to run, and the
+release notes start by saying so, but it's still shown, for anyone who wants to keep to the newest tag.
+
+If an image for the pinned tag itself has changed, that
 update is shown instead, as it can be installed, and the newer release is still in the entity's
 `pinned_release` attribute. Looking for newer releases needs the `OCI_V2` or `OCI_V2_MINIMAL` registry API.
 
 ### Kinds of update
 
-The entity's `update_kind` attribute says what sort of update it is:
+The entity's `update_kind` attribute says what sort of update it is, from v1.21.0:
 
-- `floating_tag` - a new image for a tag that follows releases, such as `latest`, `stable` or `2`
-- `rebuild` - a new image for a tag that names one release, such as `1.2.3`, so the same release rebuilt.
-  The release notes start with a line saying so
-- `pinned_release` - a newer release than the one the container is pinned to, as above
-- `build` - new commits for a [local build](../local_builds.md)
-- `none` - up to date
+| Image in the compose file | What's changed | `update_kind` | *Install* |
+|---------------------------|----------------|---------------|-----------|
+| A tag that follows releases, `app:latest`, `app:stable`, `app:2`, or no tag, which is `latest` | New image for the tag | `floating_tag` | Yes |
+| A tag that names one release, at least major, minor and patch, `app:1.2.3` or `app:v1.2.3-alpine` | New image for the tag, presumably a rebuild. The release notes start by saying so | `rebuild` | Yes |
+| A digest, `app@sha256:...` or `app:1.2.3@sha256:...` | Nothing can change, as a digest names one image, so the registry isn't asked | `none` | - |
+| A release tag, or a digest of one, with `pinned_releases` on | Newer release tag, with a new image | `pinned_release` | No, change the compose file |
+| A release tag, or a digest of one, with `pinned_releases` on | Newer release tag, with the same image as installed | `pinned_release_same_image` | No, change the compose file |
+| A local build | New commits in its [git repo](../local_builds.md) | `build` | Yes |
+| Any | Nothing | `none` | - |
+
+A tag such as `3.19`, with fewer than three numbers, counts as following releases for a new image of
+its own, but newer tags such as `3.20` can still be shown with `pinned_releases`. A newer pinned release
+is only shown when there's nothing that can be installed: a rebuild of the pinned tag is shown first,
+with the newer release in the `pinned_release` attribute.
 
 ## Display Names
 

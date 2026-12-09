@@ -68,9 +68,9 @@ Published after every scan, and when an update starts and ends.
 | `installed_version`    | string or null   | Version running now |
 | `latest_version`       | string or null   | Latest version available |
 | `version_basis`        | string or null   | How the versions were derived, e.g. `version`, `digest`, `timestamp`, `pinned-release` |
-| `update_kind`          | string or null   | `none`, `floating_tag`, `rebuild`, `pinned_release` or `build`, see [Kinds of update](../configuration/customizing_containers.md#kinds-of-update) |
+| `update_kind`          | string or null   | `none`, `floating_tag`, `rebuild`, `pinned_release`, `pinned_release_same_image` or `build`, see [Kinds of update](../configuration/customizing_containers.md#kinds-of-update) |
 | `title`                | string           | Display title |
-| `can_update`           | boolean          | Any of `can_build`, `can_restart` or pull is possible, and the latest version isn't a newer pinned release |
+| `can_update`           | boolean          | Any of `can_build`, `can_restart` or pull is possible, and the latest version isn't a newer pinned release, which needs the compose file changing |
 | `can_build`            | boolean          | Can be rebuilt from a local git repo |
 | `can_restart`          | boolean          | Can be recreated with `docker compose` |
 | `device_icon`          | string or null   | Material Design Icon, e.g. `mdi:docker` |
@@ -143,7 +143,7 @@ See [Pinned Releases](../configuration/customizing_containers.md#pinned-releases
 | `level`        | string         | `PATCH`, `MINOR` or `MAJOR` |
 | `image_ref`    | string         | Image to change the compose file to, with the new digest if pinned to one |
 | `digest`       | string or null | Registry digest of the newest release's tag |
-| `same_content` | boolean        | The newest release's image is the installed one, only the tag has changed |
+| `same_content` | boolean        | The newest release's image is the installed one for this platform, only the tag has changed, `update_kind` is then `pinned_release_same_image` |
 | `advised`      | boolean        | Shown as `latest_version`, as there's no installable update. `can_update` is then false |
 
 ### Docker Detail
