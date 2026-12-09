@@ -16,6 +16,9 @@
   - The heartbeat has a new `command_subscriptions` section, and the healthcheck marks the container *unhealthy* while a command topic is refused
   - `u2m-cli mqtt=check` tries subscribing to the command topic, and fails if it's refused
   - A topic cleaning subscription that's refused is logged, saying its topics weren't checked
+## 📚 Documentation
+- Documentation improved for help
+- New product-specific icon
 
 # 1.20.0
 ## ✨ Enhancements
