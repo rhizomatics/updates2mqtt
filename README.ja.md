@@ -15,19 +15,15 @@
 [![Dependabot Updates](https://github.com/rhizomatics/updates2mqtt/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/rhizomatics/updates2mqtt/actions/workflows/dependabot/dependabot-updates)
 
 
-<br/>
-<br/>
-
-
 ## 概要
 
 Home Assistantがコンテナ用Dockerイメージの新しいアップデートを通知します。
 
-![Home Assistantアップデートページの例](../images/ha_update_detail.png "Home Assistant Updates")![Home Assistantリリースノートの例](../images/ha_release_notes.png "Home Assistant Release Notes"){width=300}
+![Home Assistantアップデートページの例](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Home Assistantリリースノートの例](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
 
 リリースノートを読み、必要に応じて*アップデート*をクリックしてDockerの*pull*（または*build*）と*更新*を実行します。
 
-![Home Assistantアップデートダイアログの例](../images/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Home Assistantアップデートダイアログの例](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## 説明
