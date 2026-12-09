@@ -359,6 +359,7 @@ Published every `node.healthcheck.interval` seconds, 300 by default, while
 | `providers.<provider>.diagnosis` | string or null | Why the provider is unavailable, and what to do about it |
 | `providers.<provider>.api` | string | `incus` and `podman` only: the local API socket found, which for `incus` running inside an Incus instance is the guest API, `/dev/incus/sock` |
 | `providers.<provider>.version` | string or null | `incus` and `podman` only: the engine version its API reported |
+| `command_subscriptions` | object | From v1.21.0, the state of each command topic subscription, keyed by topic: `subscribed`, `pending` with no answer from the broker yet, or `refused`, when update commands aren't received. Refused ones are retried at each heartbeat |
 
 `incus` and `podman` are only listed when their local API was found at startup. They aren't
 supported yet, so are always unavailable, with a diagnosis saying where the API was found and that
@@ -380,7 +381,8 @@ published before are left in place rather than removed.
   "scan_count": 2,
   "providers": {
     "docker": {"available": true, "diagnosis": null}
-  }
+  },
+  "command_subscriptions": {"updates2mqtt/dockernuc/docker": "subscribed"}
 }
 ```
 

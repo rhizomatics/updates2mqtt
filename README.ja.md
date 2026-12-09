@@ -74,7 +74,7 @@ Updates2MQTTは、保持（retained）された`updates2mqtt/{node_name}/availab
 
 ## ヘルスチェック
 
-`healthcheck.sh`スクリプトがDockerイメージに含まれており、Dockerヘルスチェックとして使用できます。このスクリプト自体はMQTTに接続しません。代わりに、アプリが書き込むハートビートファイルを読み取ります。このファイルには、アプリが最後にハートビートを実行した時刻と、MQTTブローカーが最後に確認応答した時刻が記録されるため、MQTTの設定や追加パッケージは不要です。MQTTの設定とブローカーへの接続を直接確認するには、`docker exec -it updates2mqtt u2m-cli mqtt=check`を実行します。
+`healthcheck.sh`スクリプトがDockerイメージに含まれており、Dockerヘルスチェックとして使用できます。このスクリプト自体はMQTTに接続しません。代わりに、アプリが書き込むハートビートファイルを読み取ります。このファイルには、アプリが最後にハートビートを実行した時刻と、MQTTブローカーが最後に確認応答した時刻、およびブローカーが更新コマンドの購読を受け入れたかどうかが記録されるため、MQTTの設定や追加パッケージは不要です。MQTTの設定とブローカーへの接続を直接確認するには、`docker exec -it updates2mqtt u2m-cli mqtt=check`を実行します。
 
 !!! tip
 

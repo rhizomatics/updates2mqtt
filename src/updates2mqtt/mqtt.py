@@ -4,7 +4,8 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from threading import Event
+from enum import StrEnum
+from threading import Event, RLock
 from typing import Any, Literal, cast
 
 import paho.mqtt.client as mqtt
@@ -29,6 +30,16 @@ OFFLINE_PUBLISH_TIMEOUT = 2.0
 LOCAL_BROKER_HOSTS: frozenset[str] = frozenset(("localhost", "127.0.0.1", "::1"))
 
 
+class SubscriptionState(StrEnum):
+    """Whether the broker has accepted a subscription"""
+
+    PENDING = "pending"
+    """Requested, with no answer from the broker yet, or not sent as the connection is down"""
+    SUBSCRIBED = "subscribed"
+    REFUSED = "refused"
+    """The broker refused it, e.g. not authorized, so nothing is received for it"""
+
+
 @dataclass
 class LocalMessage:
     topic: str | None = field(default=None)
@@ -51,6 +62,10 @@ class MqttPublisher:
         self.commands_in_progress: set[tuple[str, str]] = set()
         # strong references to running commands, as the event loop only keeps weak ones
         self.command_tasks: set[asyncio.Task[None]] = set()
+        # topic filters by the mid of their subscribe request, until the broker answers, and their state after
+        self.subscription_lock = RLock()
+        self.pending_subscriptions: dict[int, list[str]] = {}
+        self.subscriptions: dict[str, SubscriptionState] = {}
         self.log = structlog.get_logger().bind(host=cfg.host, integration="mqtt")
 
     def start(self, event_loop: asyncio.AbstractEventLoop | None = None) -> None:
@@ -179,7 +194,7 @@ class MqttPublisher:
             self.publish_availability(online=True)
             for topic, provider in self.providers_by_topic.items():
                 self.log.debug("(Re)subscribing", topic=topic, provider=provider.source_type)
-                self.client.subscribe(topic)
+                self.subscribe(topic)
 
     def on_disconnect(
         self,
@@ -239,7 +254,7 @@ class MqttPublisher:
                 # no MQTT v5 noLocal, as brokers such as EMQX apply it to retained messages by their original
                 # publisher's client id, which is this client's own id across restarts, so it would hide every
                 # topic to be cleaned; echoes of our own deletes are empty, and skipped by the handler
-                client.subscribe(topic_filter)
+                self.subscribe(topic_filter)
 
             while (
                 time.time() - results["last_timestamp"] <= wait_time
@@ -248,6 +263,12 @@ class MqttPublisher:
             ):
                 await asyncio.sleep(0.5)
 
+            refused: list[str] = [f for f in filters if self.subscriptions.get(f) == SubscriptionState.REFUSED]
+            if refused:
+                logger.warning(
+                    "Broker refused clean subscriptions, so their topics weren't checked, and nothing was removed: %s",
+                    ", ".join(refused),
+                )
             logger.info(
                 f"Cleaned - discovered:{results['discovered']}, matched:{results['matched']}, cleaned:{results['cleaned']}, "
                 f"ignored:{results['ignored']}"
@@ -260,6 +281,8 @@ class MqttPublisher:
                     if self.client is client:
                         client.unsubscribe(topic_filter)
                     client.message_callback_remove(topic_filter)
+                    with self.subscription_lock:
+                        self.subscriptions.pop(topic_filter, None)
                 except Exception as e:
                     logger.debug("Unable to remove clean subscription %s: %s", topic_filter, e)
 
@@ -447,6 +470,23 @@ class MqttPublisher:
         )
         self.handle_message(msg)
 
+    def subscribe(self, topic: str) -> int | None:
+        """Subscribe, tracking the request so the broker's answer can be matched back to the topic, see #238"""
+        client: mqtt.Client | None = self.client
+        if client is None:
+            return None
+        with self.subscription_lock:
+            # held until the mid is recorded, so the broker's answer can't arrive first. paho calls on_subscribe
+            # holding only its in-callback mutex, which subscribe doesn't wait for while the loop thread runs
+            result, mid = client.subscribe(topic)
+            self.subscriptions[topic] = SubscriptionState.PENDING
+            if result != MQTTErrorCode.MQTT_ERR_SUCCESS or mid is None:
+                # e.g. not connected, when on_connect subscribes again
+                self.log.info("Subscription not sent, will retry: %s", mqtt.error_string(result), topic=topic)
+                return None
+            self.pending_subscriptions[mid] = [topic]
+        return mid
+
     def on_subscribe(
         self,
         _client: mqtt.Client,
@@ -458,6 +498,61 @@ class MqttPublisher:
         self.log.debug(
             "on_subscribe, userdata=%s, mid=%s, reasons=%s, properties=%s", userdata, mid, reason_code_list, properties
         )
+        with self.subscription_lock:
+            topics: list[str] = self.pending_subscriptions.pop(mid, [])
+            for i, reason in enumerate(reason_code_list):
+                topic: str | None = topics[i] if i < len(topics) else None
+                if reason.is_failure:
+                    if topic in self.providers_by_topic:
+                        self.log.error(
+                            "Broker refused the command topic subscription, so update commands from Home Assistant "
+                            "won't be received, check the broker's authorization rules for this user. Retried at each "
+                            "heartbeat",
+                            topic=topic,
+                            reason=str(reason),
+                        )
+                    else:
+                        self.log.warning("Broker refused subscription", topic=topic, reason=str(reason))
+                elif topic is not None and self.subscriptions.get(topic) == SubscriptionState.REFUSED:
+                    self.log.info("Broker accepted subscription, after refusing it before", topic=topic)
+                if topic is not None and topic in self.subscriptions:
+                    self.subscriptions[topic] = (
+                        SubscriptionState.REFUSED if reason.is_failure else SubscriptionState.SUBSCRIBED
+                    )
+
+    def command_subscriptions(self) -> dict[str, str]:
+        """State of each command topic subscription, by topic"""
+        with self.subscription_lock:
+            return {
+                topic: str(self.subscriptions.get(topic, SubscriptionState.PENDING))
+                for topic in self.providers_by_topic
+            }
+
+    def commands_refused(self) -> list[str]:
+        """Command topics the broker refused to subscribe to"""
+        return [t for t, state in self.command_subscriptions().items() if state == SubscriptionState.REFUSED]
+
+    def retry_refused_subscriptions(self) -> None:
+        """Subscribe again to refused command topics, as the broker's rules may have been fixed since"""
+        if not self.connected.is_set():
+            return
+        for topic in self.commands_refused():
+            self.log.info("Retrying refused command topic subscription", topic=topic)
+            self.subscribe(topic)
+
+    def check_subscription(self, topic: str, timeout: float = 5.0) -> SubscriptionState:
+        """Subscribe and wait for the broker's answer, then unsubscribe, for `u2m-cli mqtt=check`"""
+        if self.subscribe(topic) is None:
+            return SubscriptionState.PENDING
+        deadline: float = time.monotonic() + timeout
+        while self.subscriptions.get(topic) == SubscriptionState.PENDING and time.monotonic() < deadline:
+            time.sleep(0.1)
+        state: SubscriptionState = self.subscriptions.get(topic, SubscriptionState.PENDING)
+        if self.client is not None:
+            self.client.unsubscribe(topic)
+        with self.subscription_lock:
+            self.subscriptions.pop(topic, None)
+        return state
 
     def on_unsubscribe(
         self,
@@ -630,7 +725,7 @@ class MqttPublisher:
             self.log.info("Handler subscribing", topic=topic)
             self.providers_by_topic[topic] = provider
             self.providers_by_type[provider.source_type] = provider
-            self.client.subscribe(topic)
+            self.subscribe(topic)
         return topic
 
     def loop_once(self) -> None:

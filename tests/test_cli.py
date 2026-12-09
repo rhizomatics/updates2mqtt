@@ -504,3 +504,20 @@ def test_check_mqtt_missing_portainer_ca_certs(
     # broker still checked, but overall result fails
     assert check_mqtt(_conf(config=str(tmp_path / "none.yaml"))) is False
     mock_pub_cls.assert_called_once()
+
+
+@patch("updates2mqtt.cli.MqttPublisher")
+def test_check_mqtt_refused_command_topic(mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    """Issue #238: connected, but the broker won't let this user subscribe to the command topic"""
+    from updates2mqtt.cli import check_mqtt
+    from updates2mqtt.mqtt import SubscriptionState
+
+    _mqtt_env(monkeypatch, MQTT_USER="u2m")
+    conf_file = tmp_path / "config.yaml"
+    conf_file.write_text("node:\n  name: dockernuc\n")
+    mock_pub_cls.return_value.connected.is_set.return_value = True
+    mock_pub_cls.return_value.check_subscription.return_value = SubscriptionState.REFUSED
+
+    assert check_mqtt(_conf(config=str(conf_file))) is False
+    mock_pub_cls.return_value.check_subscription.assert_called_once_with("updates2mqtt/dockernuc/docker")
+    mock_pub_cls.return_value.stop.assert_called_once()

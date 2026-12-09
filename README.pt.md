@@ -74,7 +74,7 @@ O Updates2MQTT publica `online` ou `offline` num tópico retido `updates2mqtt/{n
 
 ## Verificação de Saúde (Healthcheck)
 
-Um script `healthcheck.sh` está incluído na imagem Docker e pode ser usado como healthcheck do Docker. Não se liga ao MQTT por si próprio. Em vez disso, lê um ficheiro de heartbeat escrito pela aplicação, que regista quando a aplicação executou o último heartbeat e quando o broker MQTT confirmou um pela última vez, pelo que não precisa de definições MQTT nem de pacotes adicionais. Para testar diretamente as definições MQTT e a ligação ao broker, execute `docker exec -it updates2mqtt u2m-cli mqtt=check`.
+Um script `healthcheck.sh` está incluído na imagem Docker e pode ser usado como healthcheck do Docker. Não se liga ao MQTT por si próprio. Em vez disso, lê um ficheiro de heartbeat escrito pela aplicação, que regista quando a aplicação executou o último heartbeat quando o broker MQTT confirmou um pela última vez e se o broker aceitou a subscrição dos comandos de atualização, pelo que não precisa de definições MQTT nem de pacotes adicionais. Para testar diretamente as definições MQTT e a ligação ao broker, execute `docker exec -it updates2mqtt u2m-cli mqtt=check`.
 
 !!! tip
 

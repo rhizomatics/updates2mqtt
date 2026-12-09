@@ -7,10 +7,13 @@
 # as the client id, such as EMQX with `use_username_as_clientid`, treat a second connection with
 # the same username as the same client, and kick the app off its session.
 #
-# The file holds `<alive epoch> <mqtt acknowledged epoch>`:
+# The file holds `<alive epoch> <mqtt acknowledged epoch> <commands subscribed>`:
 #   - alive is written on every heartbeat, so if it's stale the app is wedged, and is restarted
 #   - mqtt is written only when the broker acknowledged the heartbeat publish, so if it's stale
 #     the MQTT connection is down, reported as unhealthy, without restarting, as that won't help
+#   - commands subscribed is 0 if the broker refused the command topic subscription, so updates
+#     asked for from Home Assistant aren't received, reported as unhealthy without restarting,
+#     as the app retries it at every heartbeat. Missing in files from before v1.21.0, taken as 1
 #
 # Arguments, both optional, as before:
 #   $1 heartbeat topic, no longer used, kept so existing compose healthchecks still work
@@ -25,6 +28,7 @@ EXIT_SUCCESS=0
 EXIT_STALE_HEARTBEAT=1
 EXIT_NO_HEARTBEAT=2
 EXIT_INVALID_DATA=3
+EXIT_COMMANDS_REFUSED=4
 
 info() {
     echo "$1" >&2
@@ -40,8 +44,9 @@ if [ ! -f "$HEARTBEAT_FILE" ]; then
     exit $EXIT_NO_HEARTBEAT
 fi
 
-read -r alive mqtt_acked < "$HEARTBEAT_FILE"
-if ! [[ "$alive" =~ ^[0-9]+$ && "$mqtt_acked" =~ ^[0-9]+$ ]]; then
+read -r alive mqtt_acked commands_subscribed _ < "$HEARTBEAT_FILE"
+commands_subscribed=${commands_subscribed:-1}
+if ! [[ "$alive" =~ ^[0-9]+$ && "$mqtt_acked" =~ ^[0-9]+$ && "$commands_subscribed" =~ ^[01]$ ]]; then
     error "Unexpected heartbeat file contents: $(head -c 100 "$HEARTBEAT_FILE")"
     exit $EXIT_INVALID_DATA
 fi
@@ -65,6 +70,11 @@ fi
 if [ "$mqtt_acked" -eq 0 ] || [ $mqtt_age -gt $TIMEOUT_SECONDS ]; then
     error "MQTT broker hasn't acknowledged a heartbeat in ${TIMEOUT_SECONDS}s, check the broker and MQTT settings"
     exit $EXIT_STALE_HEARTBEAT
+fi
+
+if [ "$commands_subscribed" -eq 0 ]; then
+    error "MQTT broker refused the command topic subscription, so updates from Home Assistant aren't received, check its authorization rules"
+    exit $EXIT_COMMANDS_REFUSED
 fi
 
 info "SUCCESS: Heartbeat is fresh and acknowledged by the MQTT broker"
