@@ -5,4 +5,46 @@
   {# Page views: GoatCounter, cookieless, so no consent banner (hq policies/project_standards.md) #}
   <script data-goatcounter="https://updates2mqtt.goatcounter.com/count"
           async src="//gc.zgo.at/count.js"></script>
+  {% if config.extra.alternate %}
+  {#- Language: a choice made in the header selector (extra.alternate) is remembered; until one is made,
+      a visit to the English home page goes to the translation matching the browser's languages.
+      Runs in the head so the redirect happens before the page is drawn. -#}
+  <script>
+    (function () {
+      var KEY = "u2m-lang"
+      document.addEventListener("click", function (event) {
+        var link = event.target.closest && event.target.closest(".md-select__link[hreflang]")
+        if (link) try { localStorage.setItem(KEY, link.hreflang) } catch (e) {}
+      }, true)
+      {% if page and page.is_homepage %}
+      var sites = {
+        {%- for alt in config.extra.alternate %}
+        {{ alt.lang | tojson }}: {{ alt.link | url | tojson }}{{ "," if not loop.last }}
+        {%- endfor %}
+      }
+      try {
+        if (localStorage.getItem(KEY)) return
+      } catch (e) {
+        return // storage blocked, so a choice of English could not be remembered: never redirect
+      }
+      var langs = Object.keys(sites)
+      var prefs = navigator.languages || [navigator.language]
+      for (var i = 0; i < prefs.length; i++) {
+        var tag = (prefs[i] || "").toLowerCase()
+        var primary = tag.split("-")[0]
+        if (primary === "zh") {
+          if (/hant|-tw|-hk|-mo/.test(tag)) continue // traditional Chinese has no translation
+          tag = "zh-hans"
+        }
+        var match = langs.find(function (l) { return l.toLowerCase() === tag })
+          || langs.find(function (l) { return l.toLowerCase() === primary })
+        if (match) {
+          if (match !== "en") location.replace(sites[match] + location.search + location.hash)
+          return
+        }
+      }
+      {% endif %}
+    })()
+  </script>
+  {% endif %}
 {% endblock %}

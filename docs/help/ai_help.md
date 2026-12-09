@@ -30,7 +30,7 @@ Not all searches in Google result in AI advice, and you might have this switched
 
 Claude can work through a `docker logs updates2mqtt` output to diagnose MQTT connection or Docker access problems, and suggest config fixes.
 
-![Claude Help Example](../images/claude_help.png)
+![Claude Help Example](../assets/screenshots//claude_help.png)
 
 ## ChatGPT Example
 
@@ -40,7 +40,7 @@ ChatGPT can suggest workable `docker-compose.yaml` snippets for running Updates2
 
 A free [Kimi](https://kimi.ai) agent can explain how to customize how a container appears in Home Assistant using container labels.
 
-![Kimi Help](../images/kimi_help.png)
+![Kimi Help](../assets/screenshots/kimi_help.png)
 
 ## Advanced Agent Usage
 

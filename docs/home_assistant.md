@@ -18,18 +18,18 @@ If Home Assistant is already running with MQTT, and the defaults haven't been ch
 Any updates that have support for automated install will automatically show in the
 Home Assistant settings page if the [MQTT Integration](https://www.home-assistant.io/integrations/mqtt/) is installed and automatic discovery is not disabled.
 
-![Home Assistant MQTT Integration configuration](images/ha_mqtt_discovery.png "Home Assistant MQTT Discovery")
+![Home Assistant MQTT Integration configuration](assets/screenshots/ha_mqtt_discovery.png "Home Assistant MQTT Discovery")
 
 The `homeassistant` default topic prefix matches the default Updates2MQTT config, if its changed in HomeAssistant, then the Updates2MQTT config must be changed to match.
 
-![Home Assistant updates in Settings](images/ha_update_page.png "Home Assistant Updates")
+![Home Assistant updates in Settings](assets/screenshots/ha_update_page.png "Home Assistant Updates")
 
 ## Device Creation
 
 A Home Assistant device will be created for each Updates2MQTT agent on each server, and Home Assistant will then group all the relevant entities together on this device page. Use `device_creation: false` in the 
 `homeassistant` config block if you want to switch off this behaviour, and `area` if you want to provide a `suggested_area` for the device.
 
-![Device Info Page](images/ha_device_info.png){width=700}
+![Device Info Page](assets/screenshots/ha_device_info.png){width=700}
 
 ## MQTT Topics
 
@@ -96,7 +96,7 @@ From the [Entities View](https://www.home-assistant.io/docs/configuration/entiti
 the entities by `update.` If there are lots of other updates (HassOS apps, Zigbee
 device firmware etc), then pick one of the container names you know.
 
-![Home Assistant Entities](images/ha_entities.png){width=640}
+![Home Assistant Entities](assets/screenshots/ha_entities.png){width=640}
 
 ### Testing an Update
 

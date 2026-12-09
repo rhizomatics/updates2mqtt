@@ -15,19 +15,15 @@
 [![Dependabot Updates](https://github.com/rhizomatics/updates2mqtt/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/rhizomatics/updates2mqtt/actions/workflows/dependabot/dependabot-updates)
 
 
-<br/>
-<br/>
-
-
 ## 摘要
 
 让 Home Assistant 告知您容器的 Docker 镜像有新的更新。
 
-![Home Assistant 更新页面示例](../images/ha_update_detail.png "Home Assistant Updates")![Home Assistant 发行说明示例](../images/ha_release_notes.png "Home Assistant Release Notes"){width=300}
+![Home Assistant 更新页面示例](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Home Assistant 发行说明示例](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
 
 阅读发行说明，并可选择点击*更新*以触发 Docker *pull*（或可选的 *build*）和*更新*。
 
-![Home Assistant 更新对话框示例](../images/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Home Assistant 更新对话框示例](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## 描述

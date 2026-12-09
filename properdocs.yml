@@ -10,8 +10,8 @@ theme:
   name: materialx
   custom_dir: overrides
   highlightjs: true
-  logo: images/updates2mqtt-dark-256x256.png
-  favicon: images/updates2mqtt-dark-256x256.png
+  logo: assets/images/icon.png
+  favicon: assets/images/icon.png 
   language: en
   icon:
     repo: fontawesome/brands/github
@@ -40,11 +40,54 @@ extra_css:
   - assets/stylesheets/extra.css
 
 hooks:
-  # shared by every docs site, from hq (policies/docs_toolchain.md): child pills, external link icons
+  # shared by every docs site, from hq (policies/docs_toolchain.md): child pills, external link icons,
+  # README and CHANGELOG includes, translation link fallback
   - docs_hooks/child_pills.py
   - docs_hooks/external_links.py
+  - docs_hooks/root_includes.py
+  - docs_hooks/translation_fallback.py
+
+# included by root_includes.py, so serve rebuilds when they change
+watch:
+  - README.md
+  - CHANGELOG.md
 
 extra:
+  # language selector in the header; only the home page is translated
+  alternate:
+    - name: English
+      link: ./
+      lang: en
+    - name: Deutsch
+      link: de/
+      lang: de
+    - name: Español
+      link: es/
+      lang: es
+    - name: Français
+      link: fr/
+      lang: fr
+    - name: हिन्दी
+      link: hi/
+      lang: hi
+    - name: Italiano
+      link: it/
+      lang: it
+    - name: 日本語
+      link: ja/
+      lang: ja
+    - name: Nederlands
+      link: nl/
+      lang: nl
+    - name: Polski
+      link: pl/
+      lang: pl
+    - name: Português
+      link: pt/
+      lang: pt
+    - name: 中文（简体）
+      link: zh-Hans/
+      lang: zh-Hans
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/rhizomatics

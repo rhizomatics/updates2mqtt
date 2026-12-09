@@ -15,19 +15,15 @@
 [![Dependabot Updates](https://github.com/rhizomatics/updates2mqtt/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/rhizomatics/updates2mqtt/actions/workflows/dependabot/dependabot-updates)
 
 
-<br/>
-<br/>
-
-
 ## Zusammenfassung
 
 Lassen Sie Home Assistant Sie über neue Updates zu Docker-Images für Ihre Container informieren.
 
-![Beispiel Home Assistant Update-Seite](../images/ha_update_detail.png "Home Assistant Updates")![Beispiel Home Assistant Versionshinweise](../images/ha_release_notes.png "Home Assistant Versionshinweise"){width=300}
+![Beispiel Home Assistant Update-Seite](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Beispiel Home Assistant Versionshinweise](docs/assets/screenshots/ha_release_notes.png "Home Assistant Versionshinweise"){width=300}
 
 Lesen Sie die Versionshinweise und klicken Sie optional auf *Aktualisieren*, um einen Docker *pull* (oder optional *build*) und eine *Aktualisierung* auszulösen.
 
-![Beispiel Home Assistant Aktualisierungsdialog](../images/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Beispiel Home Assistant Aktualisierungsdialog](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## Beschreibung
