@@ -99,7 +99,7 @@ The check reports missing required values (such as `MQTT_USER`) and certificate 
 
 ### MQTT Clients
 
-Use a desktop MQTT app - [MQTTX](https://mqttx.app) will let you subscribe to `#` and see everything on a broker, while [MQTT Explorer](https://mqtt-explorer.com) automatically shows a tree structure of topics, and can run either as a desktop app, or as [web app running on Docker](https://github.com/Smeagolworms4/MQTT-Explorer).
+Use a desktop MQTT app - [MQTTX](https://mqttx.app) will let you subscribe to `#` and see everything on a broker, while [MQTT Explorer](https://mqtt-explorer.com) automatically shows a tree structure of topics, and can run either as a desktop app, or as [web app running on Docker](https://github.com/Smeagolworms4/MQTT-Explorer). For a long-running solution, [MQTT Viewer](https://mqttviewer.app/use-cases/home-assistant-mqtt) can run as a Home Assistant add-on app, or as a standalone docker container, and has easy topic browsing and payload viewing.
 
 These tools will let you inspect messages, and also publish your own, so can create
 your own update message and see if it gets picked up by the Home Assistant app.
