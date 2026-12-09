@@ -6,6 +6,7 @@ import json
 import time
 from abc import abstractmethod
 from collections.abc import AsyncGenerator, Callable, Coroutine
+from enum import StrEnum
 from threading import Event
 from typing import Any
 
@@ -14,7 +15,26 @@ from tzlocal import get_localzone
 
 from updates2mqtt.config import NodeConfig, PublishPolicy, StrKeyedDict, UpdatePolicy, VersionPolicy
 from updates2mqtt.helpers import sanitize_name, timestamp
+from updates2mqtt.pinned_releases import PinnedRelease
 from updates2mqtt.supply_chain import CooldownStatus, TagMove
+
+
+class UpdateKind(StrEnum):
+    """What sort of update is available"""
+
+    NONE = "none"
+    """Up to date"""
+    FLOATING_TAG = "floating_tag"
+    """New image for a tag that follows releases, e.g. `latest`, `stable` or `2`"""
+    REBUILD = "rebuild"
+    """New image for a tag that names one release, e.g. `1.2.3`, so a rebuild rather than a new release"""
+    PINNED_RELEASE = "pinned_release"
+    """Newer release than the version the container is pinned to, which needs the compose file changing"""
+    PINNED_RELEASE_SAME_IMAGE = "pinned_release_same_image"
+    """Newer release tag than the pinned version, for the same image as installed on this platform, so nothing new
+    to run, only a tag to follow, which needs the compose file changing"""
+    BUILD = "build"
+    """New commits for a local build"""
 
 
 class DiscoveryDetail:
@@ -127,6 +147,8 @@ class Discovery:
         latest_detail: DiscoveryArtefactDetail | None = None,
         cooldown: CooldownStatus | None = None,
         tag_move: TagMove | None = None,
+        pinned_release: PinnedRelease | None = None,
+        update_kind: UpdateKind | None = None,
     ) -> None:
         self.provider: ReleaseProvider = provider
         self.source_type: str = provider.source_type
@@ -161,6 +183,8 @@ class Discovery:
         self.installation_detail: DiscoveryInstallationDetail | None = installation_detail
         self.cooldown: CooldownStatus | None = cooldown  # supply chain cooldown for the latest version, RFC 0002
         self.tag_move: TagMove | None = tag_move  # versioned tag seen pointing at a different digest
+        self.pinned_release: PinnedRelease | None = pinned_release  # newer release than a pinned version
+        self.update_kind: UpdateKind | None = update_kind
 
         if previous:
             self.update_last_attempt = previous.update_last_attempt
@@ -196,7 +220,17 @@ class Discovery:
         return getattr(self.latest_detail, "image_digest", None)
 
     @property
+    def needs_compose_change(self) -> bool:
+        """The latest version shown is another tag, which only a change to the compose file can install
+
+        Updates2MQTT never edits compose files, so this update can't be installed from here
+        """
+        return self.pinned_release is not None and self.pinned_release.advised
+
+    @property
     def can_update(self) -> bool:
+        if self.needs_compose_change:
+            return False
         return self.can_pull or self.can_build or self.can_restart
 
     @property
@@ -233,6 +267,7 @@ class Discovery:
             "installed_version": self.current_version,
             "latest_version": self.latest_version,
             "version_basis": self.version_basis,
+            "update_kind": str(self.update_kind) if self.update_kind else None,
             "title": self.title,
             "can_update": self.can_update,
             "can_build": self.can_build,
@@ -256,6 +291,7 @@ class Discovery:
             results[self.source_type] = self.custom
         results["cooldown"] = self.cooldown.as_dict() if self.cooldown else None
         results["tag_moved"] = self.tag_move.as_dict() if self.tag_move else None
+        results["pinned_release"] = self.pinned_release.as_dict() if self.pinned_release else None
         return results
 
 

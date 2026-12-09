@@ -17,6 +17,7 @@ from updates2mqtt.config import (
     DockerPackageUpdateInfo,
     MetadataSourceConfig,
     PackageUpdateInfo,
+    PinnedReleases,
     RegistryConfig,
     VersionPolicy,
     docker_image_names,
@@ -43,6 +44,7 @@ from updates2mqtt.integrations.docker_enrich import (
 )
 from updates2mqtt.oci import Credentials, DockerConfigCredentials, HttpRequest, StaticCredentials
 from updates2mqtt.oci import media_types as mt
+from updates2mqtt.pinned_releases import VersionTag
 
 if TYPE_CHECKING:
     from updates2mqtt.model import ReleaseDetail
@@ -1096,3 +1098,116 @@ def test_throttle_rounds_sub_second_waits_up(retry_after: float | None, expected
     uut.throttle("ghcr.io", RateLimitedError("429 TOOMANYREQUESTS", retry_after=retry_after))
     # a microsecond wait used to round to 0, which the throttler took as "use the 15 minute default"
     assert throttler.throttle.call_args.kwargs["retry_secs"] == expected
+
+
+# === newer releases of pinned versions, issue #229 ===
+
+
+def _releases(fake: FakeRegistry, *tags: str, arch: str = "amd64") -> dict[str, str]:
+    """Single platform images, returns their manifest digests by tag"""
+    return {tag: fake.add_image("szabis/iventoy", tag, arch=arch)[0] for tag in tags}
+
+
+def test_pinned_version_of_tag_or_labelled_digest() -> None:
+    assert _local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43").pinned_version == VersionTag.parse("1.0.43")
+    assert _local_image().pinned_version is None
+    digest_only: DockerImageInfo = _local_image(f"{FAKE_REGISTRY}/szabis/iventoy@sha256:{'2' * 64}")
+    assert digest_only.pinned_version is None
+    digest_only.version = "1.0.43"
+    assert digest_only.pinned_version == VersionTag.parse("1.0.43")
+
+
+def test_newer_release_found_in_tags() -> None:
+    fake = FakeRegistry()
+    digests: dict[str, str] = _releases(fake, "1.0.43", "1.0.44", "1.1.0", "2.0.0", "latest")
+
+    result = _lookup(fake).newer_release(_local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.MINOR)
+
+    assert result is not None
+    assert result.tag == "1.1.0"
+    assert result.image_digest == digests["1.1.0"]
+    # no version label, so the tag's version is used to find release notes
+    assert result.version == "1.1.0"
+    assert result.annotations["org.opencontainers.image.version"] == "1.1.0"
+    tag_requests = [r for r in fake.registry_requests if r.path.endswith("/tags/list")]
+    assert tag_requests[0].params["n"] == "1000"
+
+
+def test_newer_release_none_when_up_to_date() -> None:
+    fake = FakeRegistry()
+    _releases(fake, "1.0.43", "2.0.0")
+
+    assert (
+        _lookup(fake).newer_release(_local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.MINOR)
+        is None
+    )
+    assert not any("/manifests/" in r.path for r in fake.registry_requests)
+
+
+def test_newer_release_not_looked_for_floating_tag_or_off() -> None:
+    fake = FakeRegistry()
+    _releases(fake, "1.0.43", "1.0.44")
+
+    assert _lookup(fake).newer_release(_local_image(), PinnedReleases.MAJOR) is None
+    assert (
+        _lookup(fake).newer_release(_local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.OFF) is None
+    )
+    assert fake.requests == []
+
+
+def test_newer_release_without_image_for_platform_ignored() -> None:
+    fake = FakeRegistry()
+    _releases(fake, "1.0.43")
+    _releases(fake, "1.0.44", arch="s390x")
+
+    assert (
+        _lookup(fake).newer_release(_local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.PATCH)
+        is None
+    )
+
+
+def test_newer_release_of_labelled_digest_pin() -> None:
+    fake = FakeRegistry()
+    _releases(fake, "1.0.43", "1.0.44")
+    local: DockerImageInfo = _local_image(f"{FAKE_REGISTRY}/szabis/iventoy@sha256:{'2' * 64}")
+    local.version = "1.0.43"
+
+    result = _lookup(fake).newer_release(local, PinnedReleases.PATCH)
+
+    assert result is not None
+    assert result.tag == "1.0.44"
+
+
+def test_newer_release_rate_limited_throttles() -> None:
+    fake = FakeRegistry(rate_limited=True)
+    throttler: Mock = _throttler()
+
+    assert (
+        _lookup(fake, throttler).newer_release(
+            _local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.PATCH
+        )
+        is None
+    )
+    throttler.throttle.assert_called_once()
+
+
+def test_newer_release_skipped_while_throttled() -> None:
+    fake = FakeRegistry()
+    throttler: Mock = Mock(spec=Throttler, check_throttle=Mock(return_value=True))
+
+    assert (
+        _lookup(fake, throttler).newer_release(
+            _local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.PATCH
+        )
+        is None
+    )
+    assert fake.requests == []
+
+
+def test_newer_release_tag_list_failure_ignored() -> None:
+    fake = FakeRegistry(users={"me": "secret"})
+
+    assert (
+        _lookup(fake).newer_release(_local_image(f"{FAKE_REGISTRY}/szabis/iventoy:1.0.43"), PinnedReleases.PATCH)
+        is None
+    )

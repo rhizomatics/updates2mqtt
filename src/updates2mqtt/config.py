@@ -186,6 +186,19 @@ class VersionPolicy(StrEnum):
     """Image creation time"""
 
 
+class PinnedReleases(StrEnum, metaclass=CaseInsensitiveEnumMeta):
+    """Newer releases to advise for a container pinned to a version, matched case insensitively"""
+
+    OFF = "OFF"
+    """Don't look for newer releases"""
+    PATCH = "PATCH"
+    """Only releases with the same major and minor version, e.g. `1.2.4` for `1.2.3`"""
+    MINOR = "MINOR"
+    """Releases with the same major version, e.g. `1.3.0` for `1.2.3`"""
+    MAJOR = "MAJOR"
+    """Any newer release, e.g. `2.0.0` for `1.2.3`"""
+
+
 @dataclass
 class DockerPackageUpdateInfo:
     """Docker specifics of a package"""
@@ -291,6 +304,10 @@ class DockerConfig:
     cooldown: str = "3d"
     """How long a release has to be known before it's eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none.
     Observe only for now, reported in the update attributes, see RFC 0002"""
+    pinned_releases: PinnedReleases = PinnedReleases.OFF
+    """For containers pinned to a version, e.g. `frigate:0.18.3`, or to the digest of an image with a version label,
+    report the newest release up to this level of change, `PATCH`, `MINOR` or `MAJOR`, or `OFF` not to look.
+    Reported only, as the compose file has to be changed to install it"""
 
 
 @dataclass

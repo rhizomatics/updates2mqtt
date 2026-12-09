@@ -44,6 +44,7 @@ from updates2mqtt.oci import (
     VerificationError,
 )
 from updates2mqtt.oci.transports.httpx_transport import HttpxTransport
+from updates2mqtt.pinned_releases import VersionTag, newer_release
 
 if typing.TYPE_CHECKING:
     from docker.models.images import RegistryData
@@ -64,6 +65,7 @@ from updates2mqtt.config import (
     DockerPackageUpdateInfo,
     MetadataSourceConfig,
     PackageUpdateInfo,
+    PinnedReleases,
     RegistryConfig,
     StrKeyedDict,
     VersionPolicy,
@@ -105,6 +107,8 @@ REPO_TEMPLATES: dict[str, str] = {
     REGISTRY_CODEBERG: "https://codeberg.org/{image_name}",
     REGISTRY_GITLAB: "https://gitlab.com/{image_name}",
 }
+# tags per page when listing, as some repos have tens of thousands, and registries default to as few as 100
+TAG_PAGE_SIZE = 1000
 # timeout for each registry request
 REGISTRY_TIMEOUT = 30.0
 
@@ -155,6 +159,8 @@ class DockerImageInfo(DiscoveryArtefactDetail):
         self.attributes: dict[str, Any] = attributes or {}
         self.annotations: dict[str, Any] = annotations or {}
         self.throttled: bool = False
+        # a registry image without an index, whose one platform isn't the local one
+        self.platform_mismatch: bool = False
         self.origin: str | None = None
         self.error: str | None = None
         self.platform: str | None = platform
@@ -235,6 +241,15 @@ class DockerImageInfo(DiscoveryArtefactDetail):
     def pinned(self) -> bool:
         """Check if this is pinned and installed version consistent with pin"""
         return bool(self.pinned_digest and self.pinned_digest in self.repo_digests)
+
+    @property
+    def pinned_version(self) -> VersionTag | None:
+        """The version this is pinned to, its tag if that names one, or for a bare digest the image's version label"""
+        if self.tag:
+            return VersionTag.parse(self.tag)
+        if self.pinned_digest:
+            return VersionTag.parse(self.version)
+        return None
 
     @property
     def os(self) -> str | None:
@@ -842,10 +857,14 @@ class ContainerDistributionAPIVersionLookup(VersionLookup):
         local_image_info: DockerImageInfo,
         token: str | None = None,
         minimal: bool = False,
+        tag: str | None = None,
         **kwargs: Any,
     ) -> DockerImageInfo:
-        result: DockerImageInfo = DockerImageInfo(local_image_info.ref)
+        """What the image's tag points to now, or with `tag`, another tag of the same image"""
         index_name: str | None = local_image_info.index_name
+        result: DockerImageInfo = DockerImageInfo(
+            f"{index_name}/{local_image_info.name}:{tag}" if tag else local_image_info.ref
+        )
         if not local_image_info.name or not index_name:
             self.log.debug("No local pkg name or registry index name to check")
             return result
@@ -859,8 +878,8 @@ class ContainerDistributionAPIVersionLookup(VersionLookup):
             ref = Reference(
                 registry=index_name,
                 repository=local_image_info.name,
-                tag=local_image_info.tag,
-                digest=None if local_image_info.tag else local_image_info.pinned_digest,
+                tag=tag or local_image_info.tag,
+                digest=None if tag or local_image_info.tag else local_image_info.pinned_digest,
             )
         except InvalidReferenceError as e:
             self.log.warning("Unable to look up %s in registry: %s", local_image_info.ref, e)
@@ -931,6 +950,47 @@ class ContainerDistributionAPIVersionLookup(VersionLookup):
         )
         return result
 
+    def newer_release(
+        self,
+        local_image_info: DockerImageInfo,
+        level: PinnedReleases,
+        token: str | None = None,
+        minimal: bool = False,
+    ) -> DockerImageInfo | None:
+        """The newest release after the version the image is pinned to, from the registry's tags, see issue #229
+
+        Only a tag with an image for the local platform counts, so a release still being built is passed over
+        """
+        current: VersionTag | None = local_image_info.pinned_version
+        index_name: str | None = local_image_info.index_name
+        if current is None or level == PinnedReleases.OFF or not local_image_info.name or not index_name:
+            return None
+        if self.throttler.check_throttle(index_name):
+            return None
+        try:
+            tags: list[str] = self.client.list_tags(
+                Reference(registry=index_name, repository=local_image_info.name), page_size=TAG_PAGE_SIZE, token=token
+            )
+        except RateLimitedError as e:
+            self.throttle(index_name, e)
+            return None
+        except (OCIError, InvalidReferenceError) as e:
+            self.log.warning("Unable to list tags of %s for newer releases: %s", local_image_info.ref, e)
+            return None
+        candidate: VersionTag | None = newer_release(current, tags, level)
+        if candidate is None:
+            self.log.debug("No newer %s release than %s for %s", level, current.tag, local_image_info.ref)
+            return None
+        result: DockerImageInfo = self.lookup(local_image_info, token=token, minimal=minimal, tag=candidate.tag)
+        if result.throttled or result.error or result.image_digest is None or result.platform_mismatch:
+            self.log.debug("Newer release %s of %s not usable on this platform", candidate.tag, local_image_info.ref)
+            return None
+        # release notes are found by version, and most images have no version label
+        result.annotations.setdefault("org.opencontainers.image.version", candidate.version)
+        result.version = result.version or candidate.version
+        self.log.debug("Newer release %s found for %s", candidate.tag, local_image_info.ref)
+        return result
+
     def throttle(self, index_name: str, error: RateLimitedError) -> None:
         # round up, as a sub-second wait such as GHCR's microseconds would round to 0, which means "use the default"
         retry_secs: int | None = max(1, math.ceil(error.retry_after)) if error.retry_after is not None else None
@@ -978,6 +1038,7 @@ class ContainerDistributionAPIVersionLookup(VersionLookup):
             and local_image_info.os
             and (registry_platform.os != local_image_info.os or registry_platform.architecture != local_image_info.arch)
         ):
+            result.platform_mismatch = True
             self.log.warning(
                 "Registry image %s is single platform %s, not matching local %s/%s",
                 local_image_info.ref,

@@ -27,6 +27,7 @@ from updates2mqtt.config import (
     GitHubConfig,
     NodeConfig,
     PackageUpdateInfo,
+    PinnedReleases,
     PublishPolicy,
     RegistryAPI,
     UpdatePolicy,
@@ -48,7 +49,8 @@ from updates2mqtt.integrations.docker_enrich import (
 )
 from updates2mqtt.integrations.github_enrich import GithubReleaseEnricher
 from updates2mqtt.integrations.portainer import PortainerClient, is_portainer_image
-from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider
+from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider, UpdateKind
+from updates2mqtt.pinned_releases import PinnedRelease, VersionTag
 from updates2mqtt.supply_chain import (
     CooldownStatus,
     ReleaseHistory,
@@ -181,6 +183,7 @@ class ContainerCustomization:
         self.registry_token: str | None = None
         self.name: str | None = None  # display name in Home Assistant
         self.cooldown: str | None = None  # overrides the docker cooldown, e.g. 72h, 3d, or 0 for none
+        self.pinned_releases: PinnedReleases | None = None  # overrides the docker pinned_releases level
 
         if not container.attrs or container.attrs.get("Config") is None:
             return
@@ -237,6 +240,16 @@ class ContainerCustomization:
                     elif attr == "version_policy":
                         # defaults to None, so the type can't be inferred from the current value
                         setattr(self, attr, VersionPolicy[v.upper()])
+                    elif attr == "pinned_releases":
+                        if str(v).upper() in PinnedReleases.__members__:
+                            setattr(self, attr, PinnedReleases[str(v).upper()])
+                        else:
+                            self.warn_once(
+                                container,
+                                f"invalid:{attr}",
+                                "Ignoring container setting, expected OFF, PATCH, MINOR or MAJOR",
+                                attr,
+                            )
                     elif isinstance(getattr(self, attr), UpdatePolicy):
                         setattr(self, attr, UpdatePolicy[v.upper()])
                     else:
@@ -1031,18 +1044,21 @@ class DockerProvider(ReleaseProvider):
                 logger.debug("Registry selection rules suppressed metadata lookup")
                 latest_info = local_info.reuse()
 
-            release_info: ReleaseDetail | None = self.release_enricher.enrich(
-                latest_info,
-                source_repo_url=pkg_info.source_repo_url,
-                notes_url=customization.relnotes or pkg_info.release_notes_url,
-            )
-            logger.debug("Enriched release info: %s", release_info)
-
-            if latest_info.image_digest and release_info:
-                if self.github_enricher and release_info.source_platform == SOURCE_PLATFORM_GITHUB:
-                    self.github_enricher.enrich(latest_info, release_info)
-                else:
-                    self.log.debug("Not a github release or no github configured")
+            release_info: ReleaseDetail | None = self.release_detail(latest_info, pkg_info, customization, logger)
+            pinned_level: PinnedReleases = customization.pinned_releases or self.cfg.pinned_releases
+            newer_info: DockerImageInfo | None = None
+            if (
+                pinned_level != PinnedReleases.OFF
+                and registry_selection
+                and not local_info.local_build
+                and self.cfg.registry.api in (RegistryAPI.OCI_V2, RegistryAPI.OCI_V2_MINIMAL)
+            ):
+                newer_info = self.registry_image_lookup.newer_release(
+                    local_info,
+                    pinned_level,
+                    token=customization.registry_token,
+                    minimal=self.cfg.registry.api == RegistryAPI.OCI_V2_MINIMAL,
+                )
 
             if self.cfg.allow_build and service_info.git_repo_path and service_info.compose_path:
                 # git reads the repo's own config, so only run it where local builds are wanted
@@ -1129,6 +1145,30 @@ class DockerProvider(ReleaseProvider):
                 logger,
             )
 
+            pinned_release: PinnedRelease | None = None
+            if newer_info is not None:
+                pinned_release = pinned_release_of(local_info, newer_info, pinned_level)
+            if pinned_release is not None and public_installed_version == public_latest_version:
+                # nothing to install, so the newer release is shown, though only a compose file change can install it
+                pinned_release.advised = True
+                public_installed_version, public_latest_version = pinned_release.installed, pinned_release.latest
+                version_basis = "pinned-release"
+                release_info = self.release_detail(cast("DockerImageInfo", newer_info), pkg_info, customization, logger)
+                if release_info is None:
+                    release_info = ReleaseDetail(local_info.name)
+                release_info.summary = "\n\n".join(filter(None, [pinned_release.note(), release_info.summary]))
+                logger.info(
+                    "Newer release than pinned version", pinned=pinned_release.installed, newer=pinned_release.latest
+                )
+
+            update_kind: UpdateKind = classify_update(
+                local_info, pinned_release, public_installed_version != public_latest_version
+            )
+            if update_kind == UpdateKind.REBUILD:
+                if release_info is None:
+                    release_info = ReleaseDetail(local_info.name)
+                release_info.summary = "\n\n".join(filter(None, [rebuild_note(local_info), release_info.summary]))
+
             publish_policy: PublishPolicy = PublishPolicy.HOMEASSISTANT
             img_ref_selection = Selection(self.cfg.image_ref_select, local_info.ref)
             version_selection = Selection(self.cfg.version_select, latest_info.version)
@@ -1165,6 +1205,8 @@ class DockerProvider(ReleaseProvider):
                 latest_detail=latest_info,
                 cooldown=cooldown,
                 tag_move=tag_move,
+                pinned_release=pinned_release,
+                update_kind=update_kind,
             )
             logger.debug("Analyze generated discovery: %s", discovery)
             return discovery
@@ -1173,6 +1215,28 @@ class DockerProvider(ReleaseProvider):
             logger.exception("Docker Discovery Failure", image_ref=(c.attrs.get("Config") or {}).get("Image"))
         logger.debug("Analyze returned empty discovery")
         return None
+
+    def release_detail(
+        self,
+        image_info: DockerImageInfo,
+        pkg_info: PackageUpdateInfo,
+        customization: ContainerCustomization,
+        logger: Any,
+    ) -> ReleaseDetail | None:
+        """Source and release notes for an image from the registry"""
+        release_info: ReleaseDetail | None = self.release_enricher.enrich(
+            image_info,
+            source_repo_url=pkg_info.source_repo_url,
+            notes_url=customization.relnotes or pkg_info.release_notes_url,
+        )
+        logger.debug("Enriched release info: %s", release_info)
+
+        if image_info.image_digest and release_info:
+            if self.github_enricher and release_info.source_platform == SOURCE_PLATFORM_GITHUB:
+                self.github_enricher.enrich(image_info, release_info)
+            else:
+                self.log.debug("Not a github release or no github configured")
+        return release_info
 
     # def version(self, c: Container, version_type: str):
     #    metadata_version: str = c.labels.get("org.opencontainers.image.version")
@@ -1321,6 +1385,48 @@ def comparable_digests(installed: DockerImageInfo, latest: DockerImageInfo) -> t
     if installed.config_digest and latest.config_digest:
         return installed.condense_digest(installed.config_digest), latest.condense_digest(latest.config_digest)
     return installed.short_digest, latest.short_digest
+
+
+def pinned_release_of(
+    installed: DockerImageInfo, newer: DockerImageInfo, level: PinnedReleases
+) -> PinnedRelease | None:
+    """Describe a newer release than the installed pinned version, with the image ref to change the compose file to"""
+    current: VersionTag | None = installed.pinned_version
+    if current is None or newer.tag is None:
+        return None
+    image_ref: str = f"{untagged_ref(installed.ref)}:{newer.tag}"
+    if installed.pinned_digest and newer.image_digest:
+        image_ref = f"{image_ref}@{newer.image_digest}"
+    installed_digest, newer_digest = comparable_digests(installed, newer)
+    return PinnedRelease(
+        installed=current.tag,
+        latest=newer.tag,
+        level=str(level),
+        image_ref=image_ref,
+        digest=newer.image_digest,
+        same_content=installed_digest is not None and installed_digest == newer_digest,
+    )
+
+
+def classify_update(
+    installed: DockerImageInfo, pinned_release: PinnedRelease | None, update_available: bool
+) -> UpdateKind:
+    """Tell a new image for the same tag, release or floating, from a newer release under another tag"""
+    if pinned_release is not None and pinned_release.advised:
+        return UpdateKind.PINNED_RELEASE_SAME_IMAGE if pinned_release.same_content else UpdateKind.PINNED_RELEASE
+    if not update_available:
+        return UpdateKind.NONE
+    if installed.local_build:
+        return UpdateKind.BUILD
+    version: VersionTag | None = VersionTag.parse(installed.tag)
+    if version is not None and version.is_release:
+        return UpdateKind.REBUILD
+    return UpdateKind.FLOATING_TAG
+
+
+def rebuild_note(installed: DockerImageInfo) -> str:
+    """Markdown for the release summary, as the version shown may not change, only the digest"""
+    return f"**New image for {installed.tag}.** The same release rebuilt, for example with a newer base image."
 
 
 def select_versions(

@@ -1,4 +1,4 @@
-![updates2mqtt](../images/updates2mqtt-dark-256x256.png){ align=left }
+<img src="https://updates2mqtt.rhizomatics.org.uk/assets/images/icon.png" width="128" height="128" alt="Updates2MQTT logo">
 
 # updates2mqtt
 
