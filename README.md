@@ -7,11 +7,11 @@
 
 Let Home Assistant tell you about new updates to Docker images for your self-hosted containers.
 
-![Example Home Assistant update page](images/ha_update_detail.png "Home Assistant Updates")![Example Home Assistant Release Notes](images/ha_release_notes.png "Home Assistant Release Notes"){width=300} 
+![Example Home Assistant update page](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Example Home Assistant Release Notes](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300} 
 
 Read the release notes, and optionally click *Update* to trigger a Docker *pull* (or optionally *build*) and *update*.
 
-![Example Home Assistant update dialog](images/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Example Home Assistant update dialog](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## Description
