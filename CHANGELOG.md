@@ -9,6 +9,16 @@
   - Needs the `OCI_V2` or `OCI_V2_MINIMAL` registry API
   - A newer tag with the same image as installed, for the container's platform, is shown too, with release notes saying there's nothing new to run
 - New `update_kind` attribute tells apart a new image for a floating tag like `latest`, a rebuild of a release tag like `1.2.3`, a newer pinned release, with a new image or the same one, and a local build. A rebuild's release notes start with a line saying it's the same release rebuilt. See [Kinds of update](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#kinds-of-update)
+## 🐞 Bug Fixes
+- A subscription the MQTT broker refuses is no longer ignored. If the command topic subscription was refused, for example by broker authorization rules, Updates2MQTT kept running and publishing, but update commands from Home Assistant did nothing, with nothing logged above debug level, until restarted. See [#238](https://github.com/rhizomatics/updates2mqtt/issues/238) and [Update Commands Not Received](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#update-commands-not-received)
+  - The refusal is logged as an error, naming the topic
+  - It's retried at each heartbeat, so commands are received again once the broker's rules are fixed, without a restart
+  - The heartbeat has a new `command_subscriptions` section, and the healthcheck marks the container *unhealthy* while a command topic is refused
+  - `u2m-cli mqtt=check` tries subscribing to the command topic, and fails if it's refused
+  - A topic cleaning subscription that's refused is logged, saying its topics weren't checked
+## 📚 Documentation
+- Documentation improved for help
+- New product-specific icon
 
 # 1.20.0
 ## ✨ Enhancements

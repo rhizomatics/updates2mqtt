@@ -92,7 +92,23 @@ uvx --from updates2mqtt u2m-cli mqtt=check config=/path/to/config.yaml
 
 It also shows the update settings - `allow_pull`, `allow_restart`, `allow_build`, `remove_old_image`, `max_concurrent_updates` and the Portainer API settings - so you can confirm env vars like `PORTAINER_CA_CERTS` or `U2M_REMOVE_OLD_IMAGE` are being picked up. The Portainer API key is shown only as set or not set.
 
-The check reports missing required values (such as `MQTT_USER`) and certificate files that don't exist, including the Portainer `ca_certs`. It doesn't try to connect if the MQTT settings are invalid. It exits with status 0 if the broker connection succeeds and the update settings are valid, and 1 otherwise, so it can also be used in scripts. It uses its own MQTT client id, so is safe to run alongside a live Updates2MQTT without disconnecting it.
+The check reports missing required values (such as `MQTT_USER`) and certificate files that don't exist, including the Portainer `ca_certs`. It doesn't try to connect if the MQTT settings are invalid. Once connected, from v1.21.0, it also tries subscribing to the node's command topic, e.g. `updates2mqtt/dockernuc/docker`, and fails if the broker refuses. It exits with status 0 if the broker connection and subscription succeed and the update settings are valid, and 1 otherwise, so it can also be used in scripts. It uses its own MQTT client id, so is safe to run alongside a live Updates2MQTT without disconnecting it.
+
+### Update Commands Not Received
+
+If pressing *Install* in Home Assistant does nothing, check that the broker lets the Updates2MQTT user
+subscribe to its command topic, `updates2mqtt/<node>/docker`. A broker's authorization rules can allow a
+connection and publishing, but refuse a subscription, for example EMQX with `no_match = deny` and no rule
+matching the client. From v1.21.0 this is reported:
+
+- An error is logged, `Broker refused the command topic subscription`, naming the topic
+- The heartbeat's `command_subscriptions` shows the topic as `refused`, see the [Interface Reference](../developer/interface_reference.md#heartbeat-topic)
+- The [healthcheck](../installation.md#health-check) marks the container *unhealthy*
+- `u2m-cli mqtt=check` fails, saying the subscription was refused
+
+The subscription is retried at each heartbeat, every 5 minutes by default, so once the broker's rules are
+fixed, commands are received again without a restart. Before v1.21.0, a refused subscription was only
+logged at debug level, and needed a restart once fixed.
 
 
 ### MQTT Clients

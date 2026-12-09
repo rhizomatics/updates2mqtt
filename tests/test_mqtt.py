@@ -1,6 +1,7 @@
 import asyncio
 import json
 import ssl
+import threading
 import time
 from unittest import mock
 from unittest.mock import Mock, patch
@@ -941,3 +942,149 @@ def test_on_disconnect_failure_during_update(mock_mqtt_client: Mock, updating: b
     uut.log = Mock()
     uut.on_disconnect(mock_mqtt_client, None, Mock(), ReasonCode(PacketTypes.DISCONNECT, "Unspecified error"), None)
     assert getattr(uut.log, level).called
+
+
+# === refused subscriptions, issue #238 ===
+
+
+def _started(mock_mqtt_client: Mock, node_name: str = "subnode") -> MqttPublisher:
+    node_config = OmegaConf.structured(NodeConfig)
+    node_config.name = node_name
+    with (
+        patch.object(paho.mqtt.client.Client, "__new__", lambda *_args, **_kwargs: mock_mqtt_client),
+        patch("asyncio.get_event_loop"),
+    ):
+        uut = MqttPublisher(OmegaConf.structured(MqttConfig), node_config, OmegaConf.structured(HomeAssistantConfig))
+        uut.start()
+    return uut
+
+
+def suback(code: int) -> ReasonCode:
+    return ReasonCode(PacketTypes.SUBACK, identifier=code)
+
+
+@pytest.mark.parametrize("refusal", [0x80, 0x87])  # MQTT 3.1.1 failure, MQTT 5 not authorized
+def test_refused_command_subscription_reported(
+    mock_mqtt_client: Mock, mock_provider: ReleaseProvider, refusal: int
+) -> None:
+    uut = _started(mock_mqtt_client)
+    topic: str = uut.subscribe_hass_command(mock_provider)
+    mid: int = next(m for m, topics in uut.pending_subscriptions.items() if topic in topics)
+    assert uut.command_subscriptions() == {topic: "pending"}
+
+    with patch.object(uut, "log") as mock_log:
+        uut.on_subscribe(mock_mqtt_client, None, mid, [suback(refusal)])
+
+    assert uut.command_subscriptions() == {topic: "refused"}
+    assert uut.commands_refused() == [topic]
+    mock_log.error.assert_called_once()
+    assert mock_log.error.call_args.kwargs["topic"] == topic
+    assert mid not in uut.pending_subscriptions
+
+
+def test_accepted_command_subscription(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+    uut = _started(mock_mqtt_client)
+    topic: str = uut.subscribe_hass_command(mock_provider)
+    mid: int = next(m for m, topics in uut.pending_subscriptions.items() if topic in topics)
+
+    uut.on_subscribe(mock_mqtt_client, None, mid, [suback(1)])
+
+    assert uut.command_subscriptions() == {topic: "subscribed"}
+    assert uut.commands_refused() == []
+
+
+def test_unknown_subscription_answer_ignored(mock_mqtt_client: Mock) -> None:
+    uut = _started(mock_mqtt_client)
+    uut.on_subscribe(mock_mqtt_client, None, 999, [suback(0x87)])
+    assert uut.subscriptions == {}
+
+
+def test_retry_refused_subscription_until_accepted(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+    uut = _started(mock_mqtt_client)
+    topic: str = uut.subscribe_hass_command(mock_provider)
+    uut.on_subscribe(mock_mqtt_client, None, max(uut.pending_subscriptions), [suback(0x87)])
+    mock_mqtt_client.subscribe.reset_mock()
+
+    uut.retry_refused_subscriptions()
+
+    mock_mqtt_client.subscribe.assert_called_once_with(topic)
+    assert uut.command_subscriptions() == {topic: "pending"}
+    uut.on_subscribe(mock_mqtt_client, None, max(uut.pending_subscriptions), [suback(0)])
+    assert uut.command_subscriptions() == {topic: "subscribed"}
+    mock_mqtt_client.subscribe.reset_mock()
+    uut.retry_refused_subscriptions()
+    mock_mqtt_client.subscribe.assert_not_called()
+
+
+def test_retry_waits_for_connection(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+    uut = _started(mock_mqtt_client)
+    uut.subscribe_hass_command(mock_provider)
+    uut.on_subscribe(mock_mqtt_client, None, max(uut.pending_subscriptions), [suback(0x87)])
+    uut.connected.clear()
+    mock_mqtt_client.subscribe.reset_mock()
+
+    uut.retry_refused_subscriptions()
+
+    mock_mqtt_client.subscribe.assert_not_called()
+
+
+def test_subscription_not_sent_stays_pending(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+    uut = _started(mock_mqtt_client)
+    mock_mqtt_client.subscribe.side_effect = None
+    mock_mqtt_client.subscribe.return_value = (paho.mqtt.client.MQTT_ERR_NO_CONN, None)
+
+    topic: str = uut.subscribe_hass_command(mock_provider)
+
+    assert uut.command_subscriptions() == {topic: "pending"}
+    assert uut.pending_subscriptions == {}
+
+
+def test_reconnect_resubscribes_refused_topic(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+    uut = _started(mock_mqtt_client)
+    topic: str = uut.subscribe_hass_command(mock_provider)
+    uut.on_subscribe(mock_mqtt_client, None, max(uut.pending_subscriptions), [suback(0x87)])
+
+    uut.on_connect(mock_mqtt_client, None, Mock(), ReasonCode(PacketTypes.CONNACK, "Success"), None)
+
+    assert uut.command_subscriptions() == {topic: "pending"}
+
+
+async def test_clean_topics_reports_refused_filter(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:
+    uut = _started(mock_mqtt_client, node_name="cleannode")
+
+    def refuse_hass_filter(topic: str) -> tuple[int, int]:
+        mid: int = 100 + len(uut.pending_subscriptions)
+        if topic == "homeassistant/update/#":
+            # answered once the request is recorded, as the broker's answer arrives on the network thread
+            asyncio.get_event_loop().call_soon(uut.on_subscribe, mock_mqtt_client, None, mid, [suback(0x87)])
+        return paho.mqtt.client.MQTT_ERR_SUCCESS, mid
+
+    mock_mqtt_client.subscribe.side_effect = refuse_hass_filter
+    with patch.object(uut, "log") as mock_log:
+        mock_log.bind.return_value = mock_log
+        await uut.clean_topics(mock_provider, wait_time=1)
+
+    warning: str = str(mock_log.warning.call_args)
+    assert "homeassistant/update/#" in warning
+    assert "weren't checked" in warning
+    # the clean subscriptions are gone afterwards, so not reported as the instance's state
+    assert uut.subscriptions == {}
+
+
+def test_check_subscription_waits_for_broker(mock_mqtt_client: Mock) -> None:
+    uut = _started(mock_mqtt_client)
+
+    def answer(topic: str) -> tuple[int, int]:
+        threading.Timer(0.05, uut.on_subscribe, (mock_mqtt_client, None, 7, [suback(0x87)])).start()
+        return paho.mqtt.client.MQTT_ERR_SUCCESS, 7
+
+    mock_mqtt_client.subscribe.side_effect = answer
+
+    assert uut.check_subscription("updates2mqtt/subnode/docker", timeout=2) == "refused"
+    mock_mqtt_client.unsubscribe.assert_called_once_with("updates2mqtt/subnode/docker")
+    assert uut.subscriptions == {}
+
+
+def test_check_subscription_times_out(mock_mqtt_client: Mock) -> None:
+    uut = _started(mock_mqtt_client)
+    assert uut.check_subscription("updates2mqtt/subnode/docker", timeout=0.2) == "pending"
