@@ -198,9 +198,9 @@ async def test_on_discovery_auto_update_skipped_when_recent(
 # === heartbeat ===
 
 
-def read_heartbeat_file(app: App) -> tuple[int, int]:
-    alive, mqtt_acked = Path(app.cfg.node.healthcheck.heartbeat_file).read_text().split()
-    return int(alive), int(mqtt_acked)
+def read_heartbeat_file(app: App) -> tuple[int, int, int]:
+    alive, mqtt_acked, commands_subscribed = Path(app.cfg.node.healthcheck.heartbeat_file).read_text().split()
+    return int(alive), int(mqtt_acked), int(commands_subscribed)
 
 
 async def test_heartbeat_publishes_and_records_acknowledgement(
@@ -216,7 +216,7 @@ async def test_heartbeat_publishes_and_records_acknowledgement(
     topic, payload = uut.publisher.publish_confirmed.call_args.args  # type: ignore[attr-defined]
     assert topic == uut.heartbeat_topic
     assert "heartbeat_raw" in payload
-    alive, mqtt_acked = read_heartbeat_file(uut)
+    alive, mqtt_acked, _commands = read_heartbeat_file(uut)
     assert alive == pytest.approx(time.time(), abs=5)
     assert mqtt_acked == pytest.approx(time.time(), abs=5)
 
@@ -231,7 +231,7 @@ async def test_heartbeat_unacknowledged_keeps_last_acknowledgement(
 
     await uut.heartbeat()
 
-    alive, mqtt_acked = read_heartbeat_file(uut)
+    alive, mqtt_acked, _commands = read_heartbeat_file(uut)
     assert alive == pytest.approx(time.time(), abs=5)
     assert mqtt_acked == 1000  # so the healthcheck sees the broker connection going stale
 
@@ -501,3 +501,28 @@ async def test_shutdown_tasks_reports_tasks_ignoring_cancel(
     uut.scanners[0].close.assert_not_called()  # type: ignore[attr-defined]
     release.set()
     await task
+
+
+async def test_heartbeat_reports_refused_command_subscription(app_with_mocked_external_dependencies: App) -> None:
+    """Issue #238: a refused command topic shows in the heartbeat and makes the healthcheck fail, and is retried"""
+    uut = app_with_mocked_external_dependencies
+    uut.publisher.is_available.return_value = True  # type: ignore[attr-defined]
+    uut.publisher.publish_confirmed.return_value = True  # type: ignore[attr-defined]
+    uut.publisher.command_subscriptions.return_value = {"updates2mqtt/node/docker": "refused"}  # type: ignore[attr-defined]
+    uut.publisher.commands_refused.return_value = ["updates2mqtt/node/docker"]  # type: ignore[attr-defined]
+
+    await uut.heartbeat()
+
+    _topic, payload = uut.publisher.publish_confirmed.call_args.args  # type: ignore[attr-defined]
+    assert payload["command_subscriptions"] == {"updates2mqtt/node/docker": "refused"}
+    assert read_heartbeat_file(uut)[2] == 0
+    uut.publisher.retry_refused_subscriptions.assert_called_once()  # type: ignore[attr-defined]
+
+
+async def test_heartbeat_file_commands_subscribed(app_with_mocked_external_dependencies: App) -> None:
+    uut = app_with_mocked_external_dependencies
+    uut.publisher.is_available.return_value = True  # type: ignore[attr-defined]
+
+    await uut.heartbeat()
+
+    assert read_heartbeat_file(uut)[2] == 1

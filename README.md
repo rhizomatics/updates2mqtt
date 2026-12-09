@@ -80,7 +80,7 @@ Updates2MQTT publishes `online` or `offline` to a retained `updates2mqtt/{node_n
 
 ## Healthcheck
 
-A `healthcheck.sh` script is included in the Docker image, and can be used as a Docker healthcheck. It doesn't connect to MQTT itself. Instead it reads a heartbeat file the app writes, recording when the app last ran its heartbeat and when the MQTT broker last acknowledged one, so it needs no MQTT settings or extra packages. To test the MQTT settings and the broker connection directly, run `docker exec -it updates2mqtt u2m-cli mqtt=check`.
+A `healthcheck.sh` script is included in the Docker image, and can be used as a Docker healthcheck. It doesn't connect to MQTT itself. Instead it reads a heartbeat file the app writes, recording when the app last ran its heartbeat, when the MQTT broker last acknowledged one, and whether the broker accepted the subscription to update commands, so it needs no MQTT settings or extra packages. To test the MQTT settings and the broker connection directly, run `docker exec -it updates2mqtt u2m-cli mqtt=check`.
 
 !!! tip
 

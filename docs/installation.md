@@ -63,6 +63,10 @@ env var on the container, which both the app and the check use. The `heartbeat_f
   policy brings it back up
 - If the app is running but the broker hasn't acknowledged a heartbeat recently, the container is marked
   *unhealthy* without being restarted, as a restart doesn't fix a broker or network problem
+- From v1.21.0, if the broker refused the subscription to the command topic, so updates asked for from Home
+  Assistant can't be received, the container is also marked *unhealthy* without being restarted. Updates2MQTT
+  retries the subscription at each heartbeat, so once the broker's authorization rules are fixed it recovers
+  by itself. See [Troubleshooting](help/troubleshooting.md#update-commands-not-received)
 
 The check takes an optional maximum age in seconds as its second argument, 480 by default. Older
 compose files pass the heartbeat topic as the first argument, which still works, but is no longer needed.

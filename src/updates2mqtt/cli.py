@@ -27,7 +27,7 @@ from updates2mqtt.config import (
 )
 from updates2mqtt.integrations.docker import DockerProvider
 from updates2mqtt.model import Discovery
-from updates2mqtt.mqtt import MqttPublisher
+from updates2mqtt.mqtt import MqttPublisher, SubscriptionState
 from updates2mqtt.oci import (
     DockerConfigCredentials,
     InvalidReferenceError,
@@ -314,6 +314,21 @@ def check_mqtt(cli_conf: DictConfig) -> bool:
     try:
         if publisher.connected.is_set():
             log.info(f"Broker connection to {cfg.host}:{cfg.port} succeeded")
+            # the running instance's command topic, as this check connects under its own node name
+            file_node: DictConfig | None = load_config_section(conf_file_path, "node")
+            node_name: str = str(file_node.get("name") or NodeConfig().name) if file_node else NodeConfig().name
+            command_topic: str = f"{cfg.topic_root}/{node_name}/docker"
+            subscription: SubscriptionState = publisher.check_subscription(command_topic)
+            if subscription == SubscriptionState.REFUSED:
+                log.error(
+                    f"Broker refused subscription to the command topic {command_topic}, so updates asked for from "
+                    "Home Assistant wouldn't be received, check its authorization rules for this user"
+                )
+                return False
+            if subscription == SubscriptionState.PENDING:
+                log.warning(f"No answer from the broker to subscribing to the command topic {command_topic}")
+            else:
+                log.info(f"Broker accepted subscription to the command topic {command_topic}")
             if not docker_valid:
                 log.error("Docker configuration is invalid")
             return docker_valid

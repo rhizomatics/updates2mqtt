@@ -327,6 +327,8 @@ class App:
                 "providers": {
                     provider.source_type: provider.status() for provider in [*self.scanners, *self.planned_providers]
                 },
+                # e.g. {"updates2mqtt/nuc/docker": "refused"}, as nothing else shows commands aren't being received
+                "command_subscriptions": self.publisher.command_subscriptions(),
             }
             # worker thread, as waiting for the broker's acknowledgement blocks
             if await asyncio.to_thread(self.publisher.publish_confirmed, self.heartbeat_topic, payload):
@@ -334,9 +336,15 @@ class App:
             else:
                 log.debug("Heartbeat not acknowledged by broker")
         self.write_heartbeat_file()
+        # after reporting, so a refusal shows until a retry is accepted
+        self.publisher.retry_refused_subscriptions()
 
     def write_heartbeat_file(self) -> None:
-        """`<alive epoch> <mqtt acknowledged epoch>`, read by healthcheck.sh, with 0 if never acknowledged"""
+        """`<alive epoch> <mqtt acknowledged epoch> <commands subscribed>`, read by healthcheck.sh
+
+        The acknowledged epoch is 0 if never acknowledged, and commands subscribed is 0 if the broker refused a
+        command topic subscription, otherwise 1
+        """
         path_name: str = self.cfg.node.healthcheck.heartbeat_file
         if not path_name or self.heartbeat_file_failed:
             # once a write has failed, don't keep trying, or logging, for the rest of this run
@@ -347,7 +355,8 @@ class App:
             # file, and a planted symlink in a shared temp dir can't redirect the write
             fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
             with os.fdopen(fd, "w") as f:
-                f.write(f"{int(time.time())} {int(self.last_mqtt_heartbeat or 0)}\n")
+                commands_subscribed: int = 0 if self.publisher.commands_refused() else 1
+                f.write(f"{int(time.time())} {int(self.last_mqtt_heartbeat or 0)} {commands_subscribed}\n")
             Path(tmp_name).replace(path)
         except OSError as e:
             log.warning(

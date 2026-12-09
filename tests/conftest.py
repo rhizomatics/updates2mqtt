@@ -1,11 +1,12 @@
 # python
 import asyncio
 import hashlib
+import itertools
 import json
 import os
 import re
 import uuid
-from collections.abc import AsyncGenerator, Callable, Generator
+from collections.abc import AsyncGenerator, Callable, Generator, Iterator
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
@@ -17,6 +18,7 @@ from docker import DockerClient
 from docker.models.containers import ContainerCollection
 from docker.models.images import RegistryData
 from omegaconf import DictConfig, OmegaConf
+from paho.mqtt.enums import MQTTErrorCode
 from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.reasoncodes import ReasonCode
 from pytest_httpx import HTTPXMock
@@ -158,18 +160,25 @@ def mock_publisher(mock_mqtt_client: paho.mqtt.client.Client) -> MqttPublisher:
     publisher: MqttPublisher = AsyncMock(MqttPublisher)
     publisher.client = mock_mqtt_client
     publisher.command_tasks = set()
+    # plain methods, called without awaiting, and named so their calls aren't in the publisher's call list
+    publisher.command_subscriptions = Mock(name="command_subscriptions", return_value={})  # type: ignore[method-assign]
+    publisher.commands_refused = Mock(name="commands_refused", return_value=[])  # type: ignore[method-assign]
+    publisher.retry_refused_subscriptions = Mock(name="retry_refused_subscriptions")  # type: ignore[method-assign]
     return publisher
 
 
 @pytest.fixture
 def mock_mqtt_client() -> paho.mqtt.client.Client:
     client = MagicMock(spec=paho.mqtt.client.Client, name="MQTT Client Fixture")
+    subscribe_mids: Iterator[int] = itertools.count(1)
 
     def _loop_start() -> None:
         if client.on_connect:
             client.on_connect(client, None, Mock(), ReasonCode(PacketTypes.CONNACK, "Success"), None)
 
     client.loop_start.side_effect = _loop_start
+    # paho returns the result and the message id of the subscribe request
+    client.subscribe.side_effect = lambda *_args, **_kwargs: (MQTTErrorCode.MQTT_ERR_SUCCESS, next(subscribe_mids))
     return client
 
 
