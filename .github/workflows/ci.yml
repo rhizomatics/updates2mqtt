@@ -43,7 +43,7 @@ jobs:
       uses:  astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89
     - name: ty
       # keep in step with ty-pre-commit rev in .pre-commit-config.yaml
-      run: uvx --exclude-newer-package ty=false ty@0.0.87 check
+      run: uvx --exclude-newer-package ty=false ty@1.0.0 check
     - name: Test with pytest
       run: uv run pytest tests
     - name: Build a binary wheel and a source tarball
