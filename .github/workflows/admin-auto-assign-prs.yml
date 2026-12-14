@@ -16,4 +16,4 @@ jobs:
     permissions:
       issues: write
       pull-requests: write
-    uses: rhizomatics/hq/.github/workflows/reusable-auto-assign-prs.yml@252e4b1989d815134523f40c7d653237a42db1d6 # v1.2.0
+    uses: rhizomatics/hq/.github/workflows/reusable-auto-assign-prs.yml@833bc697b29f0ab1b4173ff2297941c1e21f9499 # v1.3.0

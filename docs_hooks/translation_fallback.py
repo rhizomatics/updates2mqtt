@@ -71,7 +71,7 @@ _site = _Site()
 
 
 def _fallback(link: str, page: str) -> str | None:
-    """The link to the English file, when the translated one it names is missing."""
+    """Return the link to the English file, when the translated one it names is missing."""
     url = urlsplit(link)
     if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
         return None  # leaves the site, an anchor on this page, or absolute
