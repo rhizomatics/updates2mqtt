@@ -46,6 +46,7 @@ hooks:
   - docs_hooks/external_links.py
   - docs_hooks/root_includes.py
   - docs_hooks/translation_fallback.py
+  - docs_hooks/serve_link_check.py
 
 # included by root_includes.py, so serve rebuilds when they change
 watch:
