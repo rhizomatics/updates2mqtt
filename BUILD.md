@@ -57,5 +57,10 @@ from the environment must clear them first.
 ## Release
 
 ```bash
-UV_NO_CONFIG=1 uv version 1.X.Y
+XDG_CONFIG_HOME=/dev/null uv version 1.X.Y
 ```
+
+`XDG_CONFIG_HOME=/dev/null` hides the user-level `~/.config/uv/uv.toml`, whose settings would otherwise be written
+into `uv.lock` and fail CI's `--locked` sync, while keeping the project's own `[tool.uv]` settings, including its
+`exclude-newer` cooldown. Don't use `UV_NO_CONFIG=1` or `--no-config`: they drop the project's settings too, so the
+lock is resolved without the cooldown.

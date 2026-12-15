@@ -4,11 +4,12 @@
 ARG BASE_IMAGE=python-base
 
 # Pinned base image and tool versions, kept here in one place and updated by Dependabot, which moves
-# the base image digest as well as the tags, after its own cooldown. The base is uv's Debian image
-# with Python, rather than the official python image, for its smaller, hardened Debian base and uv
-# already on board. Keep its tag: without it Dependabot follows `latest`, which is only the uv
-# binary, with no shell, apt or Python. The tool stages are only copied from, never built. Docker
-# tools come from their release images rather than apt, which lags upstream releases.
+# the base image digest as well as the tags, after its own cooldown. The base is uv's image, which is
+# the official python image with uv added, rather than that image itself: Dependabot keeps its digest
+# current, where for python it offers the next Python minor tag instead. Keep its tag: without it
+# Dependabot follows `latest`, which is only the uv binary, with no shell, apt or Python. The tool
+# stages are only copied from, never built. Docker tools come from their release images rather than
+# apt, which lags upstream releases.
 FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:7e6ab7c586d3c3f04c87402afbd6ff91173fc7b127f4ee76e89c57e95a7cfca6 AS python-base
 FROM docker:29.10.0-cli AS docker-cli
 FROM docker/buildx-bin:0.39.1 AS docker-buildx
@@ -27,6 +28,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
+# pyproject.toml brings the project's [tool.uv] settings, including its exclude-newer cooldown, and
+# --locked fails the build if uv.lock wasn't resolved with them. There's no user-level uv config here
 ADD uv.lock /app/uv.lock
 ADD pyproject.toml /app/pyproject.toml
 RUN uv sync --locked --no-install-project --no-editable --no-cache
@@ -38,7 +41,10 @@ RUN uv sync --locked --no-editable --no-cache
 
 FROM ${BASE_IMAGE}
 
-RUN apt-get -y update && apt-get -y upgrade && \
+# uv comes with the base image but is only needed to build the venv. Removed so it can't be run and its
+# advisories aren't in the image scan; its bytes stay in the base layer, so the image is no smaller
+RUN rm -f /usr/local/bin/uv /usr/local/bin/uvx && \
+  apt-get -y update && apt-get -y upgrade && \
   apt-get -y install git ca-certificates && \
   rm -rf /var/lib/apt/lists/*
 
