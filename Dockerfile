@@ -4,35 +4,36 @@
 ARG BASE_IMAGE=python-base
 
 # Pinned base image and tool versions, kept here in one place and updated by Dependabot, which moves
-# the base image digest as well as the tags, after its own cooldown. The tool stages are only copied
-# from, never built. Docker tools come from their release images rather than apt, which lags
-# upstream releases.
-FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS python-base
+# the base image digest as well as the tags, after its own cooldown. The base is uv's Debian image
+# with Python, rather than the official python image, for its smaller, hardened Debian base and uv
+# already on board. Keep its tag: without it Dependabot follows `latest`, which is only the uv
+# binary, with no shell, apt or Python. The tool stages are only copied from, never built. Docker
+# tools come from their release images rather than apt, which lags upstream releases.
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:edc1cbef5044ece3f59957f8d62341d41057aee9841199f13fc812fcdd1d5bd9 AS python-base
 FROM docker:29.10.0-cli AS docker-cli
 FROM docker/buildx-bin:0.39.1 AS docker-buildx
 FROM docker/compose-bin:v5.8.1 AS docker-compose
-FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 
 
 FROM ${BASE_IMAGE} AS builder
 
-# Build stage: uv and the build backend stay here, only the finished venv is copied to the runtime image
-COPY --from=uv /uv /bin/uv
-
-ENV UV_COMPILE_BYTECODE=1
-ENV UV_NO_DEV=1
-ENV UV_LINK_MODE=copy
-ENV UV_PYTHON_DOWNLOADS=0
+# Build stage: the build backend stays here, only the finished venv is copied to the runtime image.
+# Use the base image's Python, so the venv works unchanged in the runtime stage
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_NO_DEV=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
 
 WORKDIR /app
 
 ADD uv.lock /app/uv.lock
 ADD pyproject.toml /app/pyproject.toml
-RUN uv sync --locked --no-install-project --no-editable
+RUN uv sync --locked --no-install-project --no-editable --no-cache
 
 ADD src /app/src
 ADD README.md /app/README.md
-RUN uv sync --locked --no-editable
+RUN uv sync --locked --no-editable --no-cache
 
 
 FROM ${BASE_IMAGE}

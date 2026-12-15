@@ -105,8 +105,8 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
       # The newest digest of the base image tag, if it differs from the one pinned in the release's
-      # Dockerfile and has been published for the cooldown. Docker Hub reports when a tag was last
-      # pushed, which is when its current digest appeared.
+      # Dockerfile and has been published for the cooldown. A ghcr.io manifest request doesn't
+      # report when a tag was pushed, so the age comes from the build time in the image index.
       - name: Find a base image past its cooldown
         id: base
         if: github.event_name == 'schedule' || inputs.rebuild
@@ -123,17 +123,28 @@ jobs:
             exit 0
           fi
           name_tag="${pinned%@*}"
-          repo="${name_tag%%:*}"
-          [[ "$repo" == */* ]] || repo="library/$repo"
-
-          info=$(curl -fsSL "https://hub.docker.com/v2/repositories/$repo/tags/${name_tag#*:}")
-          digest=$(jq -r '.digest // empty' <<<"$info")
-          pushed=$(jq -r '.tag_last_pushed // empty' <<<"$info")
-          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ || -z "$pushed" ]]; then
-            echo "::warning::No digest or push time from Docker Hub for $name_tag, keeping the pinned base image"
+          if [[ ! "$name_tag" =~ ^ghcr\.io/([a-z0-9._/-]+):([A-Za-z0-9._-]+)$ ]]; then
+            echo "::warning::$name_tag is not a ghcr.io image with a tag, keeping the pinned base image"
             exit 0
           fi
-          age_days=$(( ($(date +%s) - $(date -d "$pushed" +%s)) / 86400 ))
+          repo="${BASH_REMATCH[1]}"
+          image_tag="${BASH_REMATCH[2]}"
+
+          # A digest is the hash of the index exactly as served, so it's saved rather than held in a variable
+          index="$RUNNER_TEMP/base-index.json"
+          token=$(curl -fsSL "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r '.token // empty') || token=""
+          if ! curl -fsSL -o "$index" -H "Authorization: Bearer $token" \
+            -H "Accept: application/vnd.oci.image.index.v1+json" "https://ghcr.io/v2/$repo/manifests/$image_tag"; then
+            echo "::warning::Unable to read $name_tag from ghcr.io, keeping the pinned base image"
+            exit 0
+          fi
+          digest="sha256:$(sha256sum "$index" | cut -d' ' -f1)"
+          created=$(jq -r '.annotations["org.opencontainers.image.created"] // empty' "$index") || created=""
+          if [[ -z "$created" ]] || ! created_at=$(date -d "$created" +%s); then
+            echo "::warning::No build time in the image index of $name_tag, keeping the pinned base image"
+            exit 0
+          fi
+          age_days=$(( ($(date +%s) - created_at) / 86400 ))
           if [[ "$digest" == "${pinned#*@}" ]]; then
             echo "$name_tag is still at the pinned digest"
           elif (( age_days < BASE_COOLDOWN_DAYS )); then

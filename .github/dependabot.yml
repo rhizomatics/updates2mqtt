@@ -1,5 +1,5 @@
 # Dependency updates. Shape shared across rhizomatics repos: see templates/README.md in rhizomatics/.github.
-# Version updates run on the 1st and 15th; security updates are raised as soon as an alert opens.
+# Version updates run on the 1st and 15th (Docker weekly); security updates are raised as soon as an alert opens.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -39,11 +39,13 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
+  # Base images are pinned by digest, so this also raises a PR whenever
+  # uv:python3.14-trixie-slim is republished with security fixes. Weekly, not fortnightly, since
+  # those land between releases.
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: cron
-      cronjob: "0 6 1,15 * *"
+      interval: weekly
     cooldown:
       default-days: 7
     groups:
