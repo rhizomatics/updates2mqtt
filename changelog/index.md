@@ -1,5 +1,14 @@
 # What’s New
 
+# 1.21.1
+
+## 🔒 Security
+
+- The Docker image is now built on Astral’s `uv:python3.14-trixie-slim` image, Debian 13 slim with Python and uv, in place of the official `python:3.14-slim`, so security fixes reach the image sooner
+- Its digest is pinned and kept current by Dependabot every week, and the weekly image scan rebuilds the latest release on a newer base once it has been out for a week
+- Nothing changes in how the image is run: same entrypoint, healthcheck, tools and root user
+- Docker CLI, compose and Python dependencies updated
+
 # 1.21.0
 
 ## ✨ Enhancements
