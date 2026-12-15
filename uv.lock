@@ -2191,15 +2191,15 @@ wheels = [
 
 [[package]]
 name = "types-docker"
-version = "7.2.0.20261122"
+version = "7.2.0.20261204"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "requests" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e5/4c/b192c2d36ff0d6436f6e81b73d486d7829c7e521492746358fdee2ac9b44/types_docker-7.2.0.20261122.tar.gz", hash = "sha256:69a7f1910c3cffb4ddf7fb3165bad6141058b03ec2679c73b56cd961e7772db7", size = 37518, upload-time = "2026-11-22T09:01:20.065Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ea/a0/d33b7a8ce99f5f116c5ae1d9213c76c7f83b666bfcaf3b041c37ba1e4db1/types_docker-7.2.0.20261204.tar.gz", hash = "sha256:01eb96ac8e7ae1572534a69347dceae339032117ebf23e68134c5007ac562cf3", size = 37556, upload-time = "2026-12-04T02:38:55.732Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/96/0b/475485b9f2ce5992bf57c5c02cc32c20b48943922c4ecda2b6d1dfb1f8d9/types_docker-7.2.0.20261122-py3-none-any.whl", hash = "sha256:5f2b9c12c67570118b3083610e27db067fc88a9f484244f72ba5bd4e45d8184f", size = 51464, upload-time = "2026-11-22T09:01:19.168Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/5d/86f5c6ab2bbe60bff818d444afb6ceee60af9f0f87e925895eb705634e33/types_docker-7.2.0.20261204-py3-none-any.whl", hash = "sha256:44b6b208b5bfaf28782bbe37db48634ab98e2ef49d1c6093ced50b23ae04e3f6", size = 51468, upload-time = "2026-12-04T02:38:54.539Z" },
 ]
 
 [[package]]
