@@ -48,8 +48,10 @@ class ConcurrencyProbe:
         self.duration = duration
         self.running = 0
         self.max_running = 0
+        self.calls = 0
 
     async def __call__(self, *_args: Any, **_kwargs: Any) -> bool:
+        self.calls += 1
         self.running += 1
         self.max_running = max(self.max_running, self.running)
         await asyncio.sleep(self.duration)
@@ -66,13 +68,12 @@ async def test_commands_run_in_parallel_up_to_limit(mock_docker_client: DockerCl
         add_discovery(uut, name)
     probe = ConcurrencyProbe()
     with patch.object(uut, "update", new=probe), patch.object(uut, "rescan", return_value=None):
-        started: float = time.monotonic()
         await asyncio.gather(*(uut.command(name, "install", Mock(), Mock()) for name in ("a", "b", "c", "d")))
-        elapsed: float = time.monotonic() - started
 
+    # overlapping, so not run in sequence, but never more than the limit at once;
+    # no wall-clock check, as a slow CI runner can stall the loop for longer than an update
     assert probe.max_running == 2
-    # two batches of two, rather than four in sequence
-    assert elapsed < probe.duration * 3
+    assert probe.calls == 4
     assert uut.active_updates == set()
 
 
