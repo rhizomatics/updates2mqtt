@@ -1,5 +1,11 @@
 # What’s New
 
+# 1.21.2
+
+## 🔒 Security
+
+- `uv`, which comes with the new base image, is removed from the Docker image, as it’s only needed to build it, so it can’t be run there and its advisories no longer show in image scans
+
 # 1.21.1
 
 ## 🔒 Security
