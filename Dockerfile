@@ -11,7 +11,7 @@ ARG BASE_IMAGE=python-base
 # stages are only copied from, never built. Docker tools come from their release images rather than
 # apt, which lags upstream releases.
 FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:7e6ab7c586d3c3f04c87402afbd6ff91173fc7b127f4ee76e89c57e95a7cfca6 AS python-base
-FROM docker:29.10.0-cli AS docker-cli
+FROM docker:29.10.2-cli AS docker-cli
 FROM docker/buildx-bin:0.39.1 AS docker-buildx
 FROM docker/compose-bin:v5.8.1 AS docker-compose
 

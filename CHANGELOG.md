@@ -1,5 +1,10 @@
 # What's New
 
+# 1.21.3
+## 🔒 Security
+- Docker CLI in the image updated to 29.10.2, built with Go 1.27.5, for Go standard library, `golang.org/x/net` and `golang.org/x/crypto` fixes. See the [Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
+  - The CLI now uses a hybrid post-quantum TLS key exchange by default. This only matters with `DOCKER_HOST` set to a TLS address, rather than the usual mounted Docker socket, where an older daemon, or a proxy that intercepts TLS, could refuse the connection
+
 # 1.21.2
 ## 🔒 Security
 - `uv`, which comes with the new base image, is removed from the Docker image, as it's only needed to build it, so it can't be run there and its advisories no longer show in image scans
