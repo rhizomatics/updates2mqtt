@@ -142,11 +142,10 @@ plugins:
           - developer/configuration_reference/homeassistant.md: Home Assistant integration settings
           - developer/configuration_reference/docker.md: Docker, registry and Portainer settings
           - developer/configuration_reference/packages.md: Package metadata settings
-          - developer/design/rfcs/rfc0001-oci_client.md: RFC 0001, design and use of the self-contained OCI registry client, with OCI image indexes, manifests, configs and annotations in its appendix
-          - developer/design/rfcs/rfc0002-cyber_security.md: RFC 0002, supply chain protection with update cooldowns, digest pinning, signature verification and image scanning
-          - developer/design/rfcs/rfc0003-configuration.md: RFC 0003, options for moving configuration off OmegaConf 2.3
-          - developer/design/index.md: Design notes
-          - developer/design/roadmap.md: Planned major features and improvements
+          - developer/rfcs/rfc0001-oci_client.md: RFC 0001, design and use of the self-contained OCI registry client, with OCI image indexes, manifests, configs and annotations in its appendix
+          - developer/rfcs/rfc0002-cyber_security.md: RFC 0002, supply chain protection with update cooldowns, digest pinning, signature verification and image scanning
+          - developer/rfcs/rfc0003-configuration.md: RFC 0003, options for moving configuration off OmegaConf 2.3
+          - help/roadmap.md: Planned major features and improvements
   - htmlproofer:
       skip_downloads: True
   - autorefs

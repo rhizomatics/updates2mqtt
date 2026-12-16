@@ -6,7 +6,7 @@ description: Design of the self-contained OCI registry client in updates2mqtt, a
 | | |
 |---|---|
 | **Status** | Implemented in 1.17.0 |
-| **Roadmap item** | [OCI Client](../roadmap.md#oci-client) |
+| **Roadmap item** | [OCI Client](../../help/roadmap.md#oci-client) |
 
 `src/updates2mqtt/oci` is a read-only client for the
 [OCI distribution API](https://github.com/opencontainers/distribution-spec/blob/main/spec.md),

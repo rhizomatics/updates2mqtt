@@ -7,7 +7,7 @@ description: Options for moving configuration off OmegaConf 2.3 - upgrading to O
 |---|---|
 | **Status** | Draft |
 | **Created** | 2026-11-14 |
-| **Roadmap item** | [Migrate off OmegaConf](../roadmap.md#migrate-off-omegaconf) |
+| **Roadmap item** | [Migrate off OmegaConf](../../help/roadmap.md#migrate-off-omegaconf) |
 
 ## Summary
 

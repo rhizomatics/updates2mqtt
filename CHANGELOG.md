@@ -133,7 +133,7 @@ Security hardening, following an audit of how container settings, git, MQTT comm
 - README healthcheck description brought up to date, in all languages
 
 # 1.18.0
-First steps in protecting against supply chain attacks, from [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/), see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/)
+First steps in protecting against supply chain attacks, from [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/), see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/)
 ## ✨ Enhancements
 ### Supply Chain Protection
 - Updates now install exactly the image digest found by the last scan, rather than pulling the tag, so a tag moved between the scan and the install can't swap in a different image
@@ -167,7 +167,7 @@ First steps in protecting against supply chain attacks, from [RFC 0002](https://
 ## 📚 Documentation
 - [Improving Security](https://updates2mqtt.rhizomatics.org.uk/configuration/security/#docker-api-access) now covers restricting MQTT update commands with a Mosquitto ACL, and limiting Docker API access
 - Design docs reorganized into RFCs, with the OCI client as RFC 0001, cyber security as RFC 0002 and configuration as RFC 0003
-- [Design Principles](https://updates2mqtt.rhizomatics.org.uk/developer/design/design_principles/) added
+- [Design Principles](https://updates2mqtt.rhizomatics.org.uk/developer/design_principles/) added
 
 # 1.17.6
 ## ✨ Enhancements
