@@ -35,19 +35,21 @@ These are the ones that apply to MQTT products.
   privilege, scanned-clean.
 - [Secrets][11]: No plaintext secrets; agents reach production only through a short lease a human opens.
 - [Security escalation][12]: Which security alerts reach the maintainer, and which are the platform's to fix.
+- [Translations][13]: Where an app's translations live, keeping languages in step, and spell checking without flagging
+  other languages.
 
 ## Python
 
-- [Python Stack][13]: Preferred Python packages for new projects, with an exemplar repo and accepted alternatives.
-- [Python Versions][14]: Which Python versions to support, for PyPI libraries, Docker images and Home Assistant
+- [Python Stack][14]: Preferred Python packages for new projects, with an exemplar repo and accepted alternatives.
+- [Python Versions][15]: Which Python versions to support, for PyPI libraries, Docker images and Home Assistant
   components.
 
 ## How it is delivered
 
-- [GHCR][15]: Container images on GHCR: tag-driven, multi-arch, signed and attested; a version tag is pushed once,
+- [GHCR][16]: Container images on GHCR: tag-driven, multi-arch, signed and attested; a version tag is pushed once,
   rebuilds are revisions.
-- [PyPI][16]: Python packages on PyPI by trusted publishing; pre-releases go to TestPyPI.
-- [Website][17]: Websites and product docs on GitHub Pages, with build and deploy permissions split.
+- [PyPI][17]: Python packages on PyPI by trusted publishing; pre-releases go to TestPyPI.
+- [Website][18]: Websites and product docs on GitHub Pages, with build and deploy permissions split.
 
 [policies]: https://hq.rhizomatics.org.uk/policies/
 [1]: https://hq.rhizomatics.org.uk/policies/branding/
@@ -62,8 +64,9 @@ These are the ones that apply to MQTT products.
 [10]: https://hq.rhizomatics.org.uk/policies/release_workflows/
 [11]: https://hq.rhizomatics.org.uk/policies/secrets/
 [12]: https://hq.rhizomatics.org.uk/policies/security_escalation/
-[13]: https://hq.rhizomatics.org.uk/policies/python_stack/
-[14]: https://hq.rhizomatics.org.uk/policies/python_versions/
-[15]: https://hq.rhizomatics.org.uk/policies/distributions/ghcr/
-[16]: https://hq.rhizomatics.org.uk/policies/distributions/pypi/
-[17]: https://hq.rhizomatics.org.uk/policies/distributions/website/
+[13]: https://hq.rhizomatics.org.uk/policies/translations/
+[14]: https://hq.rhizomatics.org.uk/policies/python_stack/
+[15]: https://hq.rhizomatics.org.uk/policies/python_versions/
+[16]: https://hq.rhizomatics.org.uk/policies/distributions/ghcr/
+[17]: https://hq.rhizomatics.org.uk/policies/distributions/pypi/
+[18]: https://hq.rhizomatics.org.uk/policies/distributions/website/
