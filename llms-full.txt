@@ -423,7 +423,7 @@ Security hardening, following an audit of how container settings, git, MQTT comm
 
 # 1.18.0
 
-First steps in protecting against supply chain attacks, from [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/), see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/)
+First steps in protecting against supply chain attacks, from [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/), see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/)
 
 ## ✨ Enhancements
 
@@ -470,7 +470,7 @@ First steps in protecting against supply chain attacks, from [RFC 0002](https://
 
 - [Improving Security](https://updates2mqtt.rhizomatics.org.uk/configuration/security/#docker-api-access) now covers restricting MQTT update commands with a Mosquitto ACL, and limiting Docker API access
 - Design docs reorganized into RFCs, with the OCI client as RFC 0001, cyber security as RFC 0002 and configuration as RFC 0003
-- [Design Principles](https://updates2mqtt.rhizomatics.org.uk/developer/design/design_principles/) added
+- [Design Principles](https://updates2mqtt.rhizomatics.org.uk/developer/design_principles/) added
 
 # 1.17.6
 
@@ -2847,7 +2847,7 @@ See the [Paho MQTT `tls_set`](https://eclipse.dev/paho/files/paho.mqtt.python/ht
 
 # Supply Chain Protection
 
-Supply chain attacks, where a malicious release is published through a project’s own account or build pipeline, are increasingly common. An updater that installs releases as soon as they appear can spread one quickly, so Updates2MQTT is adding protections in stages. The full plan is in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/index.md).
+Supply chain attacks, where a malicious release is published through a project’s own account or build pipeline, are increasingly common. An updater that installs releases as soon as they appear can spread one quickly, so Updates2MQTT is adding protections in stages. The full plan is in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md).
 
 From v1.18.0:
 
@@ -2889,7 +2889,7 @@ A cooldown is how long a release has to have been around before it’s eligible 
 
 Observe only in v1.18.0
 
-In v1.18.0 the cooldown is calculated and reported, but doesn’t hold anything back. Updates show and install exactly as before, and *Auto* updates still happen straight away. A future release will enforce it for *Auto* updates, after giving notice, see the [rollout plan](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/#rollout-phases). The attributes show what would have been held, to help choose a setting before then.
+In v1.18.0 the cooldown is calculated and reported, but doesn’t hold anything back. Updates show and install exactly as before, and *Auto* updates still happen straight away. A future release will enforce it for *Auto* updates, after giving notice, see the [rollout plan](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/#rollout-phases). The attributes show what would have been held, to help choose a setting before then.
 
 The default is 3 days. Change it for all containers in the `docker` section of the config file:
 
@@ -2951,12 +2951,12 @@ docker:
 
 A registry that follows the OCI specification always passes these checks. If one fails, the image is shown with no update, and an error is logged, as either the registry or something between it and Updates2MQTT is serving content that isn’t what it claims to be.
 
-Strict mode applies to the built-in registry client, the default `OCI_V2` and `OCI_V2_MINIMAL` values of `docker.registry.api`, not to `DOCKER_CLIENT`. It’s off by default for now. Further checks, such as image signatures, will be added to it as described in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/index.md).
+Strict mode applies to the built-in registry client, the default `OCI_V2` and `OCI_V2_MINIMAL` values of `docker.registry.api`, not to `DOCKER_CLIENT`. It’s off by default for now. Further checks, such as image signatures, will be added to it as described in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md).
 
 ## Related
 
 - [Improving Security](https://updates2mqtt.rhizomatics.org.uk/configuration/security/index.md), including restricting who can send update commands over MQTT
-- [RFC 0002 Cyber Security](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/index.md), for the full plan, including signature checks and image scanning
+- [RFC 0002 Cyber Security](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md), for the full plan, including signature checks and image scanning
 
 # Example Configurations
 
@@ -5111,10 +5111,10 @@ Package metadata, keyed by package name
 
 # RFC 0001 OCI Client
 
-|                  |                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| **Status**       | Implemented in 1.17.0                                                                      |
-| **Roadmap item** | [OCI Client](https://updates2mqtt.rhizomatics.org.uk/developer/design/roadmap/#oci-client) |
+|                  |                                                                                |
+| ---------------- | ------------------------------------------------------------------------------ |
+| **Status**       | Implemented in 1.17.0                                                          |
+| **Roadmap item** | [OCI Client](https://updates2mqtt.rhizomatics.org.uk/help/roadmap/#oci-client) |
 
 `src/updates2mqtt/oci` is a read-only client for the [OCI distribution API](https://github.com/opencontainers/distribution-spec/blob/main/spec.md), as served by Docker Hub, GHCR, Quay, GitLab, Harbor and other registries. It’s kept self-contained so it can be published as a separate library.
 
@@ -5448,7 +5448,7 @@ Instead of tuning a cooldown per container, each image gets a trust level, and t
 
 This is the strongest signal available, and it wasn’t in the first draft.
 
-- Many images now carry cosign signatures, or GitHub or SLSA provenance attestations, as OCI artifacts. They can be found through the OCI referrers API. The [OCI client](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0001-oci_client/index.md) already has `list_referrers`.
+- Many images now carry cosign signatures, or GitHub or SLSA provenance attestations, as OCI artifacts. They can be found through the OCI referrers API. The [OCI client](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0001-oci_client/index.md) already has `list_referrers`.
 - Verify the signature, and compare the signer identity with the identity recorded when the image was first installed. A changed or missing signer lowers trust.
 - Results go into the entity attributes and feed the trust level.
 - Verification needs Sigstore’s trust root and transparency log checks.
@@ -5519,7 +5519,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - SHA-pinned GitHub Actions
   - documentation of MQTT ACLs and Docker API access
 - **Not yet done:** registry push time as a release-time source. 1.18.0 uses first sighting, plus GitHub release `published_at` when that’s later.
-- Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0003-configuration/index.md).
+- Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md).
 - If RFC 0003 lands first, the cooldown and trust settings should be designed in its model from the start.
 
 ## Success criteria
@@ -5539,11 +5539,11 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 
 # RFC 0003 Configuration
 
-|                  |                                                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Status**       | Draft                                                                                                            |
-| **Created**      | 2026-11-14                                                                                                       |
-| **Roadmap item** | [Migrate off OmegaConf](https://updates2mqtt.rhizomatics.org.uk/developer/design/roadmap/#migrate-off-omegaconf) |
+|                  |                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| **Status**       | Draft                                                                                                |
+| **Created**      | 2026-11-14                                                                                           |
+| **Roadmap item** | [Migrate off OmegaConf](https://updates2mqtt.rhizomatics.org.uk/help/roadmap/#migrate-off-omegaconf) |
 
 ## Summary
 
@@ -5861,10 +5861,6 @@ None of these beats Pydantic Settings on G1 to G4 together, and the one with cle
 - [Dynaconf](https://www.dynaconf.com/), [typed-settings](https://typed-settings.readthedocs.io/), [jsonargparse](https://jsonargparse.readthedocs.io/), [confz](https://pypi.org/project/confz/)
 - Download figures from [pypistats.org](https://pypistats.org), November 2026
 
-# Design Documentation
-
-{{ pagetree(siblings) }}
-
 # Roadmap
 
 ## Major Features
@@ -5882,7 +5878,7 @@ None of these beats Pydantic Settings on G1 to G4 together, and the one with cle
 
 ## OCI Client
 
-- ~~Upgrade OCI handling~~ done in 1.17.0, as the self-contained `updates2mqtt.oci` package, see [RFC 0001 OCI Client](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0001-oci_client/index.md)
+- ~~Upgrade OCI handling~~ done in 1.17.0, as the self-contained `updates2mqtt.oci` package, see [RFC 0001 OCI Client](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0001-oci_client/index.md)
 - Publish separately to PyPI once the API has settled
 
 ## Minor

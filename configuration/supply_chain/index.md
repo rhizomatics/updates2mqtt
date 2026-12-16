@@ -1,6 +1,6 @@
 # Supply Chain Protection
 
-Supply chain attacks, where a malicious release is published through a project’s own account or build pipeline, are increasingly common. An updater that installs releases as soon as they appear can spread one quickly, so Updates2MQTT is adding protections in stages. The full plan is in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/index.md).
+Supply chain attacks, where a malicious release is published through a project’s own account or build pipeline, are increasingly common. An updater that installs releases as soon as they appear can spread one quickly, so Updates2MQTT is adding protections in stages. The full plan is in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md).
 
 From v1.18.0:
 
@@ -42,7 +42,7 @@ A cooldown is how long a release has to have been around before it’s eligible 
 
 Observe only in v1.18.0
 
-In v1.18.0 the cooldown is calculated and reported, but doesn’t hold anything back. Updates show and install exactly as before, and *Auto* updates still happen straight away. A future release will enforce it for *Auto* updates, after giving notice, see the [rollout plan](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/#rollout-phases). The attributes show what would have been held, to help choose a setting before then.
+In v1.18.0 the cooldown is calculated and reported, but doesn’t hold anything back. Updates show and install exactly as before, and *Auto* updates still happen straight away. A future release will enforce it for *Auto* updates, after giving notice, see the [rollout plan](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/#rollout-phases). The attributes show what would have been held, to help choose a setting before then.
 
 The default is 3 days. Change it for all containers in the `docker` section of the config file:
 
@@ -104,9 +104,9 @@ docker:
 
 A registry that follows the OCI specification always passes these checks. If one fails, the image is shown with no update, and an error is logged, as either the registry or something between it and Updates2MQTT is serving content that isn’t what it claims to be.
 
-Strict mode applies to the built-in registry client, the default `OCI_V2` and `OCI_V2_MINIMAL` values of `docker.registry.api`, not to `DOCKER_CLIENT`. It’s off by default for now. Further checks, such as image signatures, will be added to it as described in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/index.md).
+Strict mode applies to the built-in registry client, the default `OCI_V2` and `OCI_V2_MINIMAL` values of `docker.registry.api`, not to `DOCKER_CLIENT`. It’s off by default for now. Further checks, such as image signatures, will be added to it as described in [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md).
 
 ## Related
 
 - [Improving Security](https://updates2mqtt.rhizomatics.org.uk/configuration/security/index.md), including restricting who can send update commands over MQTT
-- [RFC 0002 Cyber Security](https://updates2mqtt.rhizomatics.org.uk/developer/design/rfcs/rfc0002-cyber_security/index.md), for the full plan, including signature checks and image scanning
+- [RFC 0002 Cyber Security](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md), for the full plan, including signature checks and image scanning

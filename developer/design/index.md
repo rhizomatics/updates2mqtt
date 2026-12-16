@@ -1,3 +1,0 @@
-# Design Documentation
-
-{{ pagetree(siblings) }}
