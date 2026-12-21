@@ -2,9 +2,12 @@
 
 ## Major Features
 
+- Podman rootless and Incus support ([#17](https://github.com/rhizomatics/updates2mqtt/issues/17), [#230](https://github.com/rhizomatics/updates2mqtt/issues/230))
+- Rootful Podman is in beta since 1.20.0, through its Docker compatible API
 - Cooldown and image scan integration for cyber hardening
-- Some form of `apt` support, at least publishing security updates required
-- Remote config changes (see [#18](https://github.com/rhizomatics/updates2mqtt/issues/18))
+- Cooldown is calculated and reported since 1.18.0, but not yet enforced: enforcement is what’s left
+- Some form of `apt` support, at least publishing security updates required ([#19](https://github.com/rhizomatics/updates2mqtt/issues/19), [#243](https://github.com/rhizomatics/updates2mqtt/issues/243))
+- Remote config changes
 - Package up better for running as a `systemd` or `init.d` service
 - Possibly as a `.deb` or `.rpm`
 - Update notification and possibly application for OpenWRT and similar ( Teltonika ) routers
@@ -21,11 +24,12 @@
 ## Minor
 
 - Improve presentation within HA
-- XXXX Docker Image not Docker Image for XXXX [1.17.0]
+- ~~XXXX Docker Image not Docker Image for XXXX~~ done in 1.17.0
 
 ## Other Consumers
 
 - Possibly a `homarr`,`homepage` etc widget
+- Home Assistant update `install_phase` ([architecture #1526](https://github.com/home-assistant/architecture/discussions/1526)), when the MQTT update entity exposes it
 - Keep look out for other possible consumers, either update specific, or MQTT interpreters
 - Investigate appropriate OTel metrics or similar for aggregating package install and update availability
 
