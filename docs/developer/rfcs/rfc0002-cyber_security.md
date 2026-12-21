@@ -3,10 +3,12 @@ description: Supply chain protection for container updates - threat model, diges
 ---
 # RFC 0002 Cyber Security Improvements
 
+| Raised | Status | Closed | Implementation |
+|---|---|---|---|
+| 2026-11-14 | Partially Implemented |  | Phases 0 and 1 in 1.18.0; later phases draft |
+
 | | |
 |---|---|
-| **Status** | Phases 0 and 1 implemented in 1.18.0, later phases draft |
-| **Created** | 2026-11-14 |
 | **Supersedes** | the *Cooldown* RFC draft |
 
 ## Motivation
