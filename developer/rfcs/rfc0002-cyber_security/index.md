@@ -1,10 +1,12 @@
 # RFC 0002 Cyber Security Improvements
 
-|                |                                                          |
-| -------------- | -------------------------------------------------------- |
-| **Status**     | Phases 0 and 1 implemented in 1.18.0, later phases draft |
-| **Created**    | 2026-11-14                                               |
-| **Supersedes** | the *Cooldown* RFC draft                                 |
+| Raised     | Status                | Closed | Implementation                               |
+| ---------- | --------------------- | ------ | -------------------------------------------- |
+| 2026-11-14 | Partially Implemented |        | Phases 0 and 1 in 1.18.0; later phases draft |
+
+|                |                          |
+| -------------- | ------------------------ |
+| **Supersedes** | the *Cooldown* RFC draft |
 
 ## Motivation
 

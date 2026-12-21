@@ -1,8 +1,11 @@
 # RFC 0001 OCI Client
 
+| Raised | Status      | Closed | Implementation |
+| ------ | ----------- | ------ | -------------- |
+|        | Implemented |        | 1.17.0         |
+
 |                  |                                                                                |
 | ---------------- | ------------------------------------------------------------------------------ |
-| **Status**       | Implemented in 1.17.0                                                          |
 | **Roadmap item** | [OCI Client](https://updates2mqtt.rhizomatics.org.uk/help/roadmap/#oci-client) |
 
 `src/updates2mqtt/oci` is a read-only client for the [OCI distribution API](https://github.com/opencontainers/distribution-spec/blob/main/spec.md), as served by Docker Hub, GHCR, Quay, GitLab, Harbor and other registries. It’s kept self-contained so it can be published as a separate library.

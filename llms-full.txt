@@ -5111,9 +5111,12 @@ Package metadata, keyed by package name
 
 # RFC 0001 OCI Client
 
+| Raised | Status      | Closed | Implementation |
+| ------ | ----------- | ------ | -------------- |
+|        | Implemented |        | 1.17.0         |
+
 |                  |                                                                                |
 | ---------------- | ------------------------------------------------------------------------------ |
-| **Status**       | Implemented in 1.17.0                                                          |
 | **Roadmap item** | [OCI Client](https://updates2mqtt.rhizomatics.org.uk/help/roadmap/#oci-client) |
 
 `src/updates2mqtt/oci` is a read-only client for the [OCI distribution API](https://github.com/opencontainers/distribution-spec/blob/main/spec.md), as served by Docker Hub, GHCR, Quay, GitLab, Harbor and other registries. It’s kept self-contained so it can be published as a separate library.
@@ -5320,11 +5323,13 @@ classDiagram
 
 # RFC 0002 Cyber Security Improvements
 
-|                |                                                          |
-| -------------- | -------------------------------------------------------- |
-| **Status**     | Phases 0 and 1 implemented in 1.18.0, later phases draft |
-| **Created**    | 2026-11-14                                               |
-| **Supersedes** | the *Cooldown* RFC draft                                 |
+| Raised     | Status                | Closed | Implementation                               |
+| ---------- | --------------------- | ------ | -------------------------------------------- |
+| 2026-11-14 | Partially Implemented |        | Phases 0 and 1 in 1.18.0; later phases draft |
+
+|                |                          |
+| -------------- | ------------------------ |
+| **Supersedes** | the *Cooldown* RFC draft |
 
 ## Motivation
 
@@ -5539,10 +5544,12 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 
 # RFC 0003 Configuration
 
+| Raised     | Status | Closed | Implementation |
+| ---------- | ------ | ------ | -------------- |
+| 2026-11-14 | Draft  |        |                |
+
 |                  |                                                                                                      |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| **Status**       | Draft                                                                                                |
-| **Created**      | 2026-11-14                                                                                           |
 | **Roadmap item** | [Migrate off OmegaConf](https://updates2mqtt.rhizomatics.org.uk/help/roadmap/#migrate-off-omegaconf) |
 
 ## Summary

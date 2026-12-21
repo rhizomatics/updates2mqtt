@@ -1,9 +1,11 @@
 # RFC 0003 Configuration
 
+| Raised     | Status | Closed | Implementation |
+| ---------- | ------ | ------ | -------------- |
+| 2026-11-14 | Draft  |        |                |
+
 |                  |                                                                                                      |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| **Status**       | Draft                                                                                                |
-| **Created**      | 2026-11-14                                                                                           |
 | **Roadmap item** | [Migrate off OmegaConf](https://updates2mqtt.rhizomatics.org.uk/help/roadmap/#migrate-off-omegaconf) |
 
 ## Summary
