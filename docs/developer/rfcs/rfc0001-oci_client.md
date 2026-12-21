@@ -3,9 +3,12 @@ description: Design of the self-contained OCI registry client in updates2mqtt, a
 ---
 # RFC 0001 OCI Client
 
+| Raised | Status | Closed | Implementation |
+|---|---|---|---|
+|  | Implemented |  | 1.17.0 |
+
 | | |
 |---|---|
-| **Status** | Implemented in 1.17.0 |
 | **Roadmap item** | [OCI Client](../../help/roadmap.md#oci-client) |
 
 `src/updates2mqtt/oci` is a read-only client for the
