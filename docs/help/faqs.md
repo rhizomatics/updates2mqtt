@@ -69,7 +69,7 @@ without Home Assistant being told. Delete them in Home Assistant under *Settings
 
 **Q**: Why doesn't Home Assistant show an update that I know is out, or an `Auto` container install it?
 
-**A**: From v1.22.0, updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. On a new installation every release has only just been seen, so no updates show for the first 3 days. To install one now, or change how long to wait, see [Update cooldown](../configuration/supply_chain.md#update-cooldown). To be offered updates straight away, with a warning while they're in cooldown, see [Offering updates during a cooldown](../configuration/supply_chain.md#offering-updates-during-a-cooldown).
+**A**: From v1.22.0, updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. On a new installation, updates for images that aren't on Docker Hub or Quay don't show for the first 3 days, since Updates2MQTT has only just seen them, see [When a cooldown starts](../configuration/supply_chain.md#when-a-cooldown-starts). To install one now, or change how long to wait, see [Update cooldown](../configuration/supply_chain.md#update-cooldown). To be offered updates straight away, with a warning while they're in cooldown, see [Offering updates during a cooldown](../configuration/supply_chain.md#offering-updates-during-a-cooldown).
 
 **Q**: Can I see updates in Home Assistant straight away, rather than after the cooldown?
 

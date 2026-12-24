@@ -1,6 +1,11 @@
 # What's New
 
 # 1.23.0
+## ✨ Enhancements
+- An update's cooldown now starts when its tag was pushed, for images on Docker Hub and Quay, rather than when Updates2MQTT first saw it. See [When a cooldown starts](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#when-a-cooldown-starts)
+  - On a new installation, updates that have been out for longer than the cooldown show straight away
+  - GHCR and other registries still use when it was first seen
+  - `release_time_source` in the `cooldown` attribute is `registry_pushed` when this is used
 ## 📝 Other changes
 - Docker image now runs on Python 3.15, from 3.14. The PyPI package still supports Python 3.13 to 3.15
 

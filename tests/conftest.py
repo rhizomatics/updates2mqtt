@@ -193,6 +193,13 @@ def platform_manifest_digest(name: str) -> str:
     return f"sha256:{hashlib.sha256(platform_manifest(name)).hexdigest()}"
 
 
+@pytest.fixture(autouse=True)
+def no_registry_push_time() -> Generator[None]:
+    """Tests with an update in cooldown would otherwise ask Docker Hub"""
+    with patch("updates2mqtt.integrations.docker.registry_push_time", return_value=None):
+        yield
+
+
 @pytest.fixture
 def mock_registry(httpx_mock: HTTPXMock) -> HTTPXMock:
     """Anonymous registry, with arm64 images only, for linux and macos"""
