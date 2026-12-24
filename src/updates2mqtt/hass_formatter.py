@@ -85,6 +85,8 @@ def hass_format_state(
         "latest_version": discovery.current_version if held else discovery.latest_version,
         "title": discovery.title,
         "in_progress": in_progress,
+        # always sent, as Home Assistant keeps the last one it had if there's none, such as a cooldown that's since ended
+        "release_summary": "",
     }
     if not held:
         notes: list[str] = []

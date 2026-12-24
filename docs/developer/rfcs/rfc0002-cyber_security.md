@@ -104,7 +104,7 @@ A cooldown is only as good as its clock.
     - It has fewer known CVEs than the installed image, and adds no new critical or high ones (see scanning).
     - Each exception is recorded in the entity attributes, so it's visible why an update came early.
 - **Forcing an update during cooldown** is at the user's discretion, typically for a critical fix.
-    - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant has no *Install* button for a held update, so it has to be published as an MQTT message.
+    - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant greys out the *Install* button for a held update, so it has to be published as an MQTT message.
     - The audit log records that it was done during a cooldown.
     - A separate MQTT `button` entity, "Install now, ignoring cooldown", was considered, and can be added if publishing a command proves too awkward.
     - Home Assistant's own *Skip version* already covers the opposite case.

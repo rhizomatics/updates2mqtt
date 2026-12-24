@@ -262,7 +262,9 @@ def test_held_update_not_offered_to_home_assistant(engine: Engine, tmp_path: Pat
     )
     state = hass_format_state(d)
     assert state["latest_version"] == "1"
-    assert "release_summary" not in state and "release_url" not in state
+    # emptied rather than left out, otherwise Home Assistant keeps showing the last one
+    assert state["release_summary"] == ""
+    assert "release_url" not in state
     assert hass_format_state(d, in_progress=True)["latest_version"] == "2"
     attrs: dict[str, Any] = dict(d.as_dict())
     assert attrs["latest_version"] == "2"
@@ -285,7 +287,8 @@ def test_warns_in_release_notes_during_cooldown(engine: Engine, tmp_path: Path, 
     assert len(str(hass_format_state(d, release_summary_max_size=50)["release_summary"])) == 50
 
     d.cooldown = cooldown(age_days=4, enforced=False)
-    assert hass_format_state(d).get("release_summary") == notes
+    # the warning has to be replaced, even with no notes, otherwise Home Assistant keeps showing it
+    assert hass_format_state(d)["release_summary"] == (notes or "")
 
 
 def test_cooldown_note_says_if_published_later() -> None:

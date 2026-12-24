@@ -257,7 +257,7 @@ the update entity's `state_topic`. Only published for the `HomeAssistant` publis
 | `latest_version`    | string or null | Latest version available, or the installed version while an update is [held](#held) |
 | `title`             | string         | Display title |
 | `in_progress`       | boolean        | An update is running now |
-| `release_summary`   | string         | Only if known, and not held, starting with a warning during a cooldown, truncated to `homeassistant.release_summary_max_size` |
+| `release_summary`   | string         | Empty if not known, or held, starting with a warning during a cooldown, truncated to `homeassistant.release_summary_max_size` |
 | `release_url`       | string         | Only if known, and not held, release notes link |
 
 ```json title="Example: container jellyfin on node dockernuc"

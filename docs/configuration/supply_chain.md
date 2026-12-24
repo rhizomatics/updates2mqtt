@@ -81,9 +81,9 @@ A cooldown is how long a release has to have been around before it's eligible to
 supply chain attacks are found and removed within days, so waiting a little avoids most of them,
 while still getting fixes reasonably quickly.
 
-An update is held until its cooldown ends. Home Assistant isn't offered it until then, so there's no
-*Install* button, and the entity's `held` attribute says why. It's also logged, once for each new
-image. What the next scan does after that depends on the container's update policy:
+An update is held until its cooldown ends. Home Assistant isn't offered it until then, so its
+*Install* button is greyed out, and the entity's `held` attribute says why. It's also logged, once for each
+new image. What the next scan does after that depends on the container's update policy:
 
 - **Passive**, the default: the update is offered in Home Assistant, for you to install
 - **Auto**: the update is installed

@@ -166,6 +166,7 @@ async def test_execute_command_remote(mock_mqtt_client: Mock, mock_provider: Rel
                     "latest_version": "v2",
                     "title": "fooey Update on node002",
                     "in_progress": False,
+                    "release_summary": "",
                 }
             ),
             qos=1,
@@ -226,6 +227,7 @@ async def test_execute_command_local(mock_mqtt_client: Mock, mock_provider: Rele
                     "latest_version": "v2",
                     "title": "fooey Update on node002",
                     "in_progress": False,
+                    "release_summary": "",
                 }
             ),
             qos=1,

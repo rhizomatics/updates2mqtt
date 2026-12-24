@@ -22,6 +22,7 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 - Audit log of every update and rollback, in `update_audit.jsonl` next to `config.yaml`
 ## 🐞 Bug Fixes
 - An update whose image can't be pulled is now abandoned, rather than going on to run `docker compose up` or a Portainer redeploy, and logging that it had updated
+- Release notes from an earlier update no longer stay in Home Assistant when the latest one has none
 ## 📝 Other changes
 - If git can't read a local build's repo, it's now logged once, with git's reason and how to fix it, rather than as several warnings at every scan. See [Git errors in the log](https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log)
 - OmegaConf, used to load the configuration, updated to 2.4. Existing config files and env vars work as before
