@@ -32,15 +32,32 @@ The `org.opencontainers.image.*` labels of a locally built image are ignored. `d
 
 ### Git errors in the log
 
-A `GIT No result` or `GIT Unable to check status` warning means git couldn't read the repo, so updates
-can't be found for that container. From v1.22.0 it gives git's own reason:
+From v1.22.0, a warning starting with `GIT` is logged once for each repo that git can't read, with the
+reason. Updates can't be found for that container until it's fixed.
 
+- **The repo belongs to another user**: the path is a folder inside a larger repo, such as
+  `/containers/myapp` in a repo at `/containers`. Git's own message is `detected dubious ownership`.
+  See [below](#a-folder-inside-a-larger-repo)
 - `not a git repository`: the path isn't a git checkout, as seen from inside the Updates2MQTT container.
   Check `git_repo_path`, which is relative to the compose directory, or remove it if the container isn't
   built from a git repo. For a submodule or worktree, the main repo has to be mounted too
-- `detected dubious ownership`: the path is a directory inside a larger repo, rather than the top of
-  one, and the repo belongs to another user. The path has to be the top directory of the repo
-- `ambiguous argument 'HEAD'`: the repo has no commits yet
+- `does not have any commits yet`, or `ambiguous argument 'HEAD'`: the repo has no commits yet
+
+### A folder inside a larger repo
+
+Updates2MQTT marks the path it's given as safe for git, but git checks the top directory of the repo. If
+that belongs to a different user from the one Updates2MQTT runs as, mark it as safe too, in the
+environment of the Updates2MQTT container:
+
+```yaml title="docker compose snippet"
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /containers
+```
+
+Git then works on the whole repo, so a new commit anywhere in it shows as an update for this container,
+and installing the update pulls the whole repo before building this container.
 
 ### Limiting where git is run
 

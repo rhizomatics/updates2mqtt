@@ -14,10 +14,16 @@ from updates2mqtt.integrations.git_utils import (
     git_remote_url,
     git_repo_allowed,
     repo_url_key,
+    reported_failures,
 )
 
 GIT_EXEC = Path("/usr/bin/git")
 REPO = Path("/my/path")
+
+
+@pytest.fixture(autouse=True)
+def forget_reported_failures() -> None:
+    reported_failures.clear()
 
 
 def git(*args: str) -> list[str]:
@@ -74,19 +80,35 @@ def test_git_iso_timestamp_git_failure(fake_process: FakeProcess) -> None:
     assert git_iso_timestamp(Path("/my/path"), GIT_EXEC) is None
 
 
-def test_git_failures_log_what_git_said(fake_process: FakeProcess) -> None:
-    reason = "fatal: detected dubious ownership in repository at '/my'"
-    fake_process.register(
-        [fake_process.any()], stderr=f"{reason}\nTo add an exception, call:\n", returncode=128, occurrences=4
-    )
+def read_repo(path: Path) -> None:
+    """As a scan does"""
+    git_iso_timestamp(path, GIT_EXEC)
+    git_local_digest(path, GIT_EXEC)
+    git_check_update_available(path, GIT_EXEC)
+
+
+def test_git_failure_warned_once_with_reason(fake_process: FakeProcess) -> None:
+    fake_process.register([fake_process.any()], stderr="fatal: not a git repository: x\nmore", returncode=128)
+    fake_process.keep_last_process(True)
     with patch("updates2mqtt.integrations.git_utils.log") as log:
-        git_iso_timestamp(REPO, GIT_EXEC)
-        git_local_digest(REPO, GIT_EXEC)
-        git_check_update_available(REPO, GIT_EXEC)
-    assert log.warning.call_count == 3
-    for call in log.warning.call_args_list:
-        assert call.args[1] == REPO
-        assert call.args[-1] == f"{reason} (exit code 128)"
+        read_repo(REPO)
+        read_repo(REPO)
+        log.warning.assert_called_once()
+        assert log.warning.call_args.args[1:3] == (REPO, "fatal: not a git repository: x (exit code 128)")
+        read_repo(Path("/my/other"))
+        assert log.warning.call_count == 2
+
+
+def test_git_dubious_ownership_names_repo_and_fix(fake_process: FakeProcess) -> None:
+    stderr = "fatal: detected dubious ownership in repository at '/my'\nTo add an exception for this directory, call:"
+    fake_process.register([fake_process.any()], stderr=stderr, returncode=128)
+    fake_process.keep_last_process(True)
+    with patch("updates2mqtt.integrations.git_utils.log") as log:
+        read_repo(REPO)
+    log.warning.assert_called_once()
+    message: str = log.warning.call_args.args[0] % log.warning.call_args.args[1:]
+    assert "/my/path is in the repo at /my," in message
+    assert "GIT_CONFIG_VALUE_0=/my " in message
 
 
 def test_git_iso_timestamp_unparseable(fake_process: FakeProcess) -> None:
