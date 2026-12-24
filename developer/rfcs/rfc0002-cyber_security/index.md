@@ -65,12 +65,14 @@ A cooldown is only as good as its clock.
 - **The image’s own timestamp can’t be trusted.** The `org.opencontainers.image.created` label and the image config’s `created` time are set by whoever built the image. Reproducible builds often set them to 1970, which would pass any cooldown.
 - **Sources, most trusted first:**
   1. **First seen:** when Updates2MQTT first saw the digest. This is the default basis for the cooldown.
-  1. **Registry push time,** where the registry exposes one, such as Docker Hub’s `last_pushed` or the GitHub Packages API for GHCR.
+  1. **Registry push time,** where the registry exposes one, such as Docker Hub’s `tag_last_pushed`, Quay’s `start_ts`, or the GitHub Packages API for GHCR, which needs a token.
+     - It has to be when the *tag* was pushed with that digest, not when the image was first uploaded. Otherwise an image could be uploaded quietly, and left until its cooldown was over before `latest` was pointed at it.
   1. **Release publication time** from the source repository, such as GitHub `published_at`, which `github_enrich` already fetches.
   1. **Image `created` time.** Used only for display.
-- **Rule:** other sources may make a cooldown *longer*, never shorter.
-  - For example, a digest first seen today but published a month ago still starts its cooldown today.
-  - Exceptions, which are evidence-based (see below), are the only way to shorten it.
+- **Rule:** the registry’s push time is used in place of first seen, so can make a cooldown *shorter*. The registry sets it, not the publisher, and is already trusted for which digest a tag points to. An image is always pushed before it’s first seen, so it would have no effect if it could only make a cooldown longer.
+- Sources set by the publisher may make a cooldown *longer*, never shorter.
+  - For example, a digest first seen today, with a GitHub release from a month ago and no registry push time, still starts its cooldown today.
+  - Exceptions, which are evidence-based (see below), are the only other way to shorten it.
 - **Persistence.**
   - First-seen times must survive restarts and Updates2MQTT’s own updates.
   - Today nothing does: the HTTP cache lives inside the container unless a volume is mapped.
@@ -231,7 +233,8 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - the `rollback` command, and holding of releases rolled back from
   - replaced images kept for the cooldown when `remove_old_image` is on
   - the audit log
-- **Not yet done:** registry push time as a release-time source. First sighting is used, plus GitHub release `published_at` when that’s later. Exceptions to a cooldown need the evidence from phases 3 and 4.
+- **1.23.0 added registry push time** as a release-time source, for Docker Hub and Quay. Elsewhere first sighting is used, plus GitHub release `published_at` when that’s later.
+- **Not yet done:** push time for GHCR, which needs a GitHub token with `read:packages`. Exceptions to a cooldown need the evidence from phases 3 and 4.
 - Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md).
 - If RFC 0003 lands first, the cooldown and trust settings should be designed in its model from the start.
 
@@ -245,7 +248,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 ## Open questions
 
 - Default cooldown duration. 3 days for now, and whether `Passive` containers should have a separate one.
-- Whether a new installation should show updates in its first few days, when every release has only just been seen.
+- Whether a new installation should show updates in its first few days, for images with no registry push time, when every release has only just been seen.
 - Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured?
 - Dependency cost of Sigstore verification in the Docker image.
 - Whether install during cooldown, and rollback, should also be Home Assistant button entities. They’re only MQTT commands so far.

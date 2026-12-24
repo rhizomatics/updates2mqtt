@@ -244,6 +244,13 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 
 # 1.23.0
 
+## ✨ Enhancements
+
+- An update’s cooldown now starts when its tag was pushed, for images on Docker Hub and Quay, rather than when Updates2MQTT first saw it. See [When a cooldown starts](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#when-a-cooldown-starts)
+- On a new installation, updates that have been out for longer than the cooldown show straight away
+- GHCR and other registries still use when it was first seen
+- `release_time_source` in the `cooldown` attribute is `registry_pushed` when this is used
+
 ## 📝 Other changes
 
 - Docker image now runs on Python 3.15, from 3.14. The PyPI package still supports Python 3.13 to 3.15
@@ -2949,9 +2956,17 @@ Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assi
 
 This includes Updates2MQTT’s own container. Local builds have no cooldown.
 
+### When a cooldown starts
+
+From v1.23.0, a cooldown starts when the registry says the tag was pushed, for images on Docker Hub and Quay. For other registries, including GHCR, or if the registry can’t be asked, it starts when Updates2MQTT first sees the release.
+
+The date in the image itself isn’t used, as whoever built the image can set it to anything. If the release was published on GitHub later than it was pushed or first seen, the cooldown starts then instead.
+
 New installations
 
-A cooldown starts when Updates2MQTT first sees a release, however old the image says it is, as that date can’t be trusted. So on a new installation, Home Assistant shows no updates for the first 3 days, and the `held` attributes and the log show what was found.
+On a new installation every release has only just been seen, so for images that aren’t on Docker Hub or Quay, Home Assistant shows no updates for the first 3 days. The `held` attributes and the log show what was found.
+
+### Changing the cooldown
 
 The default is 3 days, and the setting in use is logged at startup. Change it for all containers in the `docker` section of the config file:
 
@@ -2994,14 +3009,14 @@ It’s only a warning, and pressing *Install* installs the update. *Auto* update
 
 When an update is available, its Home Assistant entity has a `cooldown` attribute:
 
-| Attribute             | Meaning                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| `policy`              | The cooldown setting that applies, e.g. `3d`                                                          |
-| `release_time`        | When the cooldown started                                                                             |
-| `release_time_source` | `first_seen` from the release history, or `release_published` if a GitHub release was published later |
-| `until`               | When the update becomes eligible                                                                      |
-| `active`              | `true` until then                                                                                     |
-| `enforced`            | `true` if it holds the update back, `false` if there’s only a warning, with `hold_passive` off        |
+| Attribute             | Meaning                                                                                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policy`              | The cooldown setting that applies, e.g. `3d`                                                                                                                                      |
+| `release_time`        | When the cooldown started                                                                                                                                                         |
+| `release_time_source` | `registry_pushed` if Docker Hub or Quay say when the tag was pushed, `first_seen` from the release history if not, or `release_published` if a GitHub release was published later |
+| `until`               | When the update becomes eligible                                                                                                                                                  |
+| `active`              | `true` until then                                                                                                                                                                 |
+| `enforced`            | `true` if it holds the update back, `false` if there’s only a warning, with `hold_passive` off                                                                                    |
 
 These can be used in Home Assistant templates and automations, for example to show how long is left, or to only install updates whose cooldown has finished:
 
@@ -3445,7 +3460,7 @@ If containers that are gone still show in Home Assistant as *Unavailable*, their
 
 **Q**: Why doesn’t Home Assistant show an update that I know is out, or an `Auto` container install it?
 
-**A**: From v1.22.0, updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. On a new installation every release has only just been seen, so no updates show for the first 3 days. To install one now, or change how long to wait, see [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). To be offered updates straight away, with a warning while they’re in cooldown, see [Offering updates during a cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown).
+**A**: From v1.22.0, updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. On a new installation, updates for images that aren’t on Docker Hub or Quay don’t show for the first 3 days, since Updates2MQTT has only just seen them, see [When a cooldown starts](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#when-a-cooldown-starts). To install one now, or change how long to wait, see [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). To be offered updates straight away, with a warning while they’re in cooldown, see [Offering updates during a cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown).
 
 **Q**: Can I see updates in Home Assistant straight away, rather than after the cooldown?
 
@@ -4036,7 +4051,7 @@ See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configurat
 | --------------------- | --------------- | ---------------------------------------------------------------------------------------- |
 | `policy`              | string          | Cooldown setting, e.g. `3d`                                                              |
 | `release_time`        | ISO 8601 string | When the release is treated as published                                                 |
-| `release_time_source` | string          | Where `release_time` came from                                                           |
+| `release_time_source` | string          | Where `release_time` came from, `registry_pushed`, `first_seen` or `release_published`   |
 | `until`               | ISO 8601 string | When the cooldown ends                                                                   |
 | `active`              | boolean         | Still cooling down                                                                       |
 | `enforced`            | boolean         | The update is held until it ends, rather than only having a warning in `release_summary` |
@@ -5665,12 +5680,14 @@ A cooldown is only as good as its clock.
 - **The image’s own timestamp can’t be trusted.** The `org.opencontainers.image.created` label and the image config’s `created` time are set by whoever built the image. Reproducible builds often set them to 1970, which would pass any cooldown.
 - **Sources, most trusted first:**
   1. **First seen:** when Updates2MQTT first saw the digest. This is the default basis for the cooldown.
-  1. **Registry push time,** where the registry exposes one, such as Docker Hub’s `last_pushed` or the GitHub Packages API for GHCR.
+  1. **Registry push time,** where the registry exposes one, such as Docker Hub’s `tag_last_pushed`, Quay’s `start_ts`, or the GitHub Packages API for GHCR, which needs a token.
+     - It has to be when the *tag* was pushed with that digest, not when the image was first uploaded. Otherwise an image could be uploaded quietly, and left until its cooldown was over before `latest` was pointed at it.
   1. **Release publication time** from the source repository, such as GitHub `published_at`, which `github_enrich` already fetches.
   1. **Image `created` time.** Used only for display.
-- **Rule:** other sources may make a cooldown *longer*, never shorter.
-  - For example, a digest first seen today but published a month ago still starts its cooldown today.
-  - Exceptions, which are evidence-based (see below), are the only way to shorten it.
+- **Rule:** the registry’s push time is used in place of first seen, so can make a cooldown *shorter*. The registry sets it, not the publisher, and is already trusted for which digest a tag points to. An image is always pushed before it’s first seen, so it would have no effect if it could only make a cooldown longer.
+- Sources set by the publisher may make a cooldown *longer*, never shorter.
+  - For example, a digest first seen today, with a GitHub release from a month ago and no registry push time, still starts its cooldown today.
+  - Exceptions, which are evidence-based (see below), are the only other way to shorten it.
 - **Persistence.**
   - First-seen times must survive restarts and Updates2MQTT’s own updates.
   - Today nothing does: the HTTP cache lives inside the container unless a volume is mapped.
@@ -5831,7 +5848,8 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - the `rollback` command, and holding of releases rolled back from
   - replaced images kept for the cooldown when `remove_old_image` is on
   - the audit log
-- **Not yet done:** registry push time as a release-time source. First sighting is used, plus GitHub release `published_at` when that’s later. Exceptions to a cooldown need the evidence from phases 3 and 4.
+- **1.23.0 added registry push time** as a release-time source, for Docker Hub and Quay. Elsewhere first sighting is used, plus GitHub release `published_at` when that’s later.
+- **Not yet done:** push time for GHCR, which needs a GitHub token with `read:packages`. Exceptions to a cooldown need the evidence from phases 3 and 4.
 - Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md).
 - If RFC 0003 lands first, the cooldown and trust settings should be designed in its model from the start.
 
@@ -5845,7 +5863,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 ## Open questions
 
 - Default cooldown duration. 3 days for now, and whether `Passive` containers should have a separate one.
-- Whether a new installation should show updates in its first few days, when every release has only just been seen.
+- Whether a new installation should show updates in its first few days, for images with no registry push time, when every release has only just been seen.
 - Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured?
 - Dependency cost of Sigstore verification in the Docker image.
 - Whether install during cooldown, and rollback, should also be Home Assistant button entities. They’re only MQTT commands so far.
