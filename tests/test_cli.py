@@ -332,6 +332,8 @@ def _mqtt_env(monkeypatch: pytest.MonkeyPatch, **env: str) -> None:
         "PORTAINER_VERIFY_SSL",
         "PORTAINER_CA_CERTS",
         "U2M_REMOVE_OLD_IMAGE",
+        "U2M_COOLDOWN",
+        "U2M_HOLD_PASSIVE",
     ):
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
@@ -475,6 +477,8 @@ def test_check_mqtt_reports_docker_env(
         PORTAINER_VERIFY_SSL="false",
         PORTAINER_CA_CERTS=str(ca_file),
         U2M_REMOVE_OLD_IMAGE="true",
+        U2M_COOLDOWN="12h",
+        U2M_HOLD_PASSIVE="false",
     )
     mock_pub_cls.return_value.connected.is_set.return_value = True
 
@@ -483,6 +487,8 @@ def test_check_mqtt_reports_docker_env(
     logged = " ".join(str(c) for c in mock_log.mock_calls)
     assert "ptr_secret" not in logged
     assert "docker.remove_old_image (env U2M_REMOVE_OLD_IMAGE): True" in logged
+    assert "docker.cooldown (env U2M_COOLDOWN): 12h" in logged
+    assert "docker.hold_passive (env U2M_HOLD_PASSIVE): False" in logged
     assert "docker.portainer.url (env PORTAINER_URL): https://nas.lan:9443" in logged
     assert "docker.portainer.api_key (env PORTAINER_API_KEY): <set>" in logged
     assert "docker.portainer.verify_ssl (env PORTAINER_VERIFY_SSL): False" in logged

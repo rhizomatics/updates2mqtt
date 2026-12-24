@@ -203,6 +203,8 @@ DOCKER_SETTINGS: tuple[str, ...] = (
     "allow_build",
     "remove_old_image",
     "max_concurrent_updates",
+    "cooldown",
+    "hold_passive",
 )
 MQTT_REQUIRED: tuple[str, ...] = ("user",)
 PORTAINER_SECRETS: tuple[str, ...] = ("api_key",)
