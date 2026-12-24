@@ -1,7 +1,7 @@
 """When a registry says a tag was last pushed, for update cooldowns, see RFC 0002
 
 The registry API used to look up and pull images doesn't have this, so it comes from the registry's own web API,
-where there's one that needs no credentials. GHCR's needs a GitHub token, so isn't used.
+where there's one that needs no credentials. GitHub's, for GHCR, only says when an image was uploaded, so isn't used.
 
 It's the time the tag was moved to the image that matters, not when the image was first uploaded, otherwise an
 image could be uploaded quietly, and left until its cooldown is over before `latest` is pointed at it.
