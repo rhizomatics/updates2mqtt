@@ -10,6 +10,7 @@
   - Only reported, in the new `signature` attribute, so nothing is held back and cooldowns aren't changed
   - Most images aren't signed yet, or not in a way that can be found
   - Included in the Docker image, which is 45 MB larger for it, and in the PyPI package as `updates2mqtt[signatures]`
+- New `U2M_HOLD_PASSIVE` and `U2M_COOLDOWN` env vars set `hold_passive` and `cooldown` for a whole node [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/), and are shown by `u2m-cli mqtt=check`
 ## 🐞 Bug Fixes
 - A registry that's busy, but only asks for a wait of up to a second, as GHCR often does, is now asked again, rather than the image not being checked until the next scan
 ## 📚 Documentation

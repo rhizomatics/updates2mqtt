@@ -303,12 +303,14 @@ class DockerConfig:
     """Container names to ignore completely, e.g. exclude `["^lab_", "^beta_"]`, as regular expressions"""
     portainer: PortainerConfig = field(default_factory=lambda: PortainerConfig())
     """Portainer API access, for stacks managed by Portainer"""
-    cooldown: str = "3d"
+    cooldown: str = "${oc.env:U2M_COOLDOWN,3d}"
     """How long a release has to be known before it's eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none.
-    Holds back updates for all containers, or only those on the `Auto` policy if `hold_passive` is off, see RFC 0002"""
-    hold_passive: bool = True
+    Holds back updates for all containers, or only those on the `Auto` policy if `hold_passive` is off, see RFC 0002.
+    From `U2M_COOLDOWN`"""
+    hold_passive: bool = "${oc.env:U2M_HOLD_PASSIVE,true}"  # type: ignore[assignment] # ty: ignore[invalid-assignment]
     """Don't offer updates in Home Assistant for containers on the `Passive` policy until their cooldown ends.
-    If off, they're offered straight away, with a warning in the release notes that they're still in cooldown"""
+    If off, they're offered straight away, with a warning in the release notes that they're still in cooldown,
+    from `U2M_HOLD_PASSIVE`"""
     check_signatures: bool = False
     """Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if
     that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`"""
@@ -464,7 +466,9 @@ def is_autogen_config() -> bool:
 KNOWN_U2M_ENV_VARS: frozenset[str] = frozenset(
     (
         "U2M_AUTOGEN_CONFIG",
+        "U2M_COOLDOWN",
         "U2M_HEARTBEAT_FILE",
+        "U2M_HOLD_PASSIVE",
         "U2M_LOG_LEVEL",
         "U2M_MAX_CONCURRENT_UPDATES",
         "U2M_REMOVE_OLD_IMAGE",
