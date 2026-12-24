@@ -182,6 +182,39 @@ def test_analyze_holds_only_auto(engine: Engine, tmp_path: Path, mock_registry: 
     assert (found.hold is not None) == held
 
 
+def test_held_image_logged_once_until_a_newer_one(engine: Engine, tmp_path: Path, mock_registry: Any) -> None:
+    uut = provider(engine, tmp_path)
+    container = build_mock_container("testy/mctest:latest", name="web")
+    container.labels["updates2mqtt.update"] = "Auto"
+    container.attrs["Config"]["Labels"] = container.labels
+    uut.log = Mock()
+    logger = uut.log.bind.return_value
+
+    def held_logs() -> list[str]:
+        return [c.kwargs["digest"] for c in logger.info.call_args_list if "held by cooldown" in c.args[0]]
+
+    for digest, expected in (
+        (OLD_DIGEST, [OLD_DIGEST]),
+        (OLD_DIGEST, [OLD_DIGEST]),
+        (NEW_DIGEST, [OLD_DIGEST, NEW_DIGEST]),
+        (NEW_DIGEST, [OLD_DIGEST, NEW_DIGEST]),
+    ):
+        with patch.object(mut, "approved_digest", return_value=digest):
+            found = uut.analyze(container, "s1")
+        assert found is not None and found.hold is not None
+        assert held_logs() == expected
+
+
+def test_rolled_back_image_logged_once(engine: Engine, tmp_path: Path) -> None:
+    uut, logger = provider(engine, tmp_path), Mock()
+    latest = DockerImageInfo("nginx:latest")
+    latest.image_digest, latest.origin = NEW_DIGEST, "OCI_V2"
+    for _ in range(2):
+        uut.log_hold("web", Hold(HoldReason.ROLLED_BACK, since=T0), latest, "2", logger)
+    logger.info.assert_called_once()
+    assert "rolled back" in logger.info.call_args.args[0]
+
+
 async def test_held_update_only_installed_by_command(engine: Engine, tmp_path: Path) -> None:
     uut = provider(engine, tmp_path)
     discovery(uut, cooldown=cooldown(), hold=Hold(HoldReason.COOLDOWN))
@@ -212,6 +245,19 @@ def test_held_update_not_offered_to_home_assistant(engine: Engine, tmp_path: Pat
     assert attrs["held"] == {"reason": "cooldown", "since": "2026-12-01T12:00:00+00:00", "until": None}
     d.hold = None
     assert hass_format_state(d)["latest_version"] == "2"
+
+
+@pytest.mark.parametrize(
+    ("setting", "level", "text"),
+    [("3d", "info", "wait until"), ("0", "info", "is off"), ("whenever", "warning", "no cooldown applies")],
+)
+def test_default_cooldown_logged_at_startup(
+    engine: Engine, tmp_path: Path, setting: str, level: str, text: str
+) -> None:
+    uut = provider(engine, tmp_path, cooldown=setting)
+    uut.log = Mock()
+    uut.initialize()
+    assert text in getattr(uut.log, level).call_args_list[0].args[0]
 
 
 # === update and rollback ===

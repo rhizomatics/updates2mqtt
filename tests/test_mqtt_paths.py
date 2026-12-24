@@ -11,7 +11,7 @@ import pytest
 from omegaconf import OmegaConf
 from paho.mqtt.enums import MQTTErrorCode
 
-from updates2mqtt.config import HomeAssistantConfig, MqttConfig, NodeConfig, PublishPolicy
+from updates2mqtt.config import HomeAssistantConfig, MqttConfig, NodeConfig, PublishPolicy, TlsMode
 from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider, UpdateTrigger
 from updates2mqtt.mqtt import LocalMessage, MqttPublisher
 
@@ -262,7 +262,7 @@ def test_start_warns_of_unencrypted_remote_broker(
     with patch.object(paho.mqtt.client.Client, "__new__", lambda *_args, **_kwargs: mock_mqtt_client):
         publisher = new_publisher()
         publisher.cfg.host = host
-        publisher.cfg.tls_mode = tls_mode  # type: ignore[assignment]
+        publisher.cfg.tls_mode = TlsMode[tls_mode]
         publisher.log = Mock()
         publisher.log.bind.return_value = publisher.log
         publisher.start(event_loop=Mock())

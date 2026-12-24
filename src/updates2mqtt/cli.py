@@ -11,6 +11,7 @@ from pathlib import Path
 import structlog
 from docker.errors import DockerException
 from omegaconf import MISSING, DictConfig, MissingMandatoryValue, OmegaConf, ValidationError
+from omegaconf.errors import InterpolationResolutionError
 from rich import print_json
 from rich.console import Console
 
@@ -203,6 +204,7 @@ DOCKER_SETTINGS: tuple[str, ...] = (
     "remove_old_image",
     "max_concurrent_updates",
 )
+MQTT_REQUIRED: tuple[str, ...] = ("user",)
 PORTAINER_SECRETS: tuple[str, ...] = ("api_key",)
 PORTAINER_FILES: tuple[str, ...] = ("ca_certs",)
 
@@ -242,6 +244,7 @@ def report_settings(
     keys: tuple[str, ...] | None = None,
     secrets: tuple[str, ...] = (),
     files: tuple[str, ...] = (),
+    required: tuple[str, ...] = (),
 ) -> bool:
     """Log each setting with its env var, if any, returning False if any are invalid"""
     raw: dict[str, typing.Any] = typing.cast("dict[str, typing.Any]", OmegaConf.to_container(cfg, resolve=False))
@@ -253,11 +256,11 @@ def report_settings(
         source: str = f"{prefix}{key}" + (f" (env {env_match.group(1)})" if env_match else "")
         try:
             value = cfg[key]
-        except (MissingMandatoryValue, ValidationError) as e:
+        except (MissingMandatoryValue, ValidationError, InterpolationResolutionError) as e:
             log.error(f"{source}: invalid or missing - {e}")
             valid = False
             continue
-        if value == MISSING:
+        if value == MISSING or (key in required and value in (None, "")):
             log.error(f"{source}: required but not set")
             valid = False
             continue
@@ -293,7 +296,7 @@ def check_mqtt(cli_conf: DictConfig) -> bool:
     structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(cli_conf.get("log_level", "INFO")))
     conf_file_path = Path(cli_conf.get("config", CONF_FILE))
     mqtt_cfg: DictConfig = load_mqtt_config(conf_file_path)
-    valid: bool = report_settings(mqtt_cfg, secrets=MQTT_SECRETS, files=MQTT_FILES)
+    valid: bool = report_settings(mqtt_cfg, secrets=MQTT_SECRETS, files=MQTT_FILES, required=MQTT_REQUIRED)
     docker_valid: bool = check_docker_settings(conf_file_path)
 
     if not valid:

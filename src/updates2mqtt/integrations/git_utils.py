@@ -37,6 +37,14 @@ def git_command(git_path: Path, repo_path: Path, *args: str) -> list[str]:
     return cmd
 
 
+def git_failure(error: Exception) -> str:
+    """Git's own explanation, e.g. `fatal: not a git repository`, which the exception's message leaves out"""
+    if isinstance(error, subprocess.CalledProcessError):
+        reason: str = (error.stderr or "").strip().partition("\n")[0]
+        return f"{reason or 'no reason given'} (exit code {error.returncode})"
+    return str(error)
+
+
 def git_repo_allowed(repo_path: Path, roots: Sequence[str] | None) -> bool:
     """Whether a repo is inside one of the allowed root directories, any repo being allowed if none are set"""
     if not roots:
@@ -65,7 +73,7 @@ def git_iso_timestamp(repo_path: Path, git_path: Path) -> str | None:
         # round-trip the iso format for pythony consistency
         return datetime.datetime.fromisoformat(result.stdout.strip()).isoformat()
     except subprocess.CalledProcessError as cpe:
-        log.warning("GIT No result from git log at %s: %s", repo_path, cpe, action="git_iso_timestamp")
+        log.warning("GIT No result from git log at %s: %s", repo_path, git_failure(cpe), action="git_iso_timestamp")
     except Exception as e:
         log.error(
             "GIT Unable to parse timestamp at %s - %s: %s",
@@ -94,7 +102,9 @@ def git_local_digest(repo_path: Path, git_path: Path) -> str | None:
             log.debug("Local git rev-parse", action="git_local_digest", path=repo_path, version=result.stdout.strip())
             return result.stdout.strip()[:15]
     except subprocess.CalledProcessError as cpe:
-        log.warning("GIT No result from git rev-parse at %s: %s", repo_path, cpe, action="git_local_digest")
+        log.warning(
+            "GIT No result from git rev-parse at %s: %s", repo_path, git_failure(cpe), action="git_local_digest"
+        )
     except Exception as e:
         log.error(
             "GIT Unable to retrieve version at %s - %s: %s",
@@ -211,7 +221,11 @@ def git_check_update_available(repo_path: Path, git_path: Path, timeout: int = 1
         )
     except Exception as e:
         log.warning(
-            "GIT Unable to check status %s: %s", result.stdout if result else "<NO RESULT>", e, action="git_check"
+            "GIT Unable to check status at %s - %s: %s",
+            repo_path,
+            result.stdout if result else "<NO RESULT>",
+            git_failure(e),
+            action="git_check",
         )
     return 0
 
