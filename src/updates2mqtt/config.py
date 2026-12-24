@@ -269,7 +269,8 @@ class DockerConfig:
     Plain image refs only, as written in the compose file, with or without a tag, e.g. `["ghcr.io/me/myapp"]`.
     Wildcards and patterns are refused"""
     remove_old_image: bool = "${oc.env:U2M_REMOVE_OLD_IMAGE,false}"  # type: ignore[assignment] # ty: ignore[invalid-assignment]
-    """Remove the previous image once a container has been recreated with the new one, from `U2M_REMOVE_OLD_IMAGE`"""
+    """Remove the previous image once a container has run the new one for as long as its cooldown, so an update can be
+    rolled back, or straight away if it has none, from `U2M_REMOVE_OLD_IMAGE`"""
     compose_version: str = "v2"
     """`v2` for `docker compose`, `v1` for `docker-compose`"""
     max_concurrent_updates: int = "${oc.env:U2M_MAX_CONCURRENT_UPDATES,3}"  # type: ignore[assignment] # ty: ignore[invalid-assignment]
@@ -303,7 +304,7 @@ class DockerConfig:
     """Portainer API access, for stacks managed by Portainer"""
     cooldown: str = "3d"
     """How long a release has to be known before it's eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none.
-    Observe only for now, reported in the update attributes, see RFC 0002"""
+    Holds back updates for containers on the `Auto` policy, and is only reported for the others, see RFC 0002"""
     pinned_releases: PinnedReleases = PinnedReleases.OFF
     """For containers pinned to a version, e.g. `frigate:0.18.3`, or to the digest of an image with a version label,
     report the newest release up to this level of change, `PATCH`, `MINOR` or `MAJOR`, or `OFF` not to look.

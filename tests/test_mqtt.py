@@ -14,7 +14,7 @@ from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.reasoncodes import ReasonCode
 
 from updates2mqtt.config import HomeAssistantConfig, MqttConfig, NodeConfig, TlsMode
-from updates2mqtt.model import Discovery, ReleaseProvider
+from updates2mqtt.model import Discovery, ReleaseProvider, UpdateTrigger
 from updates2mqtt.mqtt import MqttPublisher
 
 
@@ -135,7 +135,7 @@ async def test_handler(mock_mqtt_client: Mock) -> None:
         while time.time() <= cutoff and not provider.command.called:
             await asyncio.sleep(0.5)
 
-        provider.command.assert_called_with("qux", "install", mock.ANY, mock.ANY)
+        provider.command.assert_called_with("qux", "install", mock.ANY, mock.ANY, trigger=UpdateTrigger.COMMAND)
 
 
 async def test_execute_command_remote(mock_mqtt_client: Mock, mock_provider: ReleaseProvider) -> None:

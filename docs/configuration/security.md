@@ -182,7 +182,7 @@ Every container given the socket is as powerful as Updates2MQTT, and needs the s
 includes a `restarter` sidecar like the one in the example compose file. Pin its image to a version
 you've checked, e.g. `docker:29-cli`, in place of the floating `docker:cli`, and think about
 whether you want it on `UPD2MQTT_UPDATE=AUTO`, since that installs new versions of a
-root-equivalent container unattended, and cooldowns aren't enforced yet.
+root-equivalent container unattended, once their [cooldown](supply_chain.md#update-cooldown) has passed.
 
 ### Bind mounts shared with other containers
 
@@ -198,8 +198,8 @@ Updates2MQTT no longer takes paths to act on from images, but you can reduce the
 ### Images you run are trusted by you
 
 Updates2MQTT installs exactly the image it checked, but can't tell you whether that image is safe.
-Cooldowns are reported but not yet enforced, and signatures aren't yet verified, see
-[Supply Chain Protection](supply_chain.md). Until then, prefer images from publishers you know, pin
+Cooldowns hold back *Auto* updates for a while, but signatures aren't yet verified, nor images scanned,
+see [Supply Chain Protection](supply_chain.md). Until then, prefer images from publishers you know, pin
 versions where you can, and leave `Auto` updates for images you'd trust with the host.
 
 ### Checking the Updates2MQTT image
@@ -234,7 +234,7 @@ hold those back.
 ## Supply Chain Protection
 
 See [Supply Chain Protection](supply_chain.md) for how Updates2MQTT installs exactly the image it
-checked, tracks release history, and reports update cooldowns.
+checked, tracks release history, holds back automatic updates for a cooldown, and can roll an update back.
 
 By default, the digest a registry reports for an image tag is trusted. Switch on
 [strict mode](supply_chain.md#strict-registry-checks) to check it against the manifest the registry serves,

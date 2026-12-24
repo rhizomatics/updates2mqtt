@@ -167,6 +167,7 @@ def _auto_update_discovery(update_last_attempt: float | None) -> Mock:
     type(disc).can_update = PropertyMock(return_value=True)
     disc.latest_version = "2.0.0"
     disc.current_version = "1.0.0"
+    disc.hold = None
     disc.update_last_attempt = update_last_attempt
     return disc
 
@@ -181,6 +182,20 @@ async def test_on_discovery_auto_update_triggered(
     await uut.on_discovery(discovery)
 
     uut.publisher.local_message.assert_called_once_with(discovery, "install")  # type: ignore[attr-defined]
+
+
+async def test_on_discovery_auto_update_held(app_with_mocked_external_dependencies: App) -> None:
+    """AUTO update waits while held, though still published"""
+    from updates2mqtt.supply_chain import Hold, HoldReason
+
+    uut = app_with_mocked_external_dependencies
+    discovery = _auto_update_discovery(update_last_attempt=None)
+    discovery.hold = Hold(HoldReason.COOLDOWN)
+
+    await uut.on_discovery(discovery)
+
+    uut.publisher.local_message.assert_not_called()  # type: ignore[attr-defined]
+    uut.publisher.publish_discovery.assert_called_once_with(discovery)  # type: ignore[attr-defined]
 
 
 async def test_on_discovery_auto_update_skipped_when_recent(

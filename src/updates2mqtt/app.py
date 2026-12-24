@@ -26,12 +26,15 @@ from .integrations.local_api import PlannedProvider
 from .integrations.podman import PodmanProvider
 from .mqtt import MqttPublisher
 from .supply_chain import ReleaseHistory
+from .update_history import AuditLog, UpdateHistory
 
 log = structlog.get_logger()
 
 CONF_FILE = Path("conf/config.yaml")
 # kept with the config, as conf is always a mounted volume, so survives container recreation
 RELEASE_HISTORY_FILE = CONF_FILE.parent / "release_history.json"
+UPDATE_HISTORY_FILE = CONF_FILE.parent / "update_history.json"
+AUDIT_LOG_FILE = CONF_FILE.parent / "update_audit.jsonl"
 UPDATE_INTERVAL = 60 * 60 * 4
 # Docker allows 10s after SIGTERM before killing, so leave time for the offline publish
 SHUTDOWN_TASK_TIMEOUT = 5
@@ -107,6 +110,8 @@ class App:
                     github_cfg=self.cfg.github,
                     self_bounce=self.self_bounce,
                     release_history=ReleaseHistory(RELEASE_HISTORY_FILE),
+                    update_history=UpdateHistory(UPDATE_HISTORY_FILE),
+                    audit_log=AuditLog(AUDIT_LOG_FILE),
                 )
             )
         # found, but not supported yet, so only reported in the heartbeat, not scanned
@@ -243,6 +248,13 @@ class App:
             if discovery.publish_policy in (PublishPolicy.HOMEASSISTANT, PublishPolicy.MQTT):
                 self.publisher.publish_discovery(discovery)
             if (
+                discovery.update_policy == UpdatePolicy.AUTO
+                and discovery.can_update
+                and discovery.latest_version != discovery.current_version
+                and discovery.hold is not None
+            ):
+                dlog.info("Auto update held", **discovery.hold.as_dict())
+            elif (
                 discovery.update_policy == UpdatePolicy.AUTO
                 and discovery.can_update
                 and discovery.latest_version != discovery.current_version

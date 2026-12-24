@@ -8,8 +8,8 @@ description: Future plans and ideas for Updates2MQTT
 
 - Podman rootless and Incus support ([#17](https://github.com/rhizomatics/updates2mqtt/issues/17), [#230](https://github.com/rhizomatics/updates2mqtt/issues/230))
   - Rootful Podman is in beta since 1.20.0, through its Docker compatible API
-- Cooldown and image scan integration for cyber hardening
-  - Cooldown is calculated and reported since 1.18.0, but not yet enforced: enforcement is what's left
+- Image signature checks and image scanning for cyber hardening, see [RFC 0002](../developer/rfcs/rfc0002-cyber_security.md)
+  - ~~Cooldown~~ calculated and reported since 1.18.0, enforced for *Auto* updates from 1.22.0, with rollback
 - Some form of `apt` support, at least publishing security updates required ([#19](https://github.com/rhizomatics/updates2mqtt/issues/19), [#243](https://github.com/rhizomatics/updates2mqtt/issues/243))
 - Remote config changes
 - Package up better for running as a `systemd` or `init.d` service

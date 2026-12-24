@@ -38,6 +38,30 @@ def test_update_via_compose(dind_env: Dind, registry: str, tmp_path: Path) -> No
     assert asyncio.run(provider.update(discovery))
     assert dind_env.container_image_id("u2mcompose-app-1") == new_id
 
+    discovery = analyze(provider, "u2mcompose-app-1")
+    assert discovery.rollback is not None
+    assert asyncio.run(provider.rollback(discovery))
+    assert dind_env.container_image_id("u2mcompose-app-1") == old_id
+    # the release rolled back from is offered again, but there's nothing further back
+    discovery = analyze(provider, "u2mcompose-app-1")
+    assert discovery.latest_version != discovery.current_version
+    assert discovery.rollback is None
+
+
+def test_rollback_pulls_removed_image(dind_env: Dind, registry: str, tmp_path: Path) -> None:
+    """The previous image is pulled by digest if it's been pruned since the update"""
+    ref = f"{registry}/u2m-test/pruned-app:latest"
+    old_id: str = dind_env.push_image(ref, "1")
+    (tmp_path / "compose.yaml").write_text(f"services:\n  app:\n    image: {ref}\n")
+    subprocess.run(["docker", "compose", "-p", "u2mpruned", "up", "--detach"], cwd=tmp_path, check=True)
+    dind_env.push_image(ref, "2")
+    provider = DockerProvider(docker_config(discover_metadata={}), NodeConfig())
+    assert asyncio.run(provider.update(analyze(provider, "u2mpruned-app-1")))
+
+    provider.client.images.remove(old_id, force=True)
+    assert asyncio.run(provider.rollback(analyze(provider, "u2mpruned-app-1")))
+    assert dind_env.container_image_id("u2mpruned-app-1") == old_id
+
 
 def test_update_via_portainer(dind_env: Dind, registry: str, portainer: Portainer) -> None:
     ref = f"{registry}/u2m-test/portainer-app:latest"
@@ -55,6 +79,15 @@ def test_update_via_portainer(dind_env: Dind, registry: str, portainer: Portaine
 
     assert asyncio.run(provider.update(discovery))
     assert dind_env.container_image_id("u2mportainer-app-1") == new_id
+
+    discovery = analyze(provider, "u2mportainer-app-1")
+    assert discovery.rollback is not None
+    assert asyncio.run(provider.rollback(discovery))
+    assert dind_env.container_image_id("u2mportainer-app-1") == old_id
+    # the release rolled back from is offered again, but there's nothing further back
+    discovery = analyze(provider, "u2mportainer-app-1")
+    assert discovery.latest_version != discovery.current_version
+    assert discovery.rollback is None
 
 
 def test_portainer_redeploy_failure(dind: Dind, portainer: Portainer) -> None:

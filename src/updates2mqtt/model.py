@@ -16,7 +16,20 @@ from tzlocal import get_localzone
 from updates2mqtt.config import NodeConfig, PublishPolicy, StrKeyedDict, UpdatePolicy, VersionPolicy
 from updates2mqtt.helpers import sanitize_name, timestamp
 from updates2mqtt.pinned_releases import PinnedRelease
-from updates2mqtt.supply_chain import CooldownStatus, TagMove
+from updates2mqtt.supply_chain import CooldownStatus, Hold, TagMove
+from updates2mqtt.update_history import RollbackPoint
+
+COMMAND_INSTALL = "install"
+COMMAND_ROLLBACK = "rollback"
+
+
+class UpdateTrigger(StrEnum):
+    """What asked for an update or rollback"""
+
+    COMMAND = "command"
+    """An MQTT command, from Home Assistant or anything else that can publish to the command topic"""
+    AUTO = "auto"
+    """The container's *Auto* update policy"""
 
 
 class UpdateKind(StrEnum):
@@ -149,6 +162,8 @@ class Discovery:
         tag_move: TagMove | None = None,
         pinned_release: PinnedRelease | None = None,
         update_kind: UpdateKind | None = None,
+        hold: Hold | None = None,
+        rollback: RollbackPoint | None = None,
     ) -> None:
         self.provider: ReleaseProvider = provider
         self.source_type: str = provider.source_type
@@ -185,6 +200,8 @@ class Discovery:
         self.tag_move: TagMove | None = tag_move  # versioned tag seen pointing at a different digest
         self.pinned_release: PinnedRelease | None = pinned_release  # newer release than a pinned version
         self.update_kind: UpdateKind | None = update_kind
+        self.hold: Hold | None = hold  # why the latest version won't be installed automatically
+        self.rollback: RollbackPoint | None = rollback  # the last update, if it can be undone
 
         if previous:
             self.update_last_attempt = previous.update_last_attempt
@@ -218,6 +235,12 @@ class Discovery:
     def latest_digest(self) -> str | None:
         """Digest of the latest release found by the scan, where the provider has one, e.g. `sha256:...`"""
         return getattr(self.latest_detail, "image_digest", None)
+
+    def command_digest(self, command: str) -> str | None:
+        """Digest of the release a command would install"""
+        if command == COMMAND_ROLLBACK:
+            return self.rollback.previous_digest if self.rollback else None
+        return self.latest_digest
 
     @property
     def needs_compose_change(self) -> bool:
@@ -290,6 +313,8 @@ class Discovery:
         if self.custom:
             results[self.source_type] = self.custom
         results["cooldown"] = self.cooldown.as_dict() if self.cooldown else None
+        results["held"] = self.hold.as_dict() if self.hold else None
+        results["rollback"] = self.rollback.as_dict() if self.rollback else None
         results["tag_moved"] = self.tag_move.as_dict() if self.tag_move else None
         results["pinned_release"] = self.pinned_release.as_dict() if self.pinned_release else None
         return results
@@ -346,7 +371,7 @@ class ReleaseProvider:
         return f"{self.source_type} Discovery"
 
     @abstractmethod
-    async def update(self, discovery: Discovery) -> bool:
+    async def update(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
         """Attempt to update the component version
 
         Runs on the event loop alongside other updates, so blocking work must be offloaded
@@ -371,6 +396,7 @@ class ReleaseProvider:
         command: str,
         on_update_start: Callable[[Discovery], None],
         on_update_end: Callable[[Discovery], None],
+        trigger: UpdateTrigger = UpdateTrigger.COMMAND,
     ) -> bool:
         """Execute a command on a discovered component"""
 

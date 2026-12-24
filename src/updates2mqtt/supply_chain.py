@@ -13,15 +13,16 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 import re
-import tempfile
 import threading
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 import structlog
+
+from updates2mqtt.helpers import write_json_atomic
 
 log: Any = structlog.get_logger()
 
@@ -146,11 +147,7 @@ class ReleaseHistory:
             "images": {k: {"digests": v.digests, "tags": v.tags} for k, v in sorted(self.images.items())},
         }
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp_name = tempfile.mkstemp(prefix=".release_history.", dir=self.path.parent)
-            with os.fdopen(fd, "w") as f:
-                json.dump(payload, f, indent=1)
-            Path(tmp_name).replace(self.path)
+            write_json_atomic(self.path, payload)
             self.save_failed = False
         except Exception as e:
             if not self.save_failed:
@@ -247,8 +244,33 @@ class CooldownStatus:
         }
 
 
+class HoldReason(StrEnum):
+    """Why an automatic update is waiting"""
+
+    COOLDOWN = "cooldown"
+    """The release hasn't been known for long enough"""
+    ROLLED_BACK = "rolled_back"
+    """The release was installed before, and rolled back"""
+
+
+@dataclass
+class Hold:
+    """An update that won't be installed automatically, though it still can be by command"""
+
+    reason: HoldReason
+    since: dt.datetime | None = None
+    until: dt.datetime | None = None  # none if it's until there's a newer release
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"reason": str(self.reason), "since": iso(self.since), "until": iso(self.until)}
+
+
 def evaluate_cooldown(
-    policy: str, duration: dt.timedelta, first_seen: dt.datetime, published: dt.datetime | None = None
+    policy: str,
+    duration: dt.timedelta,
+    first_seen: dt.datetime,
+    published: dt.datetime | None = None,
+    enforced: bool = False,
 ) -> CooldownStatus:
     """Cooldown runs from first sighting, and other sources can only push it later, never earlier"""
     release_time: dt.datetime = first_seen
@@ -256,4 +278,6 @@ def evaluate_cooldown(
     if published is not None and published > first_seen:
         release_time = published
         source = RELEASE_TIME_PUBLISHED
-    return CooldownStatus(policy=policy, duration=duration, release_time=release_time, release_time_source=source)
+    return CooldownStatus(
+        policy=policy, duration=duration, release_time=release_time, release_time_source=source, enforced=enforced
+    )
