@@ -2586,7 +2586,7 @@ wheels = [
 
 [[package]]
 name = "updates2mqtt"
-version = "1.23.2"
+version = "1.23.1"
 source = { editable = "." }
 dependencies = [
     { name = "docker" },
