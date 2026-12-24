@@ -24,6 +24,12 @@ GIT_HARDENING: tuple[str, ...] = (
 )
 
 
+GIT_ERRORS_HELP = "https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log"
+DUBIOUS_OWNERSHIP_RE = re.compile(r"detected dubious ownership in repository at '(?P<repo>.+)'")
+# repo path and reason, for failures already warned of
+reported_failures: set[tuple[Path, str]] = set()
+
+
 def git_command(git_path: Path, repo_path: Path, *args: str) -> list[str]:
     """Argument list for a git command in a repo, never a shell string, as the path isn't trusted
 
@@ -43,6 +49,37 @@ def git_failure(error: Exception) -> str:
         reason: str = (error.stderr or "").strip().partition("\n")[0]
         return f"{reason or 'no reason given'} (exit code {error.returncode})"
     return str(error)
+
+
+def report_git_failure(repo_path: Path, error: Exception, action: str) -> None:
+    """Warn that a repo can't be read, and what to do about it, once for each reason
+
+    Several git commands are run in each repo at every scan, and usually all fail for the same reason
+    """
+    reason: str = git_failure(error)
+    if (repo_path, reason) in reported_failures:
+        log.debug("GIT still unable to read repo at %s: %s", repo_path, reason, action=action)
+        return
+    reported_failures.add((repo_path, reason))
+    if m := DUBIOUS_OWNERSHIP_RE.search(reason):
+        log.warning(
+            "GIT %s is in the repo at %s, which belongs to another user, so git won't read it and updates can't be found. "
+            "To allow it, set GIT_CONFIG_COUNT=1, GIT_CONFIG_KEY_0=safe.directory and GIT_CONFIG_VALUE_0=%s "
+            "in the environment of Updates2MQTT, see %s",
+            repo_path,
+            m.group("repo"),
+            m.group("repo"),
+            GIT_ERRORS_HELP,
+            action=action,
+        )
+    else:
+        log.warning(
+            "GIT Unable to read repo at %s, so updates can't be found: %s, see %s",
+            repo_path,
+            reason,
+            GIT_ERRORS_HELP,
+            action=action,
+        )
 
 
 def git_repo_allowed(repo_path: Path, roots: Sequence[str] | None) -> bool:
@@ -73,7 +110,7 @@ def git_iso_timestamp(repo_path: Path, git_path: Path) -> str | None:
         # round-trip the iso format for pythony consistency
         return datetime.datetime.fromisoformat(result.stdout.strip()).isoformat()
     except subprocess.CalledProcessError as cpe:
-        log.warning("GIT No result from git log at %s: %s", repo_path, git_failure(cpe), action="git_iso_timestamp")
+        report_git_failure(repo_path, cpe, action="git_iso_timestamp")
     except Exception as e:
         log.error(
             "GIT Unable to parse timestamp at %s - %s: %s",
@@ -102,9 +139,7 @@ def git_local_digest(repo_path: Path, git_path: Path) -> str | None:
             log.debug("Local git rev-parse", action="git_local_digest", path=repo_path, version=result.stdout.strip())
             return result.stdout.strip()[:15]
     except subprocess.CalledProcessError as cpe:
-        log.warning(
-            "GIT No result from git rev-parse at %s: %s", repo_path, git_failure(cpe), action="git_local_digest"
-        )
+        report_git_failure(repo_path, cpe, action="git_local_digest")
     except Exception as e:
         log.error(
             "GIT Unable to retrieve version at %s - %s: %s",
@@ -219,12 +254,14 @@ def git_check_update_available(repo_path: Path, git_path: Path, timeout: int = 1
             stdout=result.stdout,
             stderr=result.stderr,
         )
+    except subprocess.CalledProcessError as cpe:
+        report_git_failure(repo_path, cpe, action="git_check")
     except Exception as e:
         log.warning(
             "GIT Unable to check status at %s - %s: %s",
             repo_path,
             result.stdout if result else "<NO RESULT>",
-            git_failure(e),
+            e,
             action="git_check",
         )
     return 0
