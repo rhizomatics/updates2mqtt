@@ -40,7 +40,7 @@ updates:
         patterns: ["*"]
 
   # Base images are pinned by digest, so this also raises a PR whenever
-  # uv:python3.14-trixie-slim is republished with security fixes. Weekly, not fortnightly, since
+  # uv:python3.15-trixie-slim is republished with security fixes. Weekly, not fortnightly, since
   # those land between releases.
   - package-ecosystem: docker
     directory: /
