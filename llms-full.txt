@@ -252,7 +252,7 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 - On a new installation, updates that have been out for longer than the cooldown show straight away
 - GHCR and other registries still use when it was first seen
 - `release_time_source` in the `cooldown` attribute is `registry_pushed` when this is used
-- New `check_signatures` option in the `docker` config section, off by default, reports who signed an image with Sigstore, and logs a warning if a new image has a different signer from the installed one, or isn’t signed when that was. See [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures)
+- New `check_signatures` option in the `docker` config section, or `U2M_CHECK_SIGNATURES` env var, off by default, reports who signed an image with Sigstore, and logs a warning if a new image has a different signer from the installed one, or isn’t signed when that was. See [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures)
 - Only reported, in the new `signature` attribute, so nothing is held back and cooldowns aren’t changed
 - Most images aren’t signed yet, or not in a way that can be found
 - Included in the Docker image, which is 45 MB larger for it, and in the PyPI package as `updates2mqtt[signatures]`
@@ -1323,7 +1323,7 @@ docker:
   max_concurrent_updates: 3 # updates run in parallel up to this many, others wait for a free slot
   cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, or set U2M_COOLDOWN, see Supply Chain Protection
   hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning, or set U2M_HOLD_PASSIVE
-  check_signatures: false # if true, reports who signed each image, and warns if that changes, see Supply Chain Protection
+  check_signatures: false # if true, reports who signed each image, and warns if that changes, or set U2M_CHECK_SIGNATURES, see Supply Chain Protection
   pinned_releases: off # newer releases to show for containers pinned to a version, off, patch, minor or major
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog
@@ -1372,6 +1372,7 @@ The core configuration can be supplied by environment variables and container la
 | U2M_REMOVE_OLD_IMAGE | false                                                                                                                                                                         |
 | U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.0. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
 | U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.0 |
+| U2M_CHECK_SIGNATURES | false, or true to report [who signed each image](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures), from v1.23.0                          |
 | U2M_HEARTBEAT_FILE   | `updates2mqtt.heartbeat` in the temp dir, see [Health Check](https://updates2mqtt.rhizomatics.org.uk/installation/#health-check)                                              |
 | PORTAINER_URL        | *NONE*                                                                                                                                                                        |
 | PORTAINER_API_KEY    | *NONE*                                                                                                                                                                        |
@@ -3121,6 +3122,8 @@ docker:
   check_signatures: true
 ```
 
+or set `U2M_CHECK_SIGNATURES=true` in the environment of the Updates2MQTT container, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `check_signatures` in it, the file is used instead.
+
 If the new image isn’t signed by the same signer as the installed one, or isn’t signed at all when the installed one was, a warning is logged, once for each new image. That can happen when a publisher changes how they build their images, but also if someone else has published one in their name, so check before updating.
 
 **It only reports.** Nothing is held back, for *Auto* updates either, and cooldowns aren’t changed. Once you’ve updated, the new image’s signer is the one later images are compared with.
@@ -3754,7 +3757,7 @@ MQTT_HOST=192.168.1.10 MQTT_USER=u2m MQTT_PASS=xxx uvx --from updates2mqtt u2m-c
 uvx --from updates2mqtt u2m-cli mqtt=check config=/path/to/config.yaml
 ```
 
-It also shows the update settings - `allow_pull`, `allow_restart`, `allow_build`, `remove_old_image`, `max_concurrent_updates`, `cooldown`, `hold_passive` and the Portainer API settings - so you can confirm env vars like `PORTAINER_CA_CERTS` or `U2M_REMOVE_OLD_IMAGE` are being picked up. The Portainer API key is shown only as set or not set.
+It also shows the update settings - `allow_pull`, `allow_restart`, `allow_build`, `remove_old_image`, `max_concurrent_updates`, `cooldown`, `hold_passive`, `check_signatures` and the Portainer API settings - so you can confirm env vars like `PORTAINER_CA_CERTS` or `U2M_REMOVE_OLD_IMAGE` are being picked up. The Portainer API key is shown only as set or not set.
 
 The check reports missing required values (such as `MQTT_USER`) and certificate files that don’t exist, including the Portainer `ca_certs`. It doesn’t try to connect if the MQTT settings are invalid. Once connected, from v1.21.0, it also tries subscribing to the node’s command topic, e.g. `updates2mqtt/dockernuc/docker`, and fails if the broker refuses. It exits with status 0 if the broker connection and subscription succeed and the update settings are valid, and 1 otherwise, so it can also be used in scripts. It uses its own MQTT client id, so is safe to run alongside a live Updates2MQTT without disconnecting it.
 
@@ -5203,10 +5206,12 @@ Don’t offer updates in Home Assistant for containers on the `Passive` policy u
 ### check_signatures
 
 ```python
-check_signatures: bool = False
+check_signatures: bool = (
+    "${oc.env:U2M_CHECK_SIGNATURES,false}"
+)
 ```
 
-Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`
+Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`. From `U2M_CHECK_SIGNATURES`
 
 ### pinned_releases
 

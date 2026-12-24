@@ -210,10 +210,12 @@ Don’t offer updates in Home Assistant for containers on the `Passive` policy u
 ### check_signatures
 
 ```python
-check_signatures: bool = False
+check_signatures: bool = (
+    "${oc.env:U2M_CHECK_SIGNATURES,false}"
+)
 ```
 
-Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`
+Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`. From `U2M_CHECK_SIGNATURES`
 
 ### pinned_releases
 
