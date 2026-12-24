@@ -253,7 +253,13 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 - Home Assistant isn’t offered the update while it’s held. The new `held` attribute has the reason, and when it ends
 - A tag that moves more often than its cooldown may never be updated, as only the image it points to now is ever installed. A warning is logged if that seems to be happening
 - An install command over MQTT still installs straight away. *Passive* containers work as before, with the cooldown only reported
+- The default cooldown is logged at startup, and each new image held back by its cooldown is logged once, when first found
 - With `remove_old_image` on, a replaced image is now removed once the new one has run for the container’s cooldown, rather than straight away
+
+## 🔒 Security
+
+- Docker CLI in the image updated to 29.10.2, built with Go 1.27.5, for Go standard library, `golang.org/x/net` and `golang.org/x/crypto` fixes. See the [Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
+- The CLI now uses a hybrid post-quantum TLS key exchange by default. This only matters with `DOCKER_HOST` set to a TLS address, rather than the usual mounted Docker socket, where an older daemon, or a proxy that intercepts TLS, could refuse the connection
 
 ## ✨ Enhancements
 
@@ -266,16 +272,15 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 
 - An update whose image can’t be pulled is now abandoned, rather than going on to run `docker compose up` or a Portainer redeploy, and logging that it had updated
 
+## 📝 Other changes
+
+- Warnings that git couldn’t read a local build’s repo now give git’s own reason. See [Git errors in the log](https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log)
+- OmegaConf, used to load the configuration, updated to 2.4. Existing config files and env vars work as before
+- A setting in the config file taken from an env var that isn’t set, such as `${oc.env:MQTT_USER}`, is now logged as a configuration error, and startup stopped, rather than failing with a stack trace
+
 ## 📚 Documentation
 
 - RFC 0002 has a more detailed plan for image scanning, including scanning installed images again when there are new vulnerabilities
-
-# 1.21.3
-
-## 🔒 Security
-
-- Docker CLI in the image updated to 29.10.2, built with Go 1.27.5, for Go standard library, `golang.org/x/net` and `golang.org/x/crypto` fixes. See the [Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
-- The CLI now uses a hybrid post-quantum TLS key exchange by default. This only matters with `DOCKER_HOST` set to a TLS address, rather than the usual mounted Docker socket, where an older daemon, or a proxy that intercepts TLS, could refuse the connection
 
 # 1.21.2
 
@@ -2923,7 +2928,7 @@ A cooldown is how long a release has to have been around before it’s eligible 
 
 What it does depends on the container’s update policy:
 
-- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant isn’t offered it until then, and the entity’s `held` attribute says why
+- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant isn’t offered it until then, and the entity’s `held` attribute says why. It’s also logged, once for each new image
 - **Passive**: the update is shown straight away, with its cooldown in the attributes, and can be installed whenever you choose
 
 Changed in v1.22.0
@@ -2932,7 +2937,7 @@ Before v1.22.0 the cooldown was only reported, and *Auto* updates happened strai
 
 This includes Updates2MQTT’s own container, if it’s on *Auto*. Local builds have no cooldown.
 
-The default is 3 days. Change it for all containers in the `docker` section of the config file:
+The default is 3 days, and the setting in use is logged at startup. Change it for all containers in the `docker` section of the config file:
 
 config.yaml snippet
 
@@ -3767,6 +3772,14 @@ For a fork, or anything else not listed, set the picture and release notes on th
 
 The `org.opencontainers.image.*` labels of a locally built image are ignored. `docker compose build` doesn’t set them, so they are usually its base image’s, and an app built on the `uv` image, for example, would otherwise show uv’s version, revision and source repo as its own. The git repo is used for these instead.
 
+### Git errors in the log
+
+A `GIT No result` or `GIT Unable to check status` warning means git couldn’t read the repo, so updates can’t be found for that container. From v1.22.0 it gives git’s own reason:
+
+- `not a git repository`: the path isn’t a git checkout, as seen from inside the Updates2MQTT container. Check `git_repo_path`, which is relative to the compose directory, or remove it if the container isn’t built from a git repo. For a submodule or worktree, the main repo has to be mounted too
+- `detected dubious ownership`: the path is a directory inside a larger repo, rather than the top of one, and the repo belongs to another user. The path has to be the top directory of the repo
+- `ambiguous argument 'HEAD'`: the repo has no commits yet
+
 ### Limiting where git is run
 
 Git reads the configuration of whichever repo it’s run in, and that configuration can make git run other programs. To restrict local builds to directories you trust, list them as `git_repo_roots` in the `docker` section of the config. A repo outside all of them is ignored, with a warning in the log:
@@ -4512,7 +4525,7 @@ Broker host name or IP address, from `MQTT_HOST`
 ### user
 
 ```python
-user: str = f'${{oc.env:MQTT_USER,{MISSING}}}'
+user: str = "${oc.env:MQTT_USER,''}"
 ```
 
 Broker user name, from `MQTT_USER`, the one mandatory setting
@@ -5714,9 +5727,9 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 
 # RFC 0003 Configuration
 
-| Raised     | Status | Closed | Implementation |
-| ---------- | ------ | ------ | -------------- |
-| 2026-11-14 | Draft  |        |                |
+| Raised     | Status                | Closed | Implementation                        |
+| ---------- | --------------------- | ------ | ------------------------------------- |
+| 2026-11-14 | Partially Implemented |        | Phase 0 in 1.22.0; later phases draft |
 
 |                  |                                                                                                      |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |
@@ -5724,7 +5737,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 
 ## Summary
 
-Updates2MQTT is pinned to `omegaconf>=2.3.0,<2.4.0`, because OmegaConf 2.4.0 broke startup when `MQTT_USER` isn’t set. This RFC looks at four ways forward:
+Updates2MQTT was pinned to `omegaconf>=2.3.0,<2.4.0` until 1.22.0, because OmegaConf 2.4.0 broke startup when `MQTT_USER` isn’t set. This RFC looks at four ways forward:
 
 1. Upgrade to OmegaConf 2.4
 1. Become a full Hydra app
@@ -5733,7 +5746,7 @@ Updates2MQTT is pinned to `omegaconf>=2.3.0,<2.4.0`, because OmegaConf 2.4.0 bro
 
 **Recommendation**
 
-- **Now (small):** upgrade to OmegaConf 2.4 with a three-line compatibility fix, so we’re on the supported release line again.
+- **Now (small):** upgrade to OmegaConf 2.4 with a three-line compatibility fix, so we’re on the supported release line again. Done in 1.22.0.
 - **Next (medium):** migrate to `pydantic-settings`, with a compatibility layer that keeps existing config files and env vars working.
 - **Don’t:** adopt Hydra. It’s built for composing and sweeping experiment configs, not for running a long-lived daemon. Its stable releases can’t run on OmegaConf 2.4 yet, and it has had a string of high-severity advisories this year.
 
@@ -6012,7 +6025,7 @@ None of these beats Pydantic Settings on G1 to G4 together, and the one with cle
 
 ## Recommendation and plan
 
-1. **Phase 0, the next point release:** upgrade to OmegaConf 2.4 as described in [option 1](#option-1-upgrade-to-omegaconf-24). This removes the pin to a stale release line and has no user impact.
+1. **Phase 0, done in 1.22.0:** upgrade to OmegaConf 2.4 as described in [option 1](#option-1-upgrade-to-omegaconf-24). This removes the pin to a stale release line and has no user impact.
 1. **Phase 1, the next minor release:** migrate to `pydantic-settings` with the [compatibility layer](#backward-compatibility-layer).
    - Document the `U2M_SECTION__KEY` env vars.
    - Generate the env var reference from the model.
@@ -6092,11 +6105,11 @@ None of these beats Pydantic Settings on G1 to G4 together, and the one with cle
 - Full backward compatibility with users existing env vars and config files
   - Possible option to auto-migrate config, though don’t assume r/w access
 - Works well under Docker/Podman container as well as in PyPi library usage or systemd/init.d daemon
-- First review the new OmegaConf and the wider Hydra framework its part of
+- ~~First review the new OmegaConf and the wider Hydra framework its part of~~ done, see [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md)
 - Pydantic used for `anpr2mqtt` already
 - Fully expose config as env vars
   - env vars will change to a SECTION\_\_VAR form
   - require a backward compatible form
 - Good CLI support
   - Though other projects use `click`
-- Hold off on recent breaking OmegaConf release (q4/26)
+- ~~Hold off on recent breaking OmegaConf release (q4/26)~~ OmegaConf 2.4 from 1.22.0

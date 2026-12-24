@@ -17,7 +17,7 @@ Broker host name or IP address, from `MQTT_HOST`
 ### user
 
 ```python
-user: str = f'${{oc.env:MQTT_USER,{MISSING}}}'
+user: str = "${oc.env:MQTT_USER,''}"
 ```
 
 Broker user name, from `MQTT_USER`, the one mandatory setting

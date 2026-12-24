@@ -32,6 +32,14 @@ For a fork, or anything else not listed, set the picture and release notes on th
 
 The `org.opencontainers.image.*` labels of a locally built image are ignored. `docker compose build` doesn’t set them, so they are usually its base image’s, and an app built on the `uv` image, for example, would otherwise show uv’s version, revision and source repo as its own. The git repo is used for these instead.
 
+### Git errors in the log
+
+A `GIT No result` or `GIT Unable to check status` warning means git couldn’t read the repo, so updates can’t be found for that container. From v1.22.0 it gives git’s own reason:
+
+- `not a git repository`: the path isn’t a git checkout, as seen from inside the Updates2MQTT container. Check `git_repo_path`, which is relative to the compose directory, or remove it if the container isn’t built from a git repo. For a submodule or worktree, the main repo has to be mounted too
+- `detected dubious ownership`: the path is a directory inside a larger repo, rather than the top of one, and the repo belongs to another user. The path has to be the top directory of the repo
+- `ambiguous argument 'HEAD'`: the repo has no commits yet
+
 ### Limiting where git is run
 
 Git reads the configuration of whichever repo it’s run in, and that configuration can make git run other programs. To restrict local builds to directories you trust, list them as `git_repo_roots` in the `docker` section of the config. A repo outside all of them is ignored, with a warning in the log:

@@ -48,7 +48,7 @@ A cooldown is how long a release has to have been around before it’s eligible 
 
 What it does depends on the container’s update policy:
 
-- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant isn’t offered it until then, and the entity’s `held` attribute says why
+- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant isn’t offered it until then, and the entity’s `held` attribute says why. It’s also logged, once for each new image
 - **Passive**: the update is shown straight away, with its cooldown in the attributes, and can be installed whenever you choose
 
 Changed in v1.22.0
@@ -57,7 +57,7 @@ Before v1.22.0 the cooldown was only reported, and *Auto* updates happened strai
 
 This includes Updates2MQTT’s own container, if it’s on *Auto*. Local builds have no cooldown.
 
-The default is 3 days. Change it for all containers in the `docker` section of the config file:
+The default is 3 days, and the setting in use is logged at startup. Change it for all containers in the `docker` section of the config file:
 
 config.yaml snippet
 

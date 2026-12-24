@@ -1,8 +1,8 @@
 # RFC 0003 Configuration
 
-| Raised     | Status | Closed | Implementation |
-| ---------- | ------ | ------ | -------------- |
-| 2026-11-14 | Draft  |        |                |
+| Raised     | Status                | Closed | Implementation                        |
+| ---------- | --------------------- | ------ | ------------------------------------- |
+| 2026-11-14 | Partially Implemented |        | Phase 0 in 1.22.0; later phases draft |
 
 |                  |                                                                                                      |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |
@@ -10,7 +10,7 @@
 
 ## Summary
 
-Updates2MQTT is pinned to `omegaconf>=2.3.0,<2.4.0`, because OmegaConf 2.4.0 broke startup when `MQTT_USER` isn’t set. This RFC looks at four ways forward:
+Updates2MQTT was pinned to `omegaconf>=2.3.0,<2.4.0` until 1.22.0, because OmegaConf 2.4.0 broke startup when `MQTT_USER` isn’t set. This RFC looks at four ways forward:
 
 1. Upgrade to OmegaConf 2.4
 1. Become a full Hydra app
@@ -19,7 +19,7 @@ Updates2MQTT is pinned to `omegaconf>=2.3.0,<2.4.0`, because OmegaConf 2.4.0 bro
 
 **Recommendation**
 
-- **Now (small):** upgrade to OmegaConf 2.4 with a three-line compatibility fix, so we’re on the supported release line again.
+- **Now (small):** upgrade to OmegaConf 2.4 with a three-line compatibility fix, so we’re on the supported release line again. Done in 1.22.0.
 - **Next (medium):** migrate to `pydantic-settings`, with a compatibility layer that keeps existing config files and env vars working.
 - **Don’t:** adopt Hydra. It’s built for composing and sweeping experiment configs, not for running a long-lived daemon. Its stable releases can’t run on OmegaConf 2.4 yet, and it has had a string of high-severity advisories this year.
 
@@ -298,7 +298,7 @@ None of these beats Pydantic Settings on G1 to G4 together, and the one with cle
 
 ## Recommendation and plan
 
-1. **Phase 0, the next point release:** upgrade to OmegaConf 2.4 as described in [option 1](#option-1-upgrade-to-omegaconf-24). This removes the pin to a stale release line and has no user impact.
+1. **Phase 0, done in 1.22.0:** upgrade to OmegaConf 2.4 as described in [option 1](#option-1-upgrade-to-omegaconf-24). This removes the pin to a stale release line and has no user impact.
 1. **Phase 1, the next minor release:** migrate to `pydantic-settings` with the [compatibility layer](#backward-compatibility-layer).
    - Document the `U2M_SECTION__KEY` env vars.
    - Generate the env var reference from the model.
