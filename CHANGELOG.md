@@ -6,7 +6,7 @@
   - On a new installation, updates that have been out for longer than the cooldown show straight away
   - GHCR and other registries still use when it was first seen
   - `release_time_source` in the `cooldown` attribute is `registry_pushed` when this is used
-- New `check_signatures` option in the `docker` config section, off by default, reports who signed an image with Sigstore, and logs a warning if a new image has a different signer from the installed one, or isn't signed when that was. See [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures)
+- New `check_signatures` option in the `docker` config section, or `U2M_CHECK_SIGNATURES` env var, off by default, reports who signed an image with Sigstore, and logs a warning if a new image has a different signer from the installed one, or isn't signed when that was. See [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures)
   - Only reported, in the new `signature` attribute, so nothing is held back and cooldowns aren't changed
   - Most images aren't signed yet, or not in a way that can be found
   - Included in the Docker image, which is 45 MB larger for it, and in the PyPI package as `updates2mqtt[signatures]`

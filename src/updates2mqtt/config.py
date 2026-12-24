@@ -311,9 +311,10 @@ class DockerConfig:
     """Don't offer updates in Home Assistant for containers on the `Passive` policy until their cooldown ends.
     If off, they're offered straight away, with a warning in the release notes that they're still in cooldown,
     from `U2M_HOLD_PASSIVE`"""
-    check_signatures: bool = False
+    check_signatures: bool = "${oc.env:U2M_CHECK_SIGNATURES,false}"  # type: ignore[assignment] # ty: ignore[invalid-assignment]
     """Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if
-    that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`"""
+    that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`.
+    From `U2M_CHECK_SIGNATURES`"""
     pinned_releases: PinnedReleases = PinnedReleases.OFF
     """For containers pinned to a version, e.g. `frigate:0.18.3`, or to the digest of an image with a version label,
     report the newest release up to this level of change, `PATCH`, `MINOR` or `MAJOR`, or `OFF` not to look.
@@ -466,6 +467,7 @@ def is_autogen_config() -> bool:
 KNOWN_U2M_ENV_VARS: frozenset[str] = frozenset(
     (
         "U2M_AUTOGEN_CONFIG",
+        "U2M_CHECK_SIGNATURES",
         "U2M_COOLDOWN",
         "U2M_HEARTBEAT_FILE",
         "U2M_HOLD_PASSIVE",

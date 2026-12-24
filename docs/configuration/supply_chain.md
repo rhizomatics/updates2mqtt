@@ -267,6 +267,9 @@ docker:
   check_signatures: true
 ```
 
+or set `U2M_CHECK_SIGNATURES=true` in the environment of the Updates2MQTT container, for use
+[without a config file](zero_config_file.md). If there's a config file with `check_signatures` in it, the file is used instead.
+
 If the new image isn't signed by the same signer as the installed one, or isn't signed at all when the
 installed one was, a warning is logged, once for each new image. That can happen when a publisher changes how
 they build their images, but also if someone else has published one in their name, so check before updating.
