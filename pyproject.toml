@@ -71,6 +71,7 @@ dev = [
     "coverage",
     "icdiff",
     "deptry",
+    "sigstore>=4.6.0,<5", # the signatures extra, so type checks and tests have it after a plain `uv sync`
     "genbadge[all]",
     "codespell",
     "mypy",

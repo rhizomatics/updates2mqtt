@@ -38,7 +38,7 @@ repos:
         files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
         pass_filenames: false
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.7
+    rev: v0.17.8
     hooks:
      # Run the linter.
       - id: ruff-check
@@ -69,6 +69,7 @@ repos:
           - paho-mqtt
           - types-PyYAML
           - omegaconf
+          - sigstore
           - types-docker
           - hishel[httpx]<2
           - usingversion
