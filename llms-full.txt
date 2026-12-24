@@ -273,6 +273,7 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 ## 🐞 Bug Fixes
 
 - An update whose image can’t be pulled is now abandoned, rather than going on to run `docker compose up` or a Portainer redeploy, and logging that it had updated
+- Release notes from an earlier update no longer stay in Home Assistant when the latest one has none
 
 ## 📝 Other changes
 
@@ -2931,7 +2932,7 @@ A moved tag isn’t always a problem. Some publishers, including Docker’s *Off
 
 A cooldown is how long a release has to have been around before it’s eligible to install. Most supply chain attacks are found and removed within days, so waiting a little avoids most of them, while still getting fixes reasonably quickly.
 
-An update is held until its cooldown ends. Home Assistant isn’t offered it until then, so there’s no *Install* button, and the entity’s `held` attribute says why. It’s also logged, once for each new image. What the next scan does after that depends on the container’s update policy:
+An update is held until its cooldown ends. Home Assistant isn’t offered it until then, so its *Install* button is greyed out, and the entity’s `held` attribute says why. It’s also logged, once for each new image. What the next scan does after that depends on the container’s update policy:
 
 - **Passive**, the default: the update is offered in Home Assistant, for you to install
 - **Auto**: the update is installed
@@ -4163,7 +4164,7 @@ The Home Assistant [MQTT Update](https://www.home-assistant.io/integrations/upda
 | `latest_version`    | string or null | Latest version available, or the installed version while an update is [held](#held)                                           |
 | `title`             | string         | Display title                                                                                                                 |
 | `in_progress`       | boolean        | An update is running now                                                                                                      |
-| `release_summary`   | string         | Only if known, and not held, starting with a warning during a cooldown, truncated to `homeassistant.release_summary_max_size` |
+| `release_summary`   | string         | Empty if not known, or held, starting with a warning during a cooldown, truncated to `homeassistant.release_summary_max_size` |
 | `release_url`       | string         | Only if known, and not held, release notes link                                                                               |
 
 Example: container jellyfin on node dockernuc
@@ -5690,7 +5691,7 @@ A cooldown is only as good as its clock.
   - It has fewer known CVEs than the installed image, and adds no new critical or high ones (see scanning).
   - Each exception is recorded in the entity attributes, so it’s visible why an update came early.
 - **Forcing an update during cooldown** is at the user’s discretion, typically for a critical fix.
-  - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant has no *Install* button for a held update, so it has to be published as an MQTT message.
+  - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant greys out the *Install* button for a held update, so it has to be published as an MQTT message.
   - The audit log records that it was done during a cooldown.
   - A separate MQTT `button` entity, “Install now, ignoring cooldown”, was considered, and can be added if publishing a command proves too awkward.
   - Home Assistant’s own *Skip version* already covers the opposite case.

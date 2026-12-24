@@ -31,6 +31,7 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 ## 🐞 Bug Fixes
 
 - An update whose image can’t be pulled is now abandoned, rather than going on to run `docker compose up` or a Portainer redeploy, and logging that it had updated
+- Release notes from an earlier update no longer stay in Home Assistant when the latest one has none
 
 ## 📝 Other changes
 
