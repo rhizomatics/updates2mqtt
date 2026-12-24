@@ -8,7 +8,11 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
   - Home Assistant isn't offered the update while it's held. The new `held` attribute has the reason, and when it ends
   - A tag that moves more often than its cooldown may never be updated, as only the image it points to now is ever installed. A warning is logged if that seems to be happening
   - An install command over MQTT still installs straight away. *Passive* containers work as before, with the cooldown only reported
+  - The default cooldown is logged at startup, and each new image held back by its cooldown is logged once, when first found
 - With `remove_old_image` on, a replaced image is now removed once the new one has run for the container's cooldown, rather than straight away
+## 🔒 Security
+- Docker CLI in the image updated to 29.10.2, built with Go 1.27.5, for Go standard library, `golang.org/x/net` and `golang.org/x/crypto` fixes. See the [Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
+  - The CLI now uses a hybrid post-quantum TLS key exchange by default. This only matters with `DOCKER_HOST` set to a TLS address, rather than the usual mounted Docker socket, where an older daemon, or a proxy that intercepts TLS, could refuse the connection
 ## ✨ Enhancements
 - New `rollback` command, `docker|<container>|rollback` on the MQTT command topic, goes back to the image the last update replaced. See [Rolling back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back)
   - A release rolled back from isn't installed automatically again
@@ -16,13 +20,12 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 - Audit log of every update and rollback, in `update_audit.jsonl` next to `config.yaml`
 ## 🐞 Bug Fixes
 - An update whose image can't be pulled is now abandoned, rather than going on to run `docker compose up` or a Portainer redeploy, and logging that it had updated
+## 📝 Other changes
+- Warnings that git couldn't read a local build's repo now give git's own reason. See [Git errors in the log](https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log)
+- OmegaConf, used to load the configuration, updated to 2.4. Existing config files and env vars work as before
+- A setting in the config file taken from an env var that isn't set, such as `${oc.env:MQTT_USER}`, is now logged as a configuration error, and startup stopped, rather than failing with a stack trace
 ## 📚 Documentation
 - RFC 0002 has a more detailed plan for image scanning, including scanning installed images again when there are new vulnerabilities
-
-# 1.21.3
-## 🔒 Security
-- Docker CLI in the image updated to 29.10.2, built with Go 1.27.5, for Go standard library, `golang.org/x/net` and `golang.org/x/crypto` fixes. See the [Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)
-  - The CLI now uses a hybrid post-quantum TLS key exchange by default. This only matters with `DOCKER_HOST` set to a TLS address, rather than the usual mounted Docker socket, where an older daemon, or a proxy that intercepts TLS, could refuse the connection
 
 # 1.21.2
 ## 🔒 Security

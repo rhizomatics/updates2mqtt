@@ -382,6 +382,23 @@ def test_check_mqtt_missing_user_skips_connect(
     mock_pub_cls.assert_not_called()
 
 
+@patch("updates2mqtt.cli.log")
+@patch("updates2mqtt.cli.MqttPublisher")
+@pytest.mark.parametrize("user", ["${oc.env:MQTT_USER,???}", "${oc.env:MQTT_USER}", "''"])
+def test_check_mqtt_missing_user_in_file(
+    mock_pub_cls: Mock, mock_log: Mock, user: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    from updates2mqtt.cli import check_mqtt
+
+    _mqtt_env(monkeypatch)
+    conf_file = tmp_path / "config.yaml"
+    conf_file.write_text(f"mqtt:\n  user: {user}\n")
+
+    assert check_mqtt(_conf(config=str(conf_file))) is False
+    mock_pub_cls.assert_not_called()
+    assert any(str(c.args[0]).startswith("user") for c in mock_log.error.call_args_list)
+
+
 @patch("updates2mqtt.cli.MqttPublisher")
 def test_check_mqtt_missing_cert_file_skips_connect(
     mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any

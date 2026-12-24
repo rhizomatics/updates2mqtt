@@ -366,6 +366,7 @@ class DockerProvider(ReleaseProvider):
         self.audit_log: AuditLog = audit_log or AuditLog()
         self.warned_cooldowns: set[str] = set()
         self.warned_long_holds: set[str] = set()
+        self.logged_holds: dict[str, str] = {}  # container name to the last held digest logged
         self.warned_repo_paths: set[str] = set()
         self.trusted_images: frozenset[str] = trusted_image_refs(self.cfg.trust_image_settings, self.log)
         # asyncio primitives bind to the running loop on first use, so safe to create here
@@ -441,7 +442,25 @@ class DockerProvider(ReleaseProvider):
         self.diagnosis = diagnose_docker_connection(error)
         self.log.warning("Docker connection lost, containers not scanned: %s", self.diagnosis)
 
+    def log_cooldown_default(self) -> None:
+        """So it's clear from the log whether, and for how long, automatic updates wait"""
+        policy: str = str(self.cfg.cooldown)
+        duration: dt.timedelta | None = parse_duration(policy)
+        if duration is None:
+            self.log.warning("Invalid default cooldown %s, expected e.g. 72h, 3d or 0, so no cooldown applies", policy)
+        elif not duration:
+            self.log.info("Default cooldown is off, so Auto updates install as soon as found", cooldown=policy)
+        else:
+            self.log.info(
+                "Default cooldown %s, Auto updates wait until a release has been known this long, "
+                "Passive ones only report it",
+                policy,
+                cooldown=policy,
+                remove_old_image=self.cfg.remove_old_image,
+            )
+
     def initialize(self) -> None:
+        self.log_cooldown_default()
         for enricher in self.pkg_enrichers:
             enricher.initialize()
         if self.available:
@@ -826,6 +845,24 @@ class DockerProvider(ReleaseProvider):
                 cooldown.policy,
             )
         return Hold(HoldReason.COOLDOWN, since=since, until=cooldown.until)
+
+    def log_hold(self, name: str, hold: Hold, latest_info: DockerImageInfo, version: str, logger: Any) -> None:
+        """Say that a new image was found but not installed, once for each image rather than at every scan"""
+        digest: str | None = approved_digest(latest_info)
+        if digest is None or self.logged_holds.get(name) == digest:
+            return
+        self.logged_holds[name] = digest
+        if hold.reason == HoldReason.COOLDOWN:
+            logger.info(
+                "New image found, automatic update held by cooldown until %s",
+                iso(hold.until),
+                version=version,
+                digest=digest,
+            )
+        else:
+            logger.info(
+                "Image was rolled back before, so not installed automatically again", version=version, digest=digest
+            )
 
     def pull_image(self, image_ref: str, platform: str | None) -> "Image":
         return self.client.images.pull(image_ref, platform=platform, all_tags=False)
@@ -1359,6 +1396,8 @@ class DockerProvider(ReleaseProvider):
                     cooldown,
                     logger,
                 )
+                if hold is not None:
+                    self.log_hold(name, hold, latest_info, public_latest_version, logger)
 
             pinned_release: PinnedRelease | None = None
             if newer_info is not None:

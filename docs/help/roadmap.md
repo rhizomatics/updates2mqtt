@@ -53,11 +53,11 @@ description: Future plans and ideas for Updates2MQTT
     - Possible option to auto-migrate config, though don't assume r/w access
   - Works well under Docker/Podman container as well as in PyPi library usage or systemd/init.d daemon
 
-- First review the new OmegaConf and the wider Hydra framework its part of
+- ~~First review the new OmegaConf and the wider Hydra framework its part of~~ done, see [RFC 0003](../developer/rfcs/rfc0003-configuration.md)
 - Pydantic used for `anpr2mqtt` already
   - Fully expose config as env vars
     - env vars will change to a SECTION__VAR form
       - require a backward compatible form
   - Good CLI support
     - Though other projects use `click`
-- Hold off on recent breaking OmegaConf release (q4/26)
+- ~~Hold off on recent breaking OmegaConf release (q4/26)~~ OmegaConf 2.4 from 1.22.0

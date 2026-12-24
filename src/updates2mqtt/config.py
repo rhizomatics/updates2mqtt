@@ -9,6 +9,7 @@ from typing import Any
 
 import structlog
 from omegaconf import MISSING, DictConfig, MissingMandatoryValue, OmegaConf, ValidationError
+from omegaconf.errors import InterpolationResolutionError
 
 log = structlog.get_logger()
 
@@ -111,7 +112,7 @@ class MqttConfig:
 
     host: str = "${oc.env:MQTT_HOST,localhost}"
     """Broker host name or IP address, from `MQTT_HOST`"""
-    user: str = f"${{oc.env:MQTT_USER,{MISSING}}}"
+    user: str = "${oc.env:MQTT_USER,''}"
     """Broker user name, from `MQTT_USER`, the one mandatory setting"""
     password: str | None = "${oc.env:MQTT_PASS,''}"
     """Broker password, from `MQTT_PASS`"""
@@ -560,3 +561,7 @@ def load_app_config(conf_file_path: Path, return_invalid: bool = False) -> Confi
         if return_invalid and cfg is not None:
             return typing.cast("Config", cfg)
         raise
+    except InterpolationResolutionError as e:
+        # an env var that isn't set, with no default, or one of `???` as in config files generated before 1.22.0
+        log.error("Configuration error, no value for a setting: %s", e, path=conf_file_path.as_posix())
+        return typing.cast("Config", cfg) if return_invalid else None

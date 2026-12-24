@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from pytest_subprocess import FakeProcess
@@ -71,6 +72,21 @@ def test_git_local_digest_failure(fake_process: FakeProcess) -> None:
 def test_git_iso_timestamp_git_failure(fake_process: FakeProcess) -> None:
     fake_process.register([fake_process.any()], returncode=128)
     assert git_iso_timestamp(Path("/my/path"), GIT_EXEC) is None
+
+
+def test_git_failures_log_what_git_said(fake_process: FakeProcess) -> None:
+    reason = "fatal: detected dubious ownership in repository at '/my'"
+    fake_process.register(
+        [fake_process.any()], stderr=f"{reason}\nTo add an exception, call:\n", returncode=128, occurrences=4
+    )
+    with patch("updates2mqtt.integrations.git_utils.log") as log:
+        git_iso_timestamp(REPO, GIT_EXEC)
+        git_local_digest(REPO, GIT_EXEC)
+        git_check_update_available(REPO, GIT_EXEC)
+    assert log.warning.call_count == 3
+    for call in log.warning.call_args_list:
+        assert call.args[1] == REPO
+        assert call.args[-1] == f"{reason} (exit code 128)"
 
 
 def test_git_iso_timestamp_unparseable(fake_process: FakeProcess) -> None:

@@ -107,7 +107,7 @@ def test_round_trip_config() -> None:
         assert reloaded_config.mqtt.user == "myuser"
 
 
-uname: type = namedtuple("uname", ["nodename"])
+uname = namedtuple("uname", ["nodename"])
 
 
 @patch.dict(
@@ -145,6 +145,28 @@ def test_nodename_from_env() -> None:
     assert generated_config is not None
     assert generated_config.node.name == "xunit003b"
     assert not Path("no_such_dir").exists()
+
+
+@pytest.mark.parametrize("user", ["${oc.env:MQTT_USER,???}", "${oc.env:MQTT_USER,''}", "${oc.env:MQTT_USER}", "???"])
+def test_file_with_user_from_env(user: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Config files generated before 1.22.0 have a `???` default, and the examples have none"""
+    conf_path: Path = tmp_path / "config.yaml"
+    conf_path.write_text(f"mqtt:\n  user: {user}\n  port: ${{oc.decode:${{oc.env:MQTT_PORT,1883}}}}\n")
+    assert load_app_config(conf_path) is None
+    assert load_app_config(conf_path, return_invalid=True) is not None
+
+    monkeypatch.setenv("MQTT_USER", "u2macct")
+    config = load_app_config(conf_path)
+    assert config is not None
+    assert config.mqtt.user == "u2macct"
+    assert config.mqtt.port == 1883
+
+
+def test_generated_config_without_user(tmp_path: Path) -> None:
+    conf_path: Path = tmp_path / "config.yaml"
+    assert load_app_config(conf_path) is None
+    assert "???" not in conf_path.read_text()
+    assert load_app_config(conf_path) is None  # and when read back
 
 
 @pytest.mark.parametrize(

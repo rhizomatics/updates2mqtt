@@ -253,7 +253,8 @@ class App:
                 and discovery.latest_version != discovery.current_version
                 and discovery.hold is not None
             ):
-                dlog.info("Auto update held", **discovery.hold.as_dict())
+                # logged as info by the provider, once for each new image
+                dlog.debug("Auto update held", **discovery.hold.as_dict())
             elif (
                 discovery.update_policy == UpdatePolicy.AUTO
                 and discovery.can_update
