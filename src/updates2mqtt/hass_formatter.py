@@ -86,12 +86,19 @@ def hass_format_state(
         "title": discovery.title,
         "in_progress": in_progress,
     }
-    if discovery.release_detail and not held:
-        if discovery.release_detail.summary:
-            if len(discovery.release_detail.summary) > release_summary_max_size:
+    if not held:
+        notes: list[str] = []
+        if discovery.cooldown and discovery.cooldown.active():
+            # first, so it's seen by whoever is about to press Install
+            notes.append(discovery.cooldown.note())
+        if discovery.release_detail and discovery.release_detail.summary:
+            notes.append(discovery.release_detail.summary)
+        if notes:
+            summary: str = "\n\n".join(notes)
+            if len(summary) > release_summary_max_size:
                 log.warning("Release notes for %s truncated to %s", discovery.name, release_summary_max_size)
-            state["release_summary"] = discovery.release_detail.summary[:release_summary_max_size]
-        if discovery.release_detail.notes_url:
+            state["release_summary"] = summary[:release_summary_max_size]
+        if discovery.release_detail and discovery.release_detail.notes_url:
             state["release_url"] = discovery.release_detail.notes_url
 
     return state

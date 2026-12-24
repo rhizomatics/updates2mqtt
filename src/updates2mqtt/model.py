@@ -200,7 +200,7 @@ class Discovery:
         self.tag_move: TagMove | None = tag_move  # versioned tag seen pointing at a different digest
         self.pinned_release: PinnedRelease | None = pinned_release  # newer release than a pinned version
         self.update_kind: UpdateKind | None = update_kind
-        self.hold: Hold | None = hold  # why the latest version won't be installed automatically
+        self.hold: Hold | None = hold  # why the latest version isn't offered or installed automatically
         self.rollback: RollbackPoint | None = rollback  # the last update, if it can be undone
 
         if previous:

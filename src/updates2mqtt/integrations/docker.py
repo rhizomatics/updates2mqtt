@@ -199,6 +199,7 @@ class ContainerCustomization:
         self.name: str | None = None  # display name in Home Assistant
         self.cooldown: str | None = None  # overrides the docker cooldown, e.g. 72h, 3d, or 0 for none
         self.pinned_releases: PinnedReleases | None = None  # overrides the docker pinned_releases level
+        self.hold_passive: bool | None = None  # overrides whether Passive updates wait for the cooldown
 
         if not container.attrs or container.attrs.get("Config") is None:
             return
@@ -264,6 +265,14 @@ class ContainerCustomization:
                                 f"invalid:{attr}",
                                 "Ignoring container setting, expected OFF, PATCH, MINOR or MAJOR",
                                 attr,
+                            )
+                    elif attr == "hold_passive":
+                        # defaults to None, and a mistake mustn't be taken as false, which would drop the protection
+                        if str(v).upper() in ("TRUE", "YES", "1", "FALSE", "NO", "0"):
+                            setattr(self, attr, str(v).upper() in ("TRUE", "YES", "1"))
+                        else:
+                            self.warn_once(
+                                container, f"invalid:{attr}", "Ignoring container setting, expected true or false", attr
                             )
                     elif isinstance(getattr(self, attr), UpdatePolicy):
                         setattr(self, attr, UpdatePolicy[v.upper()])
@@ -443,19 +452,22 @@ class DockerProvider(ReleaseProvider):
         self.log.warning("Docker connection lost, containers not scanned: %s", self.diagnosis)
 
     def log_cooldown_default(self) -> None:
-        """So it's clear from the log whether, and for how long, automatic updates wait"""
+        """So it's clear from the log whether, and for how long, updates wait"""
         policy: str = str(self.cfg.cooldown)
         duration: dt.timedelta | None = parse_duration(policy)
         if duration is None:
             self.log.warning("Invalid default cooldown %s, expected e.g. 72h, 3d or 0, so no cooldown applies", policy)
         elif not duration:
-            self.log.info("Default cooldown is off, so Auto updates install as soon as found", cooldown=policy)
+            self.log.info("Default cooldown is off, so updates don't wait once found", cooldown=policy)
         else:
             self.log.info(
-                "Default cooldown %s, Auto updates wait until a release has been known this long, "
-                "Passive ones only report it",
+                "Default cooldown %s, updates wait until a release has been known this long"
+                if self.cfg.hold_passive
+                else "Default cooldown %s, Auto updates wait until a release has been known this long, "
+                "Passive ones are offered straight away with a warning",
                 policy,
                 cooldown=policy,
+                hold_passive=self.cfg.hold_passive,
                 remove_old_image=self.cfg.remove_old_image,
             )
 
@@ -820,13 +832,13 @@ class DockerProvider(ReleaseProvider):
     def check_hold(
         self, name: str, digest: str | None, update_available: bool, cooldown: CooldownStatus | None, logger: Any
     ) -> Hold | None:
-        """Whether an automatic update has to wait
+        """Whether an update has to wait, for containers on Auto, and on Passive unless `hold_passive` is off
 
         Only the tag's current digest is ever considered. One it has already moved on from isn't installed when its
         own cooldown ends, as a release replaced that quickly may well have been withdrawn.
         """
         if digest is None:
-            # nothing learned from the registry this time, and without a digest there's no automatic update
+            # nothing learned from the registry this time, and without a digest there's no update to hold
             return None
         rejected: RolledBack | None = self.update_history.rejected(name, digest)
         if update_available and rejected:
@@ -839,7 +851,7 @@ class DockerProvider(ReleaseProvider):
         if utcnow() - since > cooldown.duration * LONG_HOLD_COOLDOWNS and name not in self.warned_long_holds:
             self.warned_long_holds.add(name)
             logger.warning(
-                "Automatic updates held since %s, as new images keep arriving within the %s cooldown. "
+                "Updates held since %s, as new images keep arriving within the %s cooldown. "
                 "Set a shorter `updates2mqtt.cooldown` on this container, or use a tag that changes less often",
                 iso(since),
                 cooldown.policy,
@@ -854,14 +866,14 @@ class DockerProvider(ReleaseProvider):
         self.logged_holds[name] = digest
         if hold.reason == HoldReason.COOLDOWN:
             logger.info(
-                "New image found, automatic update held by cooldown until %s",
+                "New image found, held by cooldown until %s",
                 iso(hold.until),
                 version=version,
                 digest=digest,
             )
         else:
             logger.info(
-                "Image was rolled back before, so not installed automatically again", version=version, digest=digest
+                "Image was rolled back before, so held until there's a newer one", version=version, digest=digest
             )
 
     def pull_image(self, image_ref: str, platform: str | None) -> "Image":
@@ -1377,6 +1389,10 @@ class DockerProvider(ReleaseProvider):
                 version_policy, local_info, latest_info
             )
 
+            hold_passive: bool = (
+                self.cfg.hold_passive if customization.hold_passive is None else customization.hold_passive
+            )
+            hold_updates: bool = update_policy == UpdatePolicy.AUTO or hold_passive
             cooldown, tag_move = self.supply_chain_checks(
                 customization,
                 local_info,
@@ -1384,11 +1400,11 @@ class DockerProvider(ReleaseProvider):
                 release_info,
                 public_installed_version != public_latest_version,
                 logger,
-                enforce=update_policy == UpdatePolicy.AUTO,
+                enforce=hold_updates,
             )
             name: str = sanitize_name(c.name)
             hold: Hold | None = None
-            if update_policy == UpdatePolicy.AUTO and not local_info.pinned_digest:
+            if hold_updates and not local_info.pinned_digest:
                 hold = self.check_hold(
                     name,
                     approved_digest(latest_info),
