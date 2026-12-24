@@ -120,7 +120,7 @@ See [Supply Chain Protection](../configuration/supply_chain.md).
 |-----------------------|-----------------|-------------|
 | `policy`              | string          | Cooldown setting, e.g. `3d` |
 | `release_time`        | ISO 8601 string | When the release is treated as published |
-| `release_time_source` | string          | Where `release_time` came from |
+| `release_time_source` | string          | Where `release_time` came from, `registry_pushed`, `first_seen` or `release_published` |
 | `until`               | ISO 8601 string | When the cooldown ends |
 | `active`              | boolean         | Still cooling down |
 | `enforced`            | boolean         | The update is held until it ends, rather than only having a warning in `release_summary` |
