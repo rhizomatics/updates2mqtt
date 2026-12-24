@@ -65,8 +65,9 @@ A cooldown is only as good as its clock.
 - **The image’s own timestamp can’t be trusted.** The `org.opencontainers.image.created` label and the image config’s `created` time are set by whoever built the image. Reproducible builds often set them to 1970, which would pass any cooldown.
 - **Sources, most trusted first:**
   1. **First seen:** when Updates2MQTT first saw the digest. This is the default basis for the cooldown.
-  1. **Registry push time,** where the registry exposes one, such as Docker Hub’s `tag_last_pushed`, Quay’s `start_ts`, or the GitHub Packages API for GHCR, which needs a token.
+  1. **Registry push time,** where the registry exposes one, such as Docker Hub’s `tag_last_pushed` or Quay’s `start_ts`.
      - It has to be when the *tag* was pushed with that digest, not when the image was first uploaded. Otherwise an image could be uploaded quietly, and left until its cooldown was over before `latest` was pointed at it.
+     - **GHCR can’t be used,** even with a GitHub token. The packages API only gives `created_at` and `updated_at` for an image, not for its tags. In December 2026, `updated_at` was checked on nearly 10,000 image versions from 23 projects. It was never more than an hour after `created_at`, and the same in every case where the exact gap was measured, though many had lost tags such as `latest` since they were uploaded.
   1. **Release publication time** from the source repository, such as GitHub `published_at`, which `github_enrich` already fetches.
   1. **Image `created` time.** Used only for display.
 - **Rule:** the registry’s push time is used in place of first seen, so can make a cooldown *shorter*. The registry sets it, not the publisher, and is already trusted for which digest a tag points to. An image is always pushed before it’s first seen, so it would have no effect if it could only make a cooldown longer.
@@ -217,7 +218,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 | **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                                  | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
 | **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                            | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
 | **2. Cooldown enforced**           | Enforcement for `Auto` and `Passive`, optionally only a warning for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update | **Breaking:** updates wait for the cooldown                                      | The main protection. Rollback ships with it so being strict carries less risk                                                         |
-| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image                               | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
+| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image, already done in 1.19.0       | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
 | **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions    | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
 
 - **1.18.0 delivered phases 0 and 1:**
@@ -234,7 +235,8 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - replaced images kept for the cooldown when `remove_old_image` is on
   - the audit log
 - **1.23.0 added registry push time** as a release-time source, for Docker Hub and Quay. Elsewhere first sighting is used, plus GitHub release `published_at` when that’s later.
-- **Not yet done:** push time for GHCR, which needs a GitHub token with `read:packages`. Exceptions to a cooldown need the evidence from phases 3 and 4.
+- **Not planned:** push time for GHCR, as GitHub doesn’t say when a tag was moved, see [Release time](#release-time).
+- **Not yet done:** exceptions to a cooldown, which need the evidence from phases 3 and 4.
 - Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md).
 - If RFC 0003 lands first, the cooldown and trust settings should be designed in its model from the start.
 

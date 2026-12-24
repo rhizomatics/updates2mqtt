@@ -52,7 +52,7 @@ The other approach can be to reduce the scan interval, or ignore some of the con
 
 ### GitHub API
 
-GitHub REST API has its own throttling, which may impact fetching release summaries. A higher limit can be achieved using a *personal access token*. Create one in *Developer Settings* in GitHub, make sure it has access to “Public Repositories”, and configure it in Updates2MQTT as below:
+GitHub REST API has its own throttling, which may impact fetching release summaries. A higher limit can be achieved using a *personal access token*. Create a classic one in *Developer Settings* in GitHub, with only the `read:packages` scope, so it can also be used to find [versions of GHCR images](https://updates2mqtt.rhizomatics.org.uk/installation/#github-token), and configure it in Updates2MQTT as below:
 
 updates2mqtt config snippet
 
