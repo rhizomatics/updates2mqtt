@@ -80,6 +80,8 @@ pip install updates2mqtt
 python3 -m updates2mqtt
 ```
 
+Use `updates2mqtt[signatures]` instead to be able to check [image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures).
+
 ### Github Token
 
 A GitHub access token is optional, however when supplied additional API calls can be made for GHCR images, and the quotas for all APIs may be higher.

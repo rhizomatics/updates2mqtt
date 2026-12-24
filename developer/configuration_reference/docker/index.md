@@ -207,6 +207,14 @@ hold_passive: bool = True
 
 Don’t offer updates in Home Assistant for containers on the `Passive` policy until their cooldown ends. If off, they’re offered straight away, with a warning in the release notes that they’re still in cooldown
 
+### check_signatures
+
+```python
+check_signatures: bool = False
+```
+
+Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`
+
 ### pinned_releases
 
 ```python
@@ -259,7 +267,7 @@ Seconds to cache registry auth tokens, or `None` to follow the registry’s own 
 strict: bool = True
 ```
 
-Refuse registry data that can’t be verified, rather than trusting the registry, for the OCI clients. For now, checks the digest the registry reports for a tag against the manifest it serves. More checks, such as image signatures, will be added under this setting, see RFC 0002
+Refuse registry data that can’t be verified, rather than trusting the registry, for the OCI clients. For now, checks the digest the registry reports for a tag against the manifest it serves. Image signatures are separate, see `check_signatures`
 
 ## RegistryAPI
 

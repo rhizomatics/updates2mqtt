@@ -80,6 +80,7 @@ The full description of a component, independent of Home Assistant. Home Assista
 | `held`                 | object or null          | Why an update is waiting, see [Held](#held)                                                                                                                                                                       |
 | `rollback`             | object or null          | The last update, if it can be undone, see [Rollback](#rollback)                                                                                                                                                   |
 | `tag_moved`            | object or null          | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move)                                                                                                                                          |
+| `signature`            | object or null          | Who signed the image, if `check_signatures` is on, see [Signature](#signature)                                                                                                                                    |
 | `pinned_release`       | object or null          | A newer release than the pinned version, see [Pinned release](#pinned-release)                                                                                                                                    |
 
 Consumers should ignore keys they don’t recognise, as new ones are added from time to time.
@@ -138,6 +139,18 @@ See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configurat
 | `previous_digest` | string          | Digest it pointed at before      |
 | `digest`          | string          | Digest it points at now          |
 | `moved`           | ISO 8601 string | When the move was seen           |
+
+### Signature
+
+Present if `check_signatures` is on and the image comes from a registry, see [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures).
+
+| Key                 | Type           | Description                                                                                           |
+| ------------------- | -------------- | ----------------------------------------------------------------------------------------------------- |
+| `status`            | string         | `verified`, `unsigned`, `unverified` or `unknown`, for the latest image                               |
+| `signers`           | list           | An object for each signer, with `identity`, and `issuer` which may be null                            |
+| `installed_status`  | string or null | As `status`, for the installed image                                                                  |
+| `installed_signers` | list or null   | As `signers`, for the installed image                                                                 |
+| `change`            | string or null | `signer_changed`, `missing` or `unverified`, if the latest image isn’t signed as the installed one is |
 
 ### Pinned Release
 
@@ -231,6 +244,7 @@ Example: container jellyfin on node dockernuc
   "held": null,
   "rollback": null,
   "tag_moved": null,
+  "signature": null,
   "pinned_release": null
 }
 ```

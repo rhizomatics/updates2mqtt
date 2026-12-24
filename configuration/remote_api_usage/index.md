@@ -12,6 +12,8 @@ Updates2MQTT uses several remote APIs to check for new versions, or pull in usef
   - Used to get release notes and icons for lots of popular containers
 - **hotio.dev**
   - The image list and icons come from the [hotio website](https://github.com/hotio/website) repo, via one GitHub API call cached for a week, and the upstream project link for a hotio image is read from its page once a container using it is seen
+- **Sigstore**
+  - Only if [`check_signatures`](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures) is on, to download its public keys from `tuf-repo-cdn.sigstore.dev`. The signatures themselves come from the container registry
 
 ## Private Registries
 

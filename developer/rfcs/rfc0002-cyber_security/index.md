@@ -1,8 +1,8 @@
 # RFC 0002 Cyber Security Improvements
 
-| Raised     | Status                | Closed | Implementation                                                  |
-| ---------- | --------------------- | ------ | --------------------------------------------------------------- |
-| 2026-11-14 | Partially Implemented |        | Phases 0 and 1 in 1.18.0, phase 2 in 1.22.0; later phases draft |
+| Raised     | Status                | Closed | Implementation                                                                                    |
+| ---------- | --------------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| 2026-11-14 | Partially Implemented |        | Phases 0 and 1 in 1.18.0, phase 2 in 1.22.0, report-only signatures in 1.23.0; later phases draft |
 
 |                |                          |
 | -------------- | ------------------------ |
@@ -100,9 +100,9 @@ A cooldown is only as good as its clock.
   - Auto-updated containers will no longer update as soon as a release appears, unless the defaults are overridden.
   - Users may want stricter settings than the defaults.
 - **Exceptions** shorten or skip a cooldown when there is evidence a release is a fix:
-  - It’s signed by the expected identity (see trust levels).
   - It has fewer known CVEs than the installed image, and adds no new critical or high ones (see scanning).
   - Each exception is recorded in the entity attributes, so it’s visible why an update came early.
+  - A valid signature isn’t one, though earlier drafts planned that. It shows where a release came from, not that it’s a fix, or safe, see [Signature and provenance verification](#signature-and-provenance-verification).
 - **Forcing an update during cooldown** is at the user’s discretion, typically for a critical fix.
   - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant greys out the *Install* button for a held update, so it has to be published as an MQTT message.
   - The audit log records that it was done during a cooldown.
@@ -122,6 +122,7 @@ Instead of tuning a cooldown per container, each image gets a trust level, and t
   - **High:** the image’s signature or provenance attestation verifies against the expected identity, such as a known GitHub repository and workflow, or a publisher such as Docker Official Images.
   - **Standard:** no signature, but a stable publisher and history.
   - **Low:** the signer changed or a signature disappeared, a versioned tag was re-pushed, or the image is new to this host.
+- **Needs rethinking:** a *High* level was meant to have a shorter cooldown, but a signature shows origin, not safety, see below. *Low* is the useful one.
 - **Overridable** per container with an `updates2mqtt.trust_level` label.
 - **Where the evidence comes from:**
   - Look for packages that publish their own cooldowns or trusted quality metadata.
@@ -129,14 +130,29 @@ Instead of tuning a cooldown per container, each image gets a trust level, and t
 
 ### Signature and provenance verification
 
-This is the strongest signal available, and it wasn’t in the first draft.
+This is the strongest signal available of where an image came from, and it wasn’t in the first draft.
 
-- Many images now carry cosign signatures, or GitHub or SLSA provenance attestations, as OCI artifacts. They can be found through the OCI referrers API. The [OCI client](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0001-oci_client/index.md) already has `list_referrers`.
+- Some images now carry cosign signatures, or GitHub or SLSA provenance attestations, as OCI artifacts. They can be found through the OCI referrers API. The [OCI client](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0001-oci_client/index.md) already has `list_referrers`.
 - Verify the signature, and compare the signer identity with the identity recorded when the image was first installed. A changed or missing signer lowers trust.
 - Results go into the entity attributes and feed the trust level.
-- Verification needs Sigstore’s trust root and transparency log checks.
-  - Prefer a maintained Python library, such as `sigstore-python`, over custom cryptography.
-  - Check its dependency weight against the Docker image size first.
+- Verification needs Sigstore’s trust root and transparency log checks, which `sigstore-python` does, rather than custom cryptography.
+  - It adds 18 packages, about 38 MB installed, so it’s an optional extra of the PyPI package. The Docker image includes it, and is 45 MB larger for it, 533 MB rather than 488 MB, as compiled bytecode is included.
+- **Few images can be checked.** Of 24 popular images looked at in December 2026, five had signatures that can be found through referrers: Home Assistant on both Docker Hub and GHCR, Dex on GHCR, Vaultwarden, and Updates2MQTT. The same release may be signed in one registry only, as Dex’s Docker Hub image isn’t.
+- **A signature shows origin, not safety.** In the attack a cooldown is there for, a compromised maintainer account or build pipeline, the malicious release is signed by the expected workflow. So a good signature shouldn’t shorten a cooldown. A changed or missing signer is the useful signal, as a reason to hold an update.
+- **Delivered in steps:**
+  1. Report only, in 1.23.0: `docker.check_signatures`, off by default, a `signature` attribute, and a warning in the log when the signer changes or the signature disappears.
+  1. Hold updates when that happens, using the same `held` state as a cooldown, with its own reason, until there’s a newer release or it’s installed by command.
+  1. Trust levels.
+- **How the report-only step works:**
+  - Every Sigstore bundle found through referrers is verified, up to 20, and has to be for the image’s own digest. Any signer is accepted, and shown.
+  - The new image is compared with the installed one, so a change that’s been accepted by updating isn’t warned about again. All of the installed image’s signers are expected on the new one, as an attacker who can push could add their own signature to an old image first.
+  - Results are kept by digest in the release history, so an installed image’s signer is still known if its signature is removed from the registry.
+  - Images are often signed shortly after they’re pushed, so nothing is final until a digest has been known for an hour, plus the time registry responses are cached.
+  - If a registry or Sigstore’s keys can’t be reached, the status is `unknown`, never `unsigned`.
+- **Not covered:** cosign’s older `.sig` tags, signatures made with a key pair, attestations only in GitHub’s API, signatures only on platform images, and BuildKit’s provenance, which is unsigned.
+- **Before holding updates,** decide whether the branch or tag a workflow ran for should count.
+  - It’s ignored now, as it changes with every release, and some projects, including this one, sign from both a tag and `main`.
+  - But anyone who can push a branch to a repository may be able to run a changed copy of its workflow, and sign with the same identity but for that branch.
 
 ### Image scanning
 
@@ -218,7 +234,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 | **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                                  | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
 | **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                            | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
 | **2. Cooldown enforced**           | Enforcement for `Auto` and `Passive`, optionally only a warning for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update | **Breaking:** updates wait for the cooldown                                      | The main protection. Rollback ships with it so being strict carries less risk                                                         |
-| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image, already done in 1.19.0       | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
+| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image, already done in 1.19.0       | None while report only, then changed or missing signers are held                 | Catches a release published from somewhere other than the usual build, which a cooldown alone only delays                             |
 | **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions    | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
 
 - **1.18.0 delivered phases 0 and 1:**
@@ -235,8 +251,9 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - replaced images kept for the cooldown when `remove_old_image` is on
   - the audit log
 - **1.23.0 added registry push time** as a release-time source, for Docker Hub and Quay. Elsewhere first sighting is used, plus GitHub release `published_at` when that’s later.
+- **1.23.0 also started phase 3,** reporting signatures without acting on them, see [Signature and provenance verification](#signature-and-provenance-verification).
 - **Not planned:** push time for GHCR, as GitHub doesn’t say when a tag was moved, see [Release time](#release-time).
-- **Not yet done:** exceptions to a cooldown, which need the evidence from phases 3 and 4.
+- **Not yet done:** holding updates when a signer changes, and trust levels, from phase 3. Exceptions to a cooldown, which need the evidence from phase 4.
 - Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md).
 - If RFC 0003 lands first, the cooldown and trust settings should be designed in its model from the start.
 
@@ -251,8 +268,8 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 
 - Default cooldown duration. 3 days for now, and whether `Passive` containers should have a separate one.
 - Whether a new installation should show updates in its first few days, for images with no registry push time, when every release has only just been seen.
-- Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured?
-- Dependency cost of Sigstore verification in the Docker image.
+- Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured? For now the installed image’s signer is the one expected, so nothing is known about the first image installed.
+- Whether the branch or tag a signing workflow ran for should count as part of its identity.
 - Whether install during cooldown, and rollback, should also be Home Assistant button entities. They’re only MQTT commands so far.
 
 ## Decided
