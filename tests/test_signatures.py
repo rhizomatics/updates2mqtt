@@ -223,6 +223,8 @@ def test_unable_to_check(registry: FakeRegistry, checker: SignatureChecker, prob
     else:
         registry.referrers[NEW][0]["digest"] = registry.add_manifest(REPO, {"layers": ["?"]})
     assert checker.check(REGISTRY, REPO, NEW).status == SignatureStatus.UNKNOWN
+    # rate limiting is logged by the throttler, and mustn't hide a later problem that lasts
+    assert bool(checker.warned) == (problem != "rate_limited")
     assert checker.history.signature(IMAGE, NEW) is None
     assert bool(checker.lookup.throttler.check_throttle(REGISTRY)) == (problem == "rate_limited")
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 import typing
 from abc import abstractmethod
 from pathlib import Path
@@ -43,6 +44,7 @@ from updates2mqtt.oci import (
     TransportError,
     VerificationError,
 )
+from updates2mqtt.oci.client import retry_after
 from updates2mqtt.oci.transports.httpx_transport import HttpxTransport
 from updates2mqtt.pinned_releases import VersionTag, newer_release
 
@@ -111,6 +113,9 @@ REPO_TEMPLATES: dict[str, str] = {
 TAG_PAGE_SIZE = 1000
 # timeout for each registry request
 REGISTRY_TIMEOUT = 30.0
+# GHCR limits by the minute, but often only asks for a wait of microseconds, so it's worth trying again at once
+MAX_SHORT_WAIT = 1.0
+SHORT_WAIT_RETRIES: tuple[float, ...] = (0.1, 0.25, 0.5)  # least time to wait before each retry
 
 # source: https://specs.opencontainers.org/distribution-spec/?v=v1.0.0#pull
 OCI_NAME_RE = r"[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*(\/[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*)*"
@@ -791,6 +796,17 @@ class CachingRegistryTransport(HttpxTransport):
             kwargs["extensions"]["hishel_ttl"] = ttl
 
     def send(self, request: HttpRequest) -> HttpResponse:
+        """Try again if the registry asks for only a moment's wait, leaving longer ones to the caller"""
+        response: HttpResponse = self.send_once(request)
+        for least in SHORT_WAIT_RETRIES:
+            wait: float | None = retry_after(response) if response.status_code == 429 else None
+            if wait is None or wait > MAX_SHORT_WAIT:
+                break
+            time.sleep(max(wait, least))
+            response = self.send_once(request)
+        return response
+
+    def send_once(self, request: HttpRequest) -> HttpResponse:
         try:
             response: HttpResponse = super().send(request)
         except TransportError:

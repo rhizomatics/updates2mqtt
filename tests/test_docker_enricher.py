@@ -1,4 +1,5 @@
 from collections import defaultdict
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import Mock
 
@@ -9,7 +10,7 @@ import yaml
 from pytest_httpx import HTTPXMock
 
 from tests.lib_test import docker_config
-from tests.oci.fake_registry import FakeRegistry
+from tests.oci.fake_registry import FakeRegistry, json_reply
 from updates2mqtt.config import (
     PKG_INFO_FILE,
     SOURCE_PLATFORM_GITHUB,
@@ -884,6 +885,43 @@ def test_lookup_rate_limited_throttles() -> None:
     assert result.throttled
     throttler.throttle.assert_called_once()
     assert throttler.throttle.call_args.kwargs["retry_secs"] == 42
+
+
+@pytest.mark.parametrize(
+    ("wait", "refusals", "attempts", "expected"),
+    [
+        ("retry-after: 753.76µs, allowed: 44000/minute", 2, 3, 200),
+        ("retry-after: 753.76µs, allowed: 44000/minute", 99, 4, 429),
+        ("retry-after: 42s", 99, 1, 429),
+        ("slow down", 99, 1, 429),
+    ],
+)
+def test_short_waits_retried(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, wait: str, refusals: int, attempts: int, expected: int
+) -> None:
+    """Over real HTTP and the real cache, as a refusal mustn't be served again from it"""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("updates2mqtt.integrations.docker_enrich.SHORT_WAIT_RETRIES", (0.0, 0.0, 0.0))
+    fake = FakeRegistry(auth=None)
+    fake.add_image("org/app", "latest")
+    original, seen = fake.handle, []
+
+    def refuse(method: str, url: str, headers: Any, body: bytes = b"") -> Any:
+        seen.append(url)
+        if len(seen) <= refusals:
+            return json_reply(429, {"errors": [{"code": "TOOMANYREQUESTS", "message": wait}]})
+        return original(method, url, headers, body)
+
+    fake.handle = refuse  # type: ignore[method-assign]
+    transport = CachingRegistryTransport(RegistryConfig())
+    try:
+        with fake.serve() as registry:
+            response = transport.send(
+                HttpRequest("GET", f"http://{registry}/v2/org/app/manifests/latest", kind="manifest")
+            )
+    finally:
+        transport.close()
+    assert (response.status_code, len(seen)) == (expected, attempts)
 
 
 def test_lookup_skipped_while_throttled() -> None:

@@ -174,6 +174,10 @@ class SignatureChecker:
         settled: bool = first_seen is None or now - first_seen >= self.settle_time
         try:
             status, signers = self.find_signers(index_name, name, digest, token)
+        except RateLimitedError as e:
+            # already logged, and only temporary
+            log.debug("Signature not checked, will retry at next scan: %s", e, image=image, digest=digest)
+            return known or SignatureResult(SignatureStatus.UNKNOWN)
         except Exception as e:
             # whatever's wrong, such as malformed data from the registry, mustn't stop the container being reported
             if f"{image}@{digest}" not in self.warned:
@@ -188,7 +192,7 @@ class SignatureChecker:
         self, index_name: str, name: str, digest: str, token: str | None
     ) -> tuple[SignatureStatus, frozenset[Signer]]:
         if self.lookup.throttler.check_throttle(index_name):
-            raise SignatureCheckError(f"{index_name} is rate limiting")
+            raise RateLimitedError(f"{index_name} is rate limiting")
         try:
             bundles: list[bytes] = self.fetch_bundles(Reference(index_name, name), digest, token)
         except RateLimitedError as e:
