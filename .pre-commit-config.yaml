@@ -69,7 +69,6 @@ repos:
           - paho-mqtt
           - types-PyYAML
           - omegaconf
-          - sigstore
           - types-docker
           - hishel[httpx]<2
           - usingversion
