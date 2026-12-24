@@ -56,9 +56,17 @@ If containers that are gone still show in Home Assistant as *Unavailable*, their
 
 **A**: Updates2MQTT shows a version only when it can be sure which version the image is, usually from an image label or annotation, or a version tag. Images pulled as `latest` without a version label, such as `eclipse-mosquitto:latest`, leave only the digest to go on. Pinning a version tag in the compose file, e.g. `eclipse-mosquitto:2.0.18`, usually fixes this, or the `version_policy` setting or `updates2mqtt.version_policy` label can change how the version is chosen, see [Customizing Versions](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#customizing-versions).
 
+**Q**: Why hasn’t my container on the `Auto` update policy updated yet?
+
+**A**: From v1.22.0, automatic updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. To install it now, or change how long to wait, see [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown).
+
+**Q**: Can I undo an update?
+
+**A**: From v1.22.0, yes, with the `rollback` command, see [Rolling back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back).
+
 **Q**: Does Updates2MQTT remove the old images after an update?
 
-**A**: From v1.14.1 it can, but it’s off by default. Set `remove_old_image: true` in the `docker` section of the [config file](https://updates2mqtt.rhizomatics.org.uk/configuration/using_a_config_file/index.md), or the `U2M_REMOVE_OLD_IMAGE=true` env var, to remove the replaced image after a successful update, unless something else still uses it. Images left over from before, or from updates made outside Updates2MQTT, can be cleared with `docker image prune`.
+**A**: From v1.14.1 it can, but it’s off by default. Set `remove_old_image: true` in the `docker` section of the [config file](https://updates2mqtt.rhizomatics.org.uk/configuration/using_a_config_file/index.md), or the `U2M_REMOVE_OLD_IMAGE=true` env var, to remove the replaced image after a successful update, unless something else still uses it. From v1.22.0 it’s kept for as long as the container’s [cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown), 3 days by default, so the update can be [rolled back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back). Images left over from before, or from updates made outside Updates2MQTT, can be cleared with `docker image prune`.
 
 **Q**: Something I’d changed inside a container went away after updating it. Why?
 

@@ -7,7 +7,13 @@ From v1.18.0:
 - Updates install exactly the image that was checked
 - Updates2MQTT keeps a release history of when it first saw each image
 - A version tag that’s been re-pushed with different content is reported
-- An update *cooldown* is calculated and reported, but **not yet enforced**
+- An update *cooldown* is calculated and reported
+
+From v1.22.0:
+
+- The cooldown holds back *Auto* updates
+- An update can be rolled back
+- Every update and rollback is recorded in an audit log
 
 ## Installing exactly what was checked
 
@@ -40,9 +46,16 @@ A moved tag isn’t always a problem. Some publishers, including Docker’s *Off
 
 A cooldown is how long a release has to have been around before it’s eligible to install. Most supply chain attacks are found and removed within days, so waiting a little avoids most of them, while still getting fixes reasonably quickly.
 
-Observe only in v1.18.0
+What it does depends on the container’s update policy:
 
-In v1.18.0 the cooldown is calculated and reported, but doesn’t hold anything back. Updates show and install exactly as before, and *Auto* updates still happen straight away. A future release will enforce it for *Auto* updates, after giving notice, see the [rollout plan](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/#rollout-phases). The attributes show what would have been held, to help choose a setting before then.
+- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant isn’t offered it until then, and the entity’s `held` attribute says why
+- **Passive**: the update is shown straight away, with its cooldown in the attributes, and can be installed whenever you choose
+
+Changed in v1.22.0
+
+Before v1.22.0 the cooldown was only reported, and *Auto* updates happened straight away. To go back to that, set `cooldown: 0`, for all containers or only the ones that need it.
+
+This includes Updates2MQTT’s own container, if it’s on *Auto*. Local builds have no cooldown.
 
 The default is 3 days. Change it for all containers in the `docker` section of the config file:
 
@@ -74,8 +87,8 @@ When an update is available, its Home Assistant entity has a `cooldown` attribut
 | `release_time`        | When the cooldown started                                                                             |
 | `release_time_source` | `first_seen` from the release history, or `release_published` if a GitHub release was published later |
 | `until`               | When the update becomes eligible                                                                      |
-| `active`              | `true` while the update would be held                                                                 |
-| `enforced`            | `false` in v1.18.0, as the cooldown is only reported                                                  |
+| `active`              | `true` until then                                                                                     |
+| `enforced`            | `true` if it holds the update back, for *Auto* containers, `false` if it’s only reported              |
 
 These can be used in Home Assistant templates and automations, for example to show how long is left, or to only install updates whose cooldown has finished:
 
@@ -84,6 +97,70 @@ template example
 ```yaml
 {{ state_attr('update.dockernuc_docker_mosquitto', 'cooldown').until }}
 ```
+
+While an *Auto* update is held, there’s also a `held` attribute:
+
+| Attribute | Meaning                                                                             |
+| --------- | ----------------------------------------------------------------------------------- |
+| `reason`  | `cooldown`, or `rolled_back` for a release you’ve [rolled back](#rolling-back) from |
+| `since`   | When this container’s updates started being held                                    |
+| `until`   | When the hold ends, or empty if it’s until there’s a newer release                  |
+
+### Installing during a cooldown
+
+A command always installs the update, whatever its cooldown. Use one if a release fixes something urgent. From a Home Assistant script, automation or *Developer Tools → Actions*:
+
+Home Assistant action
+
+```yaml
+action: mqtt.publish
+data:
+  topic: updates2mqtt/dockernuc/docker
+  payload: docker|mosquitto|install
+```
+
+The [command topic](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#command-topic) can also name the digest to install, so nothing else can be installed in its place.
+
+### Images that are updated often
+
+Only the image a tag points to now is ever installed. If a tag moves to a newer image during a cooldown, the wait starts again for the new one, and the one it replaced is never installed, since a release replaced that quickly may have been withdrawn for a good reason.
+
+So a container on a tag that’s updated every day or two, such as a `nightly`, may never get through a 3 day cooldown. A warning is logged once updates have been held for three times the cooldown. Give that container a shorter `updates2mqtt.cooldown`, or use a tag that changes less often.
+
+## Rolling back
+
+If an update turns out badly, the `rollback` command goes back to the image it replaced:
+
+Home Assistant action
+
+```yaml
+action: mqtt.publish
+data:
+  topic: updates2mqtt/dockernuc/docker
+  payload: docker|mosquitto|rollback
+```
+
+The previous image is used if it’s still on the host, and otherwise pulled again by its digest. The container is then recreated in the same way as for an update. The entity’s `rollback` attribute has the version, digest and time of the update that would be undone, and is empty if there’s nothing to roll back.
+
+- A container on *Auto* won’t install that release again by itself. It waits for a newer one, or for an install command
+- Only the image changes. If the newer version changed its data, such as migrating a database, the older one may not be able to read it, so check the application’s own advice, and your backups
+- It goes back one update, made by Updates2MQTT v1.22.0 or later, and only while the container still runs what that update installed
+- Containers pinned to a digest, and local builds, can’t be rolled back
+- If other containers use the same image and tag, they’ll go back too when next recreated by Docker Compose
+
+With `remove_old_image` on, a replaced image is kept until the new one has run for the container’s cooldown, and then removed, so it’s there if it’s needed.
+
+## Audit log
+
+Each update and rollback, successful or not, is added to `update_audit.jsonl` in the `conf` directory, one JSON object to a line, with:
+
+- when it happened, the container and the image
+- `trigger`, either `auto` for the update policy, or `command` for Home Assistant and anything else that uses the command topic
+- the versions and image ids before and after, and the digest installed
+- whether it was `during_cooldown`
+- `result`, which is `ok`, `failed`, or `started` for Updates2MQTT updating itself, as it’s replaced before the outcome is known
+
+Updates2MQTT only ever adds to it, so delete or rotate it yourself if it gets too long.
 
 ## Strict registry checks
 

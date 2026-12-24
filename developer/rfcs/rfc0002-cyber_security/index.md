@@ -1,8 +1,8 @@
 # RFC 0002 Cyber Security Improvements
 
-| Raised     | Status                | Closed | Implementation                               |
-| ---------- | --------------------- | ------ | -------------------------------------------- |
-| 2026-11-14 | Partially Implemented |        | Phases 0 and 1 in 1.18.0; later phases draft |
+| Raised     | Status                | Closed | Implementation                                                  |
+| ---------- | --------------------- | ------ | --------------------------------------------------------------- |
+| 2026-11-14 | Partially Implemented |        | Phases 0 and 1 in 1.18.0, phase 2 in 1.22.0; later phases draft |
 
 |                |                          |
 | -------------- | ------------------------ |
@@ -90,6 +90,9 @@ A cooldown is only as good as its clock.
   - For `Passive` containers, still show the newest version, but mark it as in cooldown, so a person can decide.
   - Proposed starting default: 3 days, to be checked against data from the observe-only phase.
 - **Updates2MQTT’s own self-update** follows the same policy.
+- **Superseded releases are never installed.** Only the digest a tag points to now can be installed, once it has been known for the cooldown.
+  - If a tag moves on during a cooldown, the digest it left isn’t installed when its own cooldown ends. A release replaced that quickly may have been withdrawn because it was bad, and registries usually still serve it by digest.
+  - The cost is that a tag which moves more often than its cooldown never becomes eligible. This is logged as a warning once updates have been held for three cooldowns, and `held.since` shows how long it’s been. The answer is a shorter cooldown for that container, or a slower moving tag.
 - **Breaking change.** Document it clearly:
   - Auto-updated containers will no longer update as soon as a release appears, unless the defaults are overridden.
   - Users may want stricter settings than the defaults.
@@ -98,19 +101,14 @@ A cooldown is only as good as its clock.
   - It has fewer known CVEs than the installed image, and adds no new critical or high ones (see scanning).
   - Each exception is recorded in the entity attributes, so it’s visible why an update came early.
 - **Forcing an update during cooldown** is at the user’s discretion, typically for a critical fix.
-  - Home Assistant’s MQTT update entity sends a fixed install payload and, as far as we know, has no “install specific version” support. *To verify.*
-  - Options:
-    - a separate MQTT `button` entity, “Install now, ignoring cooldown”
-    - an install command payload that carries the digest, for scripts and automations
+  - Any install command on the MQTT command topic does it, optionally naming the digest. Only updates started by the `Auto` policy are held.
+  - The audit log records that it was done during a cooldown.
+  - A separate MQTT `button` entity, “Install now, ignoring cooldown”, was considered, and can be added if publishing a command proves too awkward.
   - Home Assistant’s own *Skip version* already covers the opposite case.
 - **What Home Assistant shows:**
-  - `latest_version` is the newest *eligible* version, so the update entity only offers what the policy allows. For `Passive` containers it is the newest version, marked as in cooldown.
-  - Proposed attributes:
-    - `cooldown_policy`
-    - `cooldown_until`
-    - `release_time` and `release_time_source`
-    - `held_versions`, listing each held version with its digest and eligible-from time
-    - `cooldown_exception`
+  - For `Auto` containers, a held update isn’t offered: `latest_version` in the state topic is the installed version until the hold ends. The general topic, and so the entity’s attributes, still describe the newer release.
+  - For `Passive` containers `latest_version` is the newest version, marked as in cooldown.
+  - The `cooldown` attribute has the policy, release time and its source, and when it ends. The `held` attribute has the reason, when holding started and when it ends.
   - Watch for Home Assistant changes that would support this better, or propose them.
 
 ### Trust levels
@@ -139,29 +137,56 @@ This is the strongest signal available, and it wasn’t in the first draft.
 
 ### Image scanning
 
+Two jobs: scan a new image before it’s installed, and scan installed images again when the vulnerability database changes, since most CVEs are found after an image is released.
+
 - **Sources, in order of preference:**
   1. **Attestations attached to the image:** SBOMs and VEX documents published with it. These are free to read and tied to the digest.
   1. **Public scan results for the digest,** where available, such as Docker Scout for some images or Chainguard’s images. Few registries publish these, so this is a bonus, not something to rely on.
-  1. **A scanning service the user configures,** such as a Trivy server or Grype.
-     - A vulnerability database is a few hundred MB and needs regular refreshes, so it runs as a separate service, not inside Updates2MQTT.
-     - Document a Compose example.
+  1. **A scanner the user opts in to,** Trivy or Grype.
+- **How the scanner runs:** in a short-lived container that Updates2MQTT starts for each scan, reading the image from the registry.
+  - A Trivy server isn’t enough by itself. It holds the vulnerability database, but its documentation only covers the `trivy` command line calling it, not asking it over HTTP to scan an image. Grype has no server mode of its own that we’ve found.
+  - So something has to run the scanner’s command line. Bundling it in the Updates2MQTT image would make the image larger, and add the scanner’s own CVEs to it.
+  - A vulnerability database is a few hundred MB, so it’s kept outside the scan container: in a Trivy server the user runs, or a cache volume. Document a Compose example.
+  - The self-update helper container is a precedent, but it shares Updates2MQTT’s mounts, including the Docker socket. A scan container must not.
+  - It won’t work behind a Docker socket proxy that blocks creating containers. Report that rather than failing quietly.
+- **The scanner is a supply chain risk too.** Malicious Trivy releases were published in March 2026: [v0.69.4](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23), then v0.69.5 and v0.69.6 on Docker Hub. So the scan container is:
+  - off by default
+  - pinned by digest, and subject to its own cooldown
+  - given no Docker socket and no host mounts, other than a database cache
+- **What’s scanned:** the approved registry digest, before it’s pulled. `pull_approved()` tags an image as soon as it’s pulled, so scanning after that would leave a rejected image under the live tag.
+- **When it’s scanned:** in a background queue, not in `analyze()`, which handles one container at a time, so slow scans would delay every other container.
+  - Results are kept by digest and database version, so containers sharing an image share a scan.
+  - Installed images are scanned again when the database version changes. A Trivy server reports it at `/version`.
+  - Keep each image’s SBOM where possible, so scanning again doesn’t download the image again.
 - **Results go into the image attributes:**
   - counts by severity for the installed and new images
-  - new critical or high CVEs
-  - the scan source and when it ran
+  - CVEs fixed and introduced by the update, which [security updates only mode](https://github.com/rhizomatics/updates2mqtt/issues/243) needs too
+  - the scan source, database version and when it ran
 - **Uses:**
-  - **Clearing:** after cooldown, a scan with no new critical or high CVEs clears the image for update. A failed scan holds it and says why.
+  - **Holding:** an *Auto* update that adds critical or high CVEs the installed image doesn’t have is held, using the same `held` state as a cooldown, with its own reason. The comparison is with the installed image, as a fixed limit could block images that always have some.
+  - **No result:** a failed or missing scan holds an *Auto* update and says why. An update asked for by command goes ahead, with a warning.
   - **Exception:** before cooldown ends, a new image with fewer CVEs than the installed one, and no new critical or high ones, can skip the rest of the cooldown.
+- **Limits:** a scan finds known CVEs, not a freshly compromised release. That’s what the cooldown is for, so a clean scan alone never shortens one.
+- **Delivered in steps:**
+  1. Report only: scan installed and new images, publish the results, and scan again on database changes. This needs nothing from phase 3.
+  1. Hold *Auto* updates.
+  1. Security updates only mode, and early release from cooldown.
+- **To check in a trial first:** private registry credentials, Podman, time and memory on small hosts, and whether `trivy sbom` works with a server.
 
 ### Rollback and audit
 
 - **Keep the previous image** until the new one has been running for at least the cooldown period, so a bad update can be undone quickly.
-  - This changes how `remove_old_image` works: removal is deferred rather than immediate.
-- **Rollback command:** a `docker|<name>|rollback` MQTT command that re-tags and redeploys the previous digest.
+  - With `remove_old_image` on, removal is deferred by the container’s cooldown rather than immediate. With it off, images are never removed, as before.
+- **Rollback command:** a `docker|<name>|rollback` MQTT command that re-tags and redeploys the previous image.
+  - If the previous image has been removed, it’s pulled again by digest.
+  - One step back only, and only while the container still runs what the recorded update installed.
+  - Not available for containers pinned to a digest, where the compose file decides the image, or for local builds.
+- **A release rolled back from is held** for `Auto` containers, until there’s a newer one or it’s installed by command. Otherwise the next scan would put it straight back.
 - **Audit log:** an append-only log of every update:
-  - container, old and new digest, and time
-  - the command or policy that triggered it, and any cooldown exception
-  - kept in `/app/conf`, which helps incident response
+  - container, versions, image ids and new digest, and time
+  - the command or policy that triggered it, and whether it was during a cooldown
+  - kept in `conf/update_audit.jsonl`, which helps incident response
+- State for all of this is in `conf/update_history.json`. If it’s lost, there’s nothing to roll back to until the next update, but cooldowns aren’t affected.
 
 ### Hardening Updates2MQTT itself
 
@@ -185,13 +210,13 @@ This is the strongest signal available, and it wasn’t in the first draft.
 
 Each phase can ship and be useful on its own, and each builds the foundation the next one needs.
 
-| Phase                              | Delivers                                                                                                                                          | Behaviour change                                              | Why this order                                                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                    | None visible, except the new warning attribute                | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships |
-| **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                              | None: attributes only                                         | Shows users the effect before enforcement, and gives real data for choosing the default duration                   |
-| **2. Cooldown enforced**           | Enforcement for `Auto`. Marking for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update   | **Breaking:** auto-updates wait for the cooldown              | The main protection. Rollback ships with it so being strict carries less risk                                      |
-| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image | Signed images may update sooner, and changed signers are held | Gives evidence-based exceptions, which make strict cooldowns livable                                               |
-| **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype service, scan attributes, scan-based clearing and exceptions                                | Scans can hold or clear updates                               | Most moving parts and external dependencies, so built last on a settled policy model                               |
+| Phase                              | Delivers                                                                                                                                                                     | Behaviour change                                                                 | Why this order                                                                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                               | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
+| **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                         | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
+| **2. Cooldown enforced**           | Enforcement for `Auto`. Marking for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update                              | **Breaking:** auto-updates wait for the cooldown                                 | The main protection. Rollback ships with it so being strict carries less risk                                                         |
+| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image                            | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
+| **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
 
 - **1.18.0 delivered phases 0 and 1:**
   - digest-pinned installs
@@ -200,7 +225,13 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - the `docker.cooldown` setting, defaulting to `3d`, with the `updates2mqtt.cooldown` label and `UPD2MQTT_COOLDOWN` env var
   - SHA-pinned GitHub Actions
   - documentation of MQTT ACLs and Docker API access
-- **Not yet done:** registry push time as a release-time source. 1.18.0 uses first sighting, plus GitHub release `published_at` when that’s later.
+- **1.22.0 delivered phase 2:**
+  - cooldown enforced for *Auto*, including Updates2MQTT’s own updates, and reported for *Passive*
+  - `held` and `rollback` attributes
+  - the `rollback` command, and holding of releases rolled back from
+  - replaced images kept for the cooldown when `remove_old_image` is on
+  - the audit log
+- **Not yet done:** registry push time as a release-time source. First sighting is used, plus GitHub release `published_at` when that’s later. Exceptions to a cooldown need the evidence from phases 3 and 4.
 - Phases 0 and 1 need only one or two new settings, which can go into the current configuration system without waiting for [RFC 0003](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0003-configuration/index.md).
 - If RFC 0003 lands first, the cooldown and trust settings should be designed in its model from the start.
 
@@ -213,8 +244,12 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 
 ## Open questions
 
-- Default cooldown duration, and whether `Passive` containers should have a separate one. Decide with data from phase 1.
-- Should a held update be hidden from Home Assistant entirely, or shown as in cooldown? This RFC proposes hiding it for `Auto` and showing it for `Passive`.
+- Default cooldown duration. 3 days for now, and whether `Passive` containers should have a separate one.
 - Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured?
 - Dependency cost of Sigstore verification in the Docker image.
-- Whether the rollback command should be exposed as a Home Assistant button entity, or only as an MQTT command.
+- Whether install during cooldown, and rollback, should also be Home Assistant button entities. They’re only MQTT commands so far.
+
+## Decided
+
+- A held update is hidden from Home Assistant’s update entity for `Auto`, and shown as in cooldown for `Passive`.
+- Superseded releases are never installed, see [Cooldown](#cooldown).

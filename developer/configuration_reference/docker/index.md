@@ -64,7 +64,7 @@ remove_old_image: bool = (
 )
 ```
 
-Remove the previous image once a container has been recreated with the new one, from `U2M_REMOVE_OLD_IMAGE`
+Remove the previous image once a container has run the new one for as long as its cooldown, so an update can be rolled back, or straight away if it has none, from `U2M_REMOVE_OLD_IMAGE`
 
 ### compose_version
 
@@ -197,7 +197,7 @@ Portainer API access, for stacks managed by Portainer
 cooldown: str = '3d'
 ```
 
-How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Observe only for now, reported in the update attributes, see RFC 0002
+How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Holds back updates for containers on the `Auto` policy, and is only reported for the others, see RFC 0002
 
 ### pinned_releases
 
