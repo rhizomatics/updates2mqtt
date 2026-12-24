@@ -13,6 +13,7 @@ The core configuration can be supplied by environment variables and container la
 | U2M_REMOVE_OLD_IMAGE | false        |
 | U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.0. See [Update cooldown](supply_chain.md#update-cooldown) |
 | U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](supply_chain.md#offering-updates-during-a-cooldown), from v1.23.0 |
+| U2M_CHECK_SIGNATURES | false, or true to report [who signed each image](supply_chain.md#image-signatures), from v1.23.0 |
 | U2M_HEARTBEAT_FILE   | `updates2mqtt.heartbeat` in the temp dir, see [Health Check](../installation.md#health-check) |
 | PORTAINER_URL        | *NONE*       |
 | PORTAINER_API_KEY    | *NONE*       |

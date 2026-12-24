@@ -16,7 +16,7 @@ from docker import DockerClient
 import updates2mqtt.integrations.docker as mut
 from tests.lib_test import docker_config
 from tests.oci.fake_registry import REGISTRY, FakeRegistry
-from updates2mqtt.config import NodeConfig, RegistryAPI, RegistryConfig
+from updates2mqtt.config import NodeConfig, RegistryAPI, RegistryConfig, unrecognised_env_vars
 from updates2mqtt.helpers import Throttler
 from updates2mqtt.integrations.docker_enrich import ContainerDistributionAPIVersionLookup, DockerImageInfo
 from updates2mqtt.integrations.signatures import (
@@ -343,6 +343,14 @@ def test_only_installed_image_checked(
     assert (report["status"], report["change"]) == ("verified", None)
     assert not [r for r in registry.requests if NEW in r.path]
     logger.warning.assert_not_called()
+
+
+def test_switched_on_by_env_var(mock_docker_client: DockerClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("U2M_CHECK_SIGNATURES", "true")
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(docker_config(discover_metadata={}), NodeConfig())
+    assert uut.signature_checker is not None
+    assert unrecognised_env_vars({"U2M_CHECK_SIGNATURES": "true"}) == []
 
 
 def test_library_not_installed(mock_docker_client: DockerClient, monkeypatch: pytest.MonkeyPatch) -> None:
