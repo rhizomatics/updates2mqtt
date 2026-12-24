@@ -10,7 +10,7 @@ ARG BASE_IMAGE=python-base
 # Dependabot follows `latest`, which is only the uv binary, with no shell, apt or Python. The tool
 # stages are only copied from, never built. Docker tools come from their release images rather than
 # apt, which lags upstream releases.
-FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim@sha256:e77ac878fd4efce2e1def4c187ce5c96b81ad57ef7a744adb29e668650479e02 AS python-base
+FROM ghcr.io/astral-sh/uv:python3.15-trixie-slim@sha256:864fec3566dc96fed76c6cc5aeb3b7d4f508f857b9ab976f418afcc502baafcf AS python-base
 FROM docker:29.10.2-cli AS docker-cli
 FROM docker/buildx-bin:0.39.1 AS docker-buildx
 FROM docker/compose-bin:v5.8.1 AS docker-compose
