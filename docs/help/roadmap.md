@@ -8,7 +8,7 @@ description: Future plans and ideas for Updates2MQTT
 
 - Podman rootless and Incus support ([#17](https://github.com/rhizomatics/updates2mqtt/issues/17), [#230](https://github.com/rhizomatics/updates2mqtt/issues/230))
   - Rootful Podman is in beta since 1.20.0, through its Docker compatible API
-- Image signature checks and image scanning for cyber hardening, see [RFC 0002](../developer/rfcs/rfc0002-cyber_security.md)
+- Holding updates when an image's signer changes, which is only reported so far, and image scanning, for cyber hardening, see [RFC 0002](../developer/rfcs/rfc0002-cyber_security.md)
   - ~~Cooldown~~ calculated and reported since 1.18.0, enforced from 1.22.0, with rollback
 - Stay a set time behind a tag that changes often, such as installing the `nightly` build from 3 days ago each day
   - An option for each container, separate from the cooldown, which never installs an image the tag has moved on from

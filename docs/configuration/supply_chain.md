@@ -3,7 +3,7 @@ tags:
   - security
   - cooldown
 title: Supply Chain Protection
-description: How Updates2MQTT guards against supply chain attacks - installing exactly the checked image, release history, tag moves, update cooldowns, rollback and the audit log
+description: How Updates2MQTT guards against supply chain attacks - installing exactly the checked image, release history, tag moves, update cooldowns, rollback, the audit log and image signatures
 ---
 # Supply Chain Protection
 
@@ -24,6 +24,10 @@ From v1.22.0:
 - The cooldown holds updates back, both in Home Assistant and for *Auto* updates
 - An update can be rolled back
 - Every update and rollback is recorded in an audit log
+
+From v1.23.0:
+
+- Who signed an image can be reported, with a warning if that changes
 
 ## Installing exactly what was checked
 
@@ -245,23 +249,85 @@ directory, one JSON object to a line, with:
 
 Updates2MQTT only ever adds to it, so delete or rotate it yourself if it gets too long.
 
+## Image signatures
+
+Some publishers sign their images with [Sigstore](https://www.sigstore.dev), usually from the project's own
+build workflow. From v1.23.0, Updates2MQTT can check those signatures, and report who made them. It's off by
+default, as it means more requests to registries:
+
+```yaml title="config.yaml snippet"
+docker:
+  check_signatures: true
+```
+
+If the new image isn't signed by the same signer as the installed one, or isn't signed at all when the
+installed one was, a warning is logged, once for each new image. That can happen when a publisher changes how
+they build their images, but also if someone else has published one in their name, so check before updating.
+
+**It only reports.** Nothing is held back, for *Auto* updates either, and cooldowns aren't changed. Once you've
+updated, the new image's signer is the one later images are compared with.
+
+The `signature` attribute has:
+
+| Attribute | Meaning |
+|---|---|
+| `status` | `verified`, `unsigned`, `unverified` if there are signatures but none could be verified, or `unknown` if they couldn't be checked, for example because the registry is rate limiting |
+| `signers` | The `identity` of each signer, usually the web address of a build workflow, and the `issuer` that vouched for them, such as GitHub |
+| `installed_status` | The same as `status`, for the installed image |
+| `installed_signers` | The same as `signers`, for the installed image |
+| `change` | `signer_changed`, `missing` or `unverified` if the new image's signature isn't as good as the installed one's, otherwise empty |
+
+Images are often signed a little after they're pushed, so `change` stays empty, and nothing is logged, until the new
+image has been known for a couple of hours.
+
+### What a signature tells you
+
+A signature shows where an image came from, not that it's safe. A malicious release made through the project's
+own build workflow is signed just like any other, which is what cooldowns are for. Anyone can sign an image, so
+look at who the signer is, not only that the status is `verified`.
+
+Most images aren't signed, or not in a way that can be found. Of 24 popular images checked in December 2026,
+only five had signatures that Updates2MQTT can find. It doesn't find or verify:
+
+- signatures made by older versions of cosign, saved as a tag ending in `.sig`
+- signatures made with a key pair, rather than an identity
+- attestations kept by GitHub, but not in the registry
+- signatures only on the image for one platform, rather than the multi-platform image
+- the provenance Docker's BuildKit adds, which isn't signed
+
+The same image can be signed in one registry and not in another. For example, Dex is signed on GHCR, but not on
+Docker Hub.
+
+### Requirements
+
+Updates2MQTT needs to reach `tuf-repo-cdn.sigstore.dev` for Sigstore's public keys, which it downloads when first
+needed and then daily. If it can't, the status is `unknown`. Nothing about your containers is sent there.
+
+The Docker image has everything needed. If you installed from PyPI, add the `signatures` extra, which installs
+about 40 MB of further packages:
+
+```bash
+pip install "updates2mqtt[signatures]"
+```
+
 ## Strict registry checks
 
 Anything Updates2MQTT fetches from a registry by its digest, such as a platform's image manifest or
 an image config, is always checked against that digest. But a scan looks an image up by its tag, such
-as `latest`, and the registry then says which digest the tag points to, in a response header that by
-default is trusted. That digest is the one shown in Home Assistant, recorded in the release history,
+as `latest`, and the registry then says which digest the tag points to, in a response header. That digest is the one shown in Home Assistant, recorded in the release history,
 and pulled by an update.
 
-Strict mode checks it instead, refusing registry data it can't verify:
+Strict mode, on by default, checks that header rather than trusting it, and refuses registry data it can't verify:
 
 - The digest a registry reports for a tag must match the manifest it serves
 - A digest in an algorithm Updates2MQTT can't compute is rejected, rather than trusted
 
+To switch it off, which logs a warning at startup:
+
 ```yaml title="config.yaml snippet"
 docker:
   registry:
-    strict: true
+    strict: false
 ```
 
 A registry that follows the OCI specification always passes these checks. If one fails, the image
@@ -269,10 +335,9 @@ is shown with no update, and an error is logged, as either the registry or somet
 Updates2MQTT is serving content that isn't what it claims to be.
 
 Strict mode applies to the built-in registry client, the default `OCI_V2` and `OCI_V2_MINIMAL`
-values of `docker.registry.api`, not to `DOCKER_CLIENT`. It's off by default for now. Further
-checks, such as image signatures, will be added to it as described in [RFC 0002](../developer/rfcs/rfc0002-cyber_security.md).
+values of `docker.registry.api`, not to `DOCKER_CLIENT`.
 
 ## Related
 
 - [Improving Security](security.md), including restricting who can send update commands over MQTT
-- [RFC 0002 Cyber Security](../developer/rfcs/rfc0002-cyber_security.md), for the full plan, including signature checks and image scanning
+- [RFC 0002 Cyber Security](../developer/rfcs/rfc0002-cyber_security.md), for the full plan, including image scanning

@@ -92,7 +92,7 @@ class RegistryConfig:
     strict: bool = True
     """Refuse registry data that can't be verified, rather than trusting the registry, for the OCI clients.
     For now, checks the digest the registry reports for a tag against the manifest it serves.
-    More checks, such as image signatures, will be added under this setting, see RFC 0002"""
+    Image signatures are separate, see `check_signatures`"""
 
 
 class TlsMode(StrEnum, metaclass=CaseInsensitiveEnumMeta):
@@ -309,6 +309,9 @@ class DockerConfig:
     hold_passive: bool = True
     """Don't offer updates in Home Assistant for containers on the `Passive` policy until their cooldown ends.
     If off, they're offered straight away, with a warning in the release notes that they're still in cooldown"""
+    check_signatures: bool = False
+    """Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if
+    that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`"""
     pinned_releases: PinnedReleases = PinnedReleases.OFF
     """For containers pinned to a version, e.g. `frigate:0.18.3`, or to the digest of an image with a version label,
     report the newest release up to this level of change, `PATCH`, `MINOR` or `MAJOR`, or `OFF` not to look.

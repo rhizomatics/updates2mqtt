@@ -4,6 +4,7 @@
   or an update of Updates2MQTT itself, doesn't reset the clock
 - Tag moves: a versioned tag, such as `2.0.18`, found pointing at a different digest than before
 - Cooldown: how long a release has to be known before it's eligible to update
+- Signatures: who signed each image, and whether that's changed since the installed one
 
 The image's own `created` timestamp is set by whoever built it, so can't be trusted as a release
 time. The first sighting here is the default. When the registry says the tag was pushed is used instead
@@ -104,11 +105,88 @@ class Sighting:
     tag_move: TagMove | None = None
 
 
+class SignatureStatus(StrEnum):
+    """What's known about an image's signatures"""
+
+    VERIFIED = "verified"
+    """At least one valid signature, made by the signers listed, which doesn't show that the image is safe"""
+    UNSIGNED = "unsigned"
+    """No signature found in the registry"""
+    UNVERIFIED = "unverified"
+    """There are signatures, but none could be verified, e.g. invalid, or made with a key rather than an identity"""
+    UNKNOWN = "unknown"
+    """Couldn't be checked, e.g. the registry is rate limiting"""
+
+
+class SignatureChange(StrEnum):
+    """How a new image's signatures compare with the installed one's"""
+
+    SIGNER_CHANGED = "signer_changed"
+    """A signer of the installed image hasn't signed the new one, though others have"""
+    MISSING = "missing"
+    """The installed image is signed, and the new one isn't"""
+    UNVERIFIED = "unverified"
+    """The installed image's signature was verified, and the new one's can't be"""
+
+
+@dataclass(frozen=True, order=True)
+class Signer:
+    """Who signed an image"""
+
+    identity: str  # usually the URL of a CI workflow, less the branch or tag it ran for, or an email address
+    issuer: str | None = None  # the login provider that vouched for them
+
+    def as_dict(self) -> dict[str, str | None]:
+        return {"identity": self.identity, "issuer": self.issuer}
+
+
+@dataclass(frozen=True)
+class SignatureResult:
+    status: SignatureStatus
+    signers: frozenset[Signer] = frozenset()
+    settled: bool = False  # known for long enough that its publisher should have finished signing it
+
+    def signer_dicts(self) -> list[dict[str, str | None]]:
+        return [s.as_dict() for s in sorted(self.signers, key=lambda s: (s.identity, s.issuer or ""))]
+
+
+@dataclass
+class SignatureReport:
+    """Signatures of the latest image, and of the installed one if there's an update"""
+
+    latest: SignatureResult
+    installed: SignatureResult | None = None
+
+    @property
+    def change(self) -> SignatureChange | None:
+        """Only once the publisher has had time to sign the new image"""
+        if self.installed is None or not self.installed.signers or not self.latest.settled:
+            return None
+        if self.latest.status == SignatureStatus.UNSIGNED:
+            return SignatureChange.MISSING
+        if self.latest.status == SignatureStatus.UNVERIFIED:
+            return SignatureChange.UNVERIFIED
+        if self.latest.status == SignatureStatus.VERIFIED and not self.installed.signers <= self.latest.signers:
+            return SignatureChange.SIGNER_CHANGED
+        return None
+
+    def as_dict(self) -> dict[str, Any]:
+        change: SignatureChange | None = self.change
+        return {
+            "status": str(self.latest.status),
+            "signers": self.latest.signer_dicts(),
+            "installed_status": str(self.installed.status) if self.installed else None,
+            "installed_signers": self.installed.signer_dicts() if self.installed else None,
+            "change": str(change) if change else None,
+        }
+
+
 @dataclass
 class ImageHistory:
     digests: dict[str, str] = field(default_factory=dict)  # digest -> first seen, iso format
     tags: dict[str, dict[str, str]] = field(default_factory=dict)  # versioned tag -> digest, since, previous, moved
     pushed: dict[str, str] = field(default_factory=dict)  # tag@digest -> when the registry says it was pushed
+    signatures: dict[str, dict[str, Any]] = field(default_factory=dict)  # digest -> status, signers, settled, checked
 
 
 class ReleaseHistory:
@@ -137,6 +215,7 @@ class ReleaseHistory:
                     digests=dict(entry.get("digests") or {}),
                     tags={k: dict(v) for k, v in (entry.get("tags") or {}).items()},
                     pushed=dict(entry.get("pushed") or {}),
+                    signatures={k: dict(v) for k, v in (entry.get("signatures") or {}).items()},
                 )
             log.debug("Loaded release history", path=str(self.path), images=len(self.images))
         except Exception as e:
@@ -149,7 +228,9 @@ class ReleaseHistory:
         payload: dict[str, Any] = {
             "version": HISTORY_FORMAT_VERSION,
             "images": {
-                k: {"digests": v.digests, "tags": v.tags} | ({"pushed": v.pushed} if v.pushed else {})
+                k: {"digests": v.digests, "tags": v.tags}
+                | ({"pushed": v.pushed} if v.pushed else {})
+                | ({"signatures": v.signatures} if v.signatures else {})
                 for k, v in sorted(self.images.items())
             },
         }
@@ -221,6 +302,44 @@ class ReleaseHistory:
             entry: ImageHistory = self.images.setdefault(image, ImageHistory())
             entry.pushed[f"{tag}@{digest}"] = iso(pushed) or ""
             self.prune(entry.pushed, MAX_DIGESTS_PER_IMAGE)
+            self.save()
+
+    def first_seen(self, image: str, digest: str) -> dt.datetime | None:
+        with self.lock:
+            entry: ImageHistory | None = self.images.get(image)
+            return parse_timestamp(entry.digests.get(digest)) if entry else None
+
+    def signature(self, image: str, digest: str) -> SignatureResult | None:
+        with self.lock:
+            entry: ImageHistory | None = self.images.get(image)
+            found: dict[str, Any] | None = entry.signatures.get(digest) if entry else None
+        if not found:
+            return None
+        try:
+            return SignatureResult(
+                SignatureStatus(found["status"]),
+                frozenset(Signer(s["identity"], s.get("issuer")) for s in found["signers"]),
+                settled=found["settled"] is True,
+            )
+        except (AttributeError, KeyError, TypeError, ValueError) as e:
+            log.debug("Unusable signature in release history, so checking again: %s", e, image=image, digest=digest)
+            return None
+
+    def record_signature(
+        self, image: str, digest: str, result: SignatureResult, now: dt.datetime | None = None
+    ) -> None:
+        """Kept, so an installed image's signers are still known if its signature is later taken out of the registry"""
+        if self.signature(image, digest) == result:
+            return
+        with self.lock:
+            entry: ImageHistory = self.images.setdefault(image, ImageHistory())
+            entry.signatures[digest] = {
+                "status": str(result.status),
+                "signers": result.signer_dicts(),
+                "settled": result.settled,
+                "checked": iso(now or utcnow()) or "",
+            }
+            self.prune(entry.signatures, MAX_DIGESTS_PER_IMAGE, key="checked")
             self.save()
 
     @staticmethod
