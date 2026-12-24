@@ -197,7 +197,15 @@ Portainer API access, for stacks managed by Portainer
 cooldown: str = '3d'
 ```
 
-How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Holds back updates for containers on the `Auto` policy, and is only reported for the others, see RFC 0002
+How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Holds back updates for all containers, or only those on the `Auto` policy if `hold_passive` is off, see RFC 0002
+
+### hold_passive
+
+```python
+hold_passive: bool = True
+```
+
+Don’t offer updates in Home Assistant for containers on the `Passive` policy until their cooldown ends. If off, they’re offered straight away, with a warning in the release notes that they’re still in cooldown
 
 ### pinned_releases
 

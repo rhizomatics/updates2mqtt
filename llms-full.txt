@@ -248,11 +248,13 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 
 ## 🚨 Breaking changes
 
-- Containers on the *Auto* update policy now wait until a release has been known for its cooldown, 3 days by default, rather than updating straight away. The cooldown has been reported, without holding anything back, since 1.18.0
-- Set `cooldown: 0` in the `docker` config section to update straight away as before, or the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var to change it for one container
+- Updates now wait until a release has been known for its cooldown, 3 days by default, before being offered in Home Assistant, or installed for containers on the *Auto* update policy. The cooldown has been reported, without holding anything back, since 1.18.0
+- Set `cooldown: 0` in the `docker` config section to go back to no wait, or the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var to change it for one container
 - Home Assistant isn’t offered the update while it’s held. The new `held` attribute has the reason, and when it ends
 - A tag that moves more often than its cooldown may never be updated, as only the image it points to now is ever installed. A warning is logged if that seems to be happening
-- An install command over MQTT still installs straight away. *Passive* containers work as before, with the cooldown only reported
+- Set `hold_passive: false` in the `docker` config section to be offered updates for *Passive* containers during their cooldown, with a warning at the top of the release notes, or the `updates2mqtt.hold_passive` label or `UPD2MQTT_HOLD_PASSIVE` env var for one container
+- On a new installation every release has only just been seen, so no updates show in Home Assistant for the first 3 days
+- An install command published over MQTT still installs straight away
 - The default cooldown is logged at startup, and each new image held back by its cooldown is logged once, when first found
 - With `remove_old_image` on, a replaced image is now removed once the new one has run for the container’s cooldown, rather than straight away
 
@@ -264,7 +266,7 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 ## ✨ Enhancements
 
 - New `rollback` command, `docker|<container>|rollback` on the MQTT command topic, goes back to the image the last update replaced. See [Rolling back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back)
-- A release rolled back from isn’t installed automatically again
+- A release rolled back from isn’t offered in Home Assistant, or installed automatically, again
 - The new `rollback` attribute shows what would be restored
 - Audit log of every update and rollback, in `update_audit.jsonl` next to `config.yaml`
 
@@ -1290,7 +1292,8 @@ docker:
   trust_image_settings: [] # images allowed to supply any setting from their own labels, exact refs only, no wildcards
   remove_old_image: false # if true, removes the replaced image once its successor has run for the cooldown, unless still in use
   max_concurrent_updates: 3 # updates run in parallel up to this many, others wait for a free slot
-  cooldown: 3d # how long a release must be known before it's installed automatically, 0 for no wait, see Supply Chain Protection
+  cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, see Supply Chain Protection
+  hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning
   pinned_releases: off # newer releases to show for containers pinned to a version, off, patch, minor or major
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog
@@ -1515,18 +1518,19 @@ If you have something not covered, here are some good places to look for self-ho
 
 The following environment variables can be used to configure containers for `updates2mqtt`:
 
-| Env Var                    | Description                                                                                                                                                                                                         | Default                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `UPD2MQTT_UPDATE`          | Update mode, either `Passive` or `Auto`. If `Auto`, updates will be installed automatically, once their [cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) has passed. | `Passive`                          |
-| `UPD2MQTT_PICTURE`         | URL to an icon to use in Home Assistant.                                                                                                                                                                            | Docker logo URL                    |
-| `UPD2MQTT_RELNOTES`        | URL to release notes for the package.                                                                                                                                                                               |                                    |
-| `UPD2MQTT_GIT_REPO_PATH`   | Relative path to a local git repo if the image is built locally.                                                                                                                                                    |                                    |
-| `UPD2MQTT_IGNORE`          | If set to `True`, the container will be ignored by Updates2MQTT.                                                                                                                                                    | False                              |
-| `UPD2MQTT_NAME`            | Display name for the update in Home Assistant, in place of the generated title.                                                                                                                                     |                                    |
-| `UPD2MQTT_COOLDOWN`        | Update cooldown for this container, e.g. `72h`, `7d`, or `0` for none, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). From v1.18.0             | `docker` `cooldown` setting        |
-| `UPD2MQTT_PINNED_RELEASES` | Newer releases to show for a container pinned to a version, `Off`, `Patch`, `Minor` or `Major`, see [Pinned Releases](#pinned-releases). From v1.21.0                                                               | `docker` `pinned_releases` setting |
-| `UPD2MQTT_VERSION_POLICY`  | Change how version derived from container label or image hash, `Version`,`Digest`,`Version_Digest`,`Timestamp` with default of `Auto`                                                                               |                                    |
-| `UPD2MQTT_REGISTRY_TOKEN`  | Access token for authentication to container distribution API, as alternative to making a call to `token` service                                                                                                   |                                    |
+| Env Var                    | Description                                                                                                                                                                                                                                                           | Default                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `UPD2MQTT_UPDATE`          | Update mode, either `Passive` or `Auto`. If `Auto`, updates will be installed automatically, once their [cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) has passed.                                                   | `Passive`                          |
+| `UPD2MQTT_PICTURE`         | URL to an icon to use in Home Assistant.                                                                                                                                                                                                                              | Docker logo URL                    |
+| `UPD2MQTT_RELNOTES`        | URL to release notes for the package.                                                                                                                                                                                                                                 |                                    |
+| `UPD2MQTT_GIT_REPO_PATH`   | Relative path to a local git repo if the image is built locally.                                                                                                                                                                                                      |                                    |
+| `UPD2MQTT_IGNORE`          | If set to `True`, the container will be ignored by Updates2MQTT.                                                                                                                                                                                                      | False                              |
+| `UPD2MQTT_NAME`            | Display name for the update in Home Assistant, in place of the generated title.                                                                                                                                                                                       |                                    |
+| `UPD2MQTT_COOLDOWN`        | Update cooldown for this container, e.g. `72h`, `7d`, or `0` for none, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). From v1.18.0                                                               | `docker` `cooldown` setting        |
+| `UPD2MQTT_HOLD_PASSIVE`    | If `False`, updates to a `Passive` container are offered in Home Assistant during their cooldown, with a warning, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown). From v1.22.0 | `docker` `hold_passive` setting    |
+| `UPD2MQTT_PINNED_RELEASES` | Newer releases to show for a container pinned to a version, `Off`, `Patch`, `Minor` or `Major`, see [Pinned Releases](#pinned-releases). From v1.21.0                                                                                                                 | `docker` `pinned_releases` setting |
+| `UPD2MQTT_VERSION_POLICY`  | Change how version derived from container label or image hash, `Version`,`Digest`,`Version_Digest`,`Timestamp` with default of `Auto`                                                                                                                                 |                                    |
+| `UPD2MQTT_REGISTRY_TOKEN`  | Access token for authentication to container distribution API, as alternative to making a call to `token` service                                                                                                                                                     |                                    |
 
 ## Docker Labels
 
@@ -1543,6 +1547,7 @@ Alternatively, use Docker labels
 | `updates2mqtt.registry_token`  | `UPD2MQTT_REGISTRY_TOKEN`  |
 | `updates2mqtt.name`            | `UPD2MQTT_NAME`            |
 | `updates2mqtt.cooldown`        | `UPD2MQTT_COOLDOWN`        |
+| `updates2mqtt.hold_passive`    | `UPD2MQTT_HOLD_PASSIVE`    |
 | `updates2mqtt.pinned_releases` | `UPD2MQTT_PINNED_RELEASES` |
 
 Labels take precedence over env vars where both are set. In the list form of compose `labels`, don’t put quotes around the value, since `- updates2mqtt.name="Mosquitto"` makes the quotes part of the name; use the map form shown here, or `- updates2mqtt.name=Mosquitto`.
@@ -2819,7 +2824,7 @@ Updates2MQTT needs to see the compose directories, and containers often keep the
 
 ### Images you run are trusted by you
 
-Updates2MQTT installs exactly the image it checked, but can’t tell you whether that image is safe. Cooldowns hold back *Auto* updates for a while, but signatures aren’t yet verified, nor images scanned, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md). Until then, prefer images from publishers you know, pin versions where you can, and leave `Auto` updates for images you’d trust with the host.
+Updates2MQTT installs exactly the image it checked, but can’t tell you whether that image is safe. Cooldowns hold back new updates for a while, but signatures aren’t yet verified, nor images scanned, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md). Until then, prefer images from publishers you know, pin versions where you can, and leave `Auto` updates for images you’d trust with the host.
 
 ### Checking the Updates2MQTT image
 
@@ -2843,7 +2848,7 @@ Version tags, such as `1.19.0`, are published once and never changed. When a rel
 
 ## Supply Chain Protection
 
-See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md) for how Updates2MQTT installs exactly the image it checked, tracks release history, holds back automatic updates for a cooldown, and can roll an update back.
+See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md) for how Updates2MQTT installs exactly the image it checked, tracks release history, holds back updates for a cooldown, and can roll an update back.
 
 By default, the digest a registry reports for an image tag is trusted. Switch on [strict mode](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#strict-registry-checks) to check it against the manifest the registry serves, and to refuse registry data that can’t be verified:
 
@@ -2891,7 +2896,7 @@ From v1.18.0:
 
 From v1.22.0:
 
-- The cooldown holds back *Auto* updates
+- The cooldown holds updates back, both in Home Assistant and for *Auto* updates
 - An update can be rolled back
 - Every update and rollback is recorded in an audit log
 
@@ -2926,16 +2931,20 @@ A moved tag isn’t always a problem. Some publishers, including Docker’s *Off
 
 A cooldown is how long a release has to have been around before it’s eligible to install. Most supply chain attacks are found and removed within days, so waiting a little avoids most of them, while still getting fixes reasonably quickly.
 
-What it does depends on the container’s update policy:
+An update is held until its cooldown ends. Home Assistant isn’t offered it until then, so there’s no *Install* button, and the entity’s `held` attribute says why. It’s also logged, once for each new image. What the next scan does after that depends on the container’s update policy:
 
-- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant isn’t offered it until then, and the entity’s `held` attribute says why. It’s also logged, once for each new image
-- **Passive**: the update is shown straight away, with its cooldown in the attributes, and can be installed whenever you choose
+- **Passive**, the default: the update is offered in Home Assistant, for you to install
+- **Auto**: the update is installed
 
 Changed in v1.22.0
 
-Before v1.22.0 the cooldown was only reported, and *Auto* updates happened straight away. To go back to that, set `cooldown: 0`, for all containers or only the ones that need it.
+Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, for all containers or only the ones that need it.
 
-This includes Updates2MQTT’s own container, if it’s on *Auto*. Local builds have no cooldown.
+This includes Updates2MQTT’s own container. Local builds have no cooldown.
+
+New installations
+
+A cooldown starts when Updates2MQTT first sees a release, however old the image says it is, as that date can’t be trusted. So on a new installation, Home Assistant shows no updates for the first 3 days, and the `held` attributes and the log show what was found.
 
 The default is 3 days, and the setting in use is logged at startup. Change it for all containers in the `docker` section of the config file:
 
@@ -2957,6 +2966,23 @@ docker compose snippet
 
 or `UPD2MQTT_COOLDOWN=7d` in the container’s environment. An invalid value is logged as a warning, and the `docker` setting is used instead.
 
+### Offering updates during a cooldown
+
+To be offered updates for *Passive* containers as soon as they’re found, switch off `hold_passive`:
+
+config.yaml snippet
+
+```yaml
+docker:
+  hold_passive: false
+```
+
+or do so for one container, with the `updates2mqtt.hold_passive: false` label or `UPD2MQTT_HOLD_PASSIVE=false` in its environment. The release notes in Home Assistant’s update dialog then start with a warning for as long as the cooldown lasts:
+
+> ⚠️ **In cooldown until 27 Dec 2026 12:20 UTC.** This release was only first seen on 24 Dec 2026 12:20 UTC.
+
+It’s only a warning, and pressing *Install* installs the update. *Auto* updates are still held.
+
 ### Cooldown attributes
 
 When an update is available, its Home Assistant entity has a `cooldown` attribute:
@@ -2968,7 +2994,7 @@ When an update is available, its Home Assistant entity has a `cooldown` attribut
 | `release_time_source` | `first_seen` from the release history, or `release_published` if a GitHub release was published later |
 | `until`               | When the update becomes eligible                                                                      |
 | `active`              | `true` until then                                                                                     |
-| `enforced`            | `true` if it holds the update back, for *Auto* containers, `false` if it’s only reported              |
+| `enforced`            | `true` if it holds the update back, `false` if there’s only a warning, with `hold_passive` off        |
 
 These can be used in Home Assistant templates and automations, for example to show how long is left, or to only install updates whose cooldown has finished:
 
@@ -2978,7 +3004,7 @@ template example
 {{ state_attr('update.dockernuc_docker_mosquitto', 'cooldown').until }}
 ```
 
-While an *Auto* update is held, there’s also a `held` attribute:
+While an update is held, there’s also a `held` attribute:
 
 | Attribute | Meaning                                                                             |
 | --------- | ----------------------------------------------------------------------------------- |
@@ -3022,7 +3048,7 @@ data:
 
 The previous image is used if it’s still on the host, and otherwise pulled again by its digest. The container is then recreated in the same way as for an update. The entity’s `rollback` attribute has the version, digest and time of the update that would be undone, and is empty if there’s nothing to roll back.
 
-- A container on *Auto* won’t install that release again by itself. It waits for a newer one, or for an install command
+- That release is then held, so it isn’t offered in Home Assistant, or installed by *Auto*, until there’s a newer one. An install command still installs it. With `hold_passive` off, *Passive* containers are still offered it
 - Only the image changes. If the newer version changed its data, such as migrating a database, the older one may not be able to read it, so check the application’s own advice, and your backups
 - It goes back one update, made by Updates2MQTT v1.22.0 or later, and only while the container still runs what that update installed
 - Containers pinned to a digest, and local builds, can’t be rolled back
@@ -3410,13 +3436,13 @@ If containers that are gone still show in Home Assistant as *Unavailable*, their
 
 **A**: Updates2MQTT shows a version only when it can be sure which version the image is, usually from an image label or annotation, or a version tag. Images pulled as `latest` without a version label, such as `eclipse-mosquitto:latest`, leave only the digest to go on. Pinning a version tag in the compose file, e.g. `eclipse-mosquitto:2.0.18`, usually fixes this, or the `version_policy` setting or `updates2mqtt.version_policy` label can change how the version is chosen, see [Customizing Versions](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#customizing-versions).
 
-**Q**: Why hasn’t my container on the `Auto` update policy updated yet?
+**Q**: Why doesn’t Home Assistant show an update that I know is out, or an `Auto` container install it?
 
-**A**: From v1.22.0, automatic updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. To install it now, or change how long to wait, see [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown).
+**A**: From v1.22.0, updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. On a new installation every release has only just been seen, so no updates show for the first 3 days. To install one now, or change how long to wait, see [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown). To be offered updates straight away, with a warning while they’re in cooldown, see [Offering updates during a cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown).
 
 **Q**: If a newer version comes out during a cooldown, will the first one still be installed when its own cooldown ends?
 
-**A**: No, it’s replaced by the newer one, and the wait starts again. With the default 3 day cooldown, if `v1` is found on day 1 and `v2` on day 2, nothing is installed on day 4, and `v2` is installed on day 5. Only the image a tag points to now is ever installed, since a release replaced that quickly may have been withdrawn for a good reason. If a tag changes too often to ever get through its cooldown, a warning is logged, and a shorter `updates2mqtt.cooldown` for that container, or a slower moving tag, will fix it. This only affects the `Auto` update policy, as `Passive` containers show each new version straight away. See [Images that are updated often](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#images-that-are-updated-often).
+**A**: No, it’s replaced by the newer one, and the wait starts again. With the default 3 day cooldown, if `v1` is found on day 1 and `v2` on day 2, nothing happens on day 4, and on day 5 `v2` is offered in Home Assistant, or installed if the container is on `Auto`. Only the image a tag points to now is ever installed, since a release replaced that quickly may have been withdrawn for a good reason. If a tag changes too often to ever get through its cooldown, a warning is logged, and a shorter `updates2mqtt.cooldown` for that container, or a slower moving tag, will fix it. With `hold_passive` off, `Passive` containers are offered each new version straight away instead. See [Images that are updated often](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#images-that-are-updated-often).
 
 **Q**: How can I stay a few days behind a nightly build, so each day I get the one from 3 days ago?
 
@@ -3963,7 +3989,7 @@ The full description of a component, independent of Home Assistant. Home Assista
 | `latest_detail`        | object or null          | Latest artefact, see [Docker detail](#docker-detail)                                                                                                                                                              |
 | `release`              | object                  | Present only when release details are known, see [Release](#release)                                                                                                                                              |
 | `cooldown`             | object or null          | Supply chain cooldown, see [Cooldown](#cooldown)                                                                                                                                                                  |
-| `held`                 | object or null          | Why an *Auto* update is waiting, see [Held](#held)                                                                                                                                                                |
+| `held`                 | object or null          | Why an update is waiting, see [Held](#held)                                                                                                                                                                       |
 | `rollback`             | object or null          | The last update, if it can be undone, see [Rollback](#rollback)                                                                                                                                                   |
 | `tag_moved`            | object or null          | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move)                                                                                                                                          |
 | `pinned_release`       | object or null          | A newer release than the pinned version, see [Pinned release](#pinned-release)                                                                                                                                    |
@@ -3991,14 +4017,14 @@ Consumers should ignore keys they don’t recognise, as new ones are added from 
 
 See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md).
 
-| Key                   | Type            | Description                                                              |
-| --------------------- | --------------- | ------------------------------------------------------------------------ |
-| `policy`              | string          | Cooldown setting, e.g. `3d`                                              |
-| `release_time`        | ISO 8601 string | When the release is treated as published                                 |
-| `release_time_source` | string          | Where `release_time` came from                                           |
-| `until`               | ISO 8601 string | When the cooldown ends                                                   |
-| `active`              | boolean         | Still cooling down                                                       |
-| `enforced`            | boolean         | Automatic updates wait until it ends, rather than it only being reported |
+| Key                   | Type            | Description                                                                              |
+| --------------------- | --------------- | ---------------------------------------------------------------------------------------- |
+| `policy`              | string          | Cooldown setting, e.g. `3d`                                                              |
+| `release_time`        | ISO 8601 string | When the release is treated as published                                                 |
+| `release_time_source` | string          | Where `release_time` came from                                                           |
+| `until`               | ISO 8601 string | When the cooldown ends                                                                   |
+| `active`              | boolean         | Still cooling down                                                                       |
+| `enforced`            | boolean         | The update is held until it ends, rather than only having a warning in `release_summary` |
 
 ### Held
 
@@ -4127,14 +4153,14 @@ Example: container jellyfin on node dockernuc
 
 The Home Assistant [MQTT Update](https://www.home-assistant.io/integrations/update.mqtt/) state, the update entity’s `state_topic`. Only published for the `HomeAssistant` publish policy.
 
-| Key                 | Type           | Description                                                                         |
-| ------------------- | -------------- | ----------------------------------------------------------------------------------- |
-| `installed_version` | string or null | Version running now                                                                 |
-| `latest_version`    | string or null | Latest version available, or the installed version while an update is [held](#held) |
-| `title`             | string         | Display title                                                                       |
-| `in_progress`       | boolean        | An update is running now                                                            |
-| `release_summary`   | string         | Only if known, and not held, truncated to `homeassistant.release_summary_max_size`  |
-| `release_url`       | string         | Only if known, and not held, release notes link                                     |
+| Key                 | Type           | Description                                                                                                                   |
+| ------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `installed_version` | string or null | Version running now                                                                                                           |
+| `latest_version`    | string or null | Latest version available, or the installed version while an update is [held](#held)                                           |
+| `title`             | string         | Display title                                                                                                                 |
+| `in_progress`       | boolean        | An update is running now                                                                                                      |
+| `release_summary`   | string         | Only if known, and not held, starting with a warning during a cooldown, truncated to `homeassistant.release_summary_max_size` |
+| `release_url`       | string         | Only if known, and not held, release notes link                                                                               |
 
 Example: container jellyfin on node dockernuc
 
@@ -5031,7 +5057,15 @@ Portainer API access, for stacks managed by Portainer
 cooldown: str = '3d'
 ```
 
-How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Holds back updates for containers on the `Auto` policy, and is only reported for the others, see RFC 0002
+How long a release has to be known before it’s eligible to update, e.g. `72h`, `3d`, `1w`, or `0` for none. Holds back updates for all containers, or only those on the `Auto` policy if `hold_passive` is off, see RFC 0002
+
+### hold_passive
+
+```python
+hold_passive: bool = True
+```
+
+Don’t offer updates in Home Assistant for containers on the `Passive` policy until their cooldown ends. If off, they’re offered straight away, with a warning in the release notes that they’re still in cooldown
 
 ### pinned_releases
 
@@ -5637,8 +5671,8 @@ A cooldown is only as good as its clock.
   - per-container overrides with the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var
   - `0` turns it off for a container
 - **Defaults:**
-  - Enforce cooldown for containers on the `Auto` update policy.
-  - For `Passive` containers, still show the newest version, but mark it as in cooldown, so a person can decide.
+  - Enforce cooldown for containers on the `Auto` update policy, so updates are installed once it ends.
+  - Hold updates for `Passive` containers too, as most updates are made by pressing *Install* in Home Assistant, and nothing there says how new a release is. With `hold_passive` off, the newest version is shown, with a warning at the top of the release notes, so a person can decide.
   - Proposed starting default: 3 days, to be checked against data from the observe-only phase.
 - **Updates2MQTT’s own self-update** follows the same policy.
 - **Superseded releases are never installed.** Only the digest a tag points to now can be installed, once it has been known for the cooldown.
@@ -5652,13 +5686,13 @@ A cooldown is only as good as its clock.
   - It has fewer known CVEs than the installed image, and adds no new critical or high ones (see scanning).
   - Each exception is recorded in the entity attributes, so it’s visible why an update came early.
 - **Forcing an update during cooldown** is at the user’s discretion, typically for a critical fix.
-  - Any install command on the MQTT command topic does it, optionally naming the digest. Only updates started by the `Auto` policy are held.
+  - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant has no *Install* button for a held update, so it has to be published as an MQTT message.
   - The audit log records that it was done during a cooldown.
   - A separate MQTT `button` entity, “Install now, ignoring cooldown”, was considered, and can be added if publishing a command proves too awkward.
   - Home Assistant’s own *Skip version* already covers the opposite case.
 - **What Home Assistant shows:**
-  - For `Auto` containers, a held update isn’t offered: `latest_version` in the state topic is the installed version until the hold ends. The general topic, and so the entity’s attributes, still describe the newer release.
-  - For `Passive` containers `latest_version` is the newest version, marked as in cooldown.
+  - A held update isn’t offered: `latest_version` in the state topic is the installed version until the hold ends. The general topic, and so the entity’s attributes, still describe the newer release.
+  - For `Passive` containers with `hold_passive` off, `latest_version` is the newest version, and `release_summary` starts with the cooldown warning.
   - The `cooldown` attribute has the policy, release time and its source, and when it ends. The `held` attribute has the reason, when holding started and when it ends.
   - Watch for Home Assistant changes that would support this better, or propose them.
 
@@ -5732,7 +5766,7 @@ Two jobs: scan a new image before it’s installed, and scan installed images ag
   - If the previous image has been removed, it’s pulled again by digest.
   - One step back only, and only while the container still runs what the recorded update installed.
   - Not available for containers pinned to a digest, where the compose file decides the image, or for local builds.
-- **A release rolled back from is held** for `Auto` containers, until there’s a newer one or it’s installed by command. Otherwise the next scan would put it straight back.
+- **A release rolled back from is held**, other than for `Passive` containers with `hold_passive` off, until there’s a newer one or it’s installed by command. Otherwise the next scan would put it straight back.
 - **Audit log:** an append-only log of every update:
   - container, versions, image ids and new digest, and time
   - the command or policy that triggered it, and whether it was during a cooldown
@@ -5761,13 +5795,13 @@ Two jobs: scan a new image before it’s installed, and scan installed images ag
 
 Each phase can ship and be useful on its own, and each builds the foundation the next one needs.
 
-| Phase                              | Delivers                                                                                                                                                                     | Behaviour change                                                                 | Why this order                                                                                                                        |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                               | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
-| **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                         | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
-| **2. Cooldown enforced**           | Enforcement for `Auto`. Marking for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update                              | **Breaking:** auto-updates wait for the cooldown                                 | The main protection. Rollback ships with it so being strict carries less risk                                                         |
-| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image                            | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
-| **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
+| Phase                              | Delivers                                                                                                                                                                        | Behaviour change                                                                 | Why this order                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                                  | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
+| **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                            | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
+| **2. Cooldown enforced**           | Enforcement for `Auto` and `Passive`, optionally only a warning for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update | **Breaking:** updates wait for the cooldown                                      | The main protection. Rollback ships with it so being strict carries less risk                                                         |
+| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image                               | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
+| **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions    | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
 
 - **1.18.0 delivered phases 0 and 1:**
   - digest-pinned installs
@@ -5777,7 +5811,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - SHA-pinned GitHub Actions
   - documentation of MQTT ACLs and Docker API access
 - **1.22.0 delivered phase 2:**
-  - cooldown enforced for *Auto*, including Updates2MQTT’s own updates, and reported for *Passive*
+  - cooldown enforced, including for Updates2MQTT’s own updates, with the `hold_passive` setting to only warn for *Passive*
   - `held` and `rollback` attributes
   - the `rollback` command, and holding of releases rolled back from
   - replaced images kept for the cooldown when `remove_old_image` is on
@@ -5796,13 +5830,14 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 ## Open questions
 
 - Default cooldown duration. 3 days for now, and whether `Passive` containers should have a separate one.
+- Whether a new installation should show updates in its first few days, when every release has only just been seen.
 - Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured?
 - Dependency cost of Sigstore verification in the Docker image.
 - Whether install during cooldown, and rollback, should also be Home Assistant button entities. They’re only MQTT commands so far.
 
 ## Decided
 
-- A held update is hidden from Home Assistant’s update entity for `Auto`, and shown as in cooldown for `Passive`.
+- A held update is hidden from Home Assistant’s update entity, for `Passive` as well as `Auto` unless `hold_passive` is off, when it’s shown with a warning.
 - Superseded releases are never installed, see [Cooldown](#cooldown).
 
 # RFC 0003 Configuration
@@ -6138,7 +6173,7 @@ None of these beats Pydantic Settings on G1 to G4 together, and the one with cle
 - Podman rootless and Incus support ([#17](https://github.com/rhizomatics/updates2mqtt/issues/17), [#230](https://github.com/rhizomatics/updates2mqtt/issues/230))
 - Rootful Podman is in beta since 1.20.0, through its Docker compatible API
 - Image signature checks and image scanning for cyber hardening, see [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/index.md)
-- ~~Cooldown~~ calculated and reported since 1.18.0, enforced for *Auto* updates from 1.22.0, with rollback
+- ~~Cooldown~~ calculated and reported since 1.18.0, enforced from 1.22.0, with rollback
 - Stay a set time behind a tag that changes often, such as installing the `nightly` build from 3 days ago each day
 - An option for each container, separate from the cooldown, which never installs an image the tag has moved on from
 - Can build on what’s there for cooldown and rollback: the release history has when each digest was first seen, and an older image can already be restored by digest

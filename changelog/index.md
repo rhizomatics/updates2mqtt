@@ -6,11 +6,13 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 
 ## 🚨 Breaking changes
 
-- Containers on the *Auto* update policy now wait until a release has been known for its cooldown, 3 days by default, rather than updating straight away. The cooldown has been reported, without holding anything back, since 1.18.0
-- Set `cooldown: 0` in the `docker` config section to update straight away as before, or the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var to change it for one container
+- Updates now wait until a release has been known for its cooldown, 3 days by default, before being offered in Home Assistant, or installed for containers on the *Auto* update policy. The cooldown has been reported, without holding anything back, since 1.18.0
+- Set `cooldown: 0` in the `docker` config section to go back to no wait, or the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var to change it for one container
 - Home Assistant isn’t offered the update while it’s held. The new `held` attribute has the reason, and when it ends
 - A tag that moves more often than its cooldown may never be updated, as only the image it points to now is ever installed. A warning is logged if that seems to be happening
-- An install command over MQTT still installs straight away. *Passive* containers work as before, with the cooldown only reported
+- Set `hold_passive: false` in the `docker` config section to be offered updates for *Passive* containers during their cooldown, with a warning at the top of the release notes, or the `updates2mqtt.hold_passive` label or `UPD2MQTT_HOLD_PASSIVE` env var for one container
+- On a new installation every release has only just been seen, so no updates show in Home Assistant for the first 3 days
+- An install command published over MQTT still installs straight away
 - The default cooldown is logged at startup, and each new image held back by its cooldown is logged once, when first found
 - With `remove_old_image` on, a replaced image is now removed once the new one has run for the container’s cooldown, rather than straight away
 
@@ -22,7 +24,7 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 ## ✨ Enhancements
 
 - New `rollback` command, `docker|<container>|rollback` on the MQTT command topic, goes back to the image the last update replaced. See [Rolling back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back)
-- A release rolled back from isn’t installed automatically again
+- A release rolled back from isn’t offered in Home Assistant, or installed automatically, again
 - The new `rollback` attribute shows what would be restored
 - Audit log of every update and rollback, in `update_audit.jsonl` next to `config.yaml`
 

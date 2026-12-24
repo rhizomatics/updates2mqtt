@@ -86,8 +86,8 @@ A cooldown is only as good as its clock.
   - per-container overrides with the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var
   - `0` turns it off for a container
 - **Defaults:**
-  - Enforce cooldown for containers on the `Auto` update policy.
-  - For `Passive` containers, still show the newest version, but mark it as in cooldown, so a person can decide.
+  - Enforce cooldown for containers on the `Auto` update policy, so updates are installed once it ends.
+  - Hold updates for `Passive` containers too, as most updates are made by pressing *Install* in Home Assistant, and nothing there says how new a release is. With `hold_passive` off, the newest version is shown, with a warning at the top of the release notes, so a person can decide.
   - Proposed starting default: 3 days, to be checked against data from the observe-only phase.
 - **Updates2MQTT’s own self-update** follows the same policy.
 - **Superseded releases are never installed.** Only the digest a tag points to now can be installed, once it has been known for the cooldown.
@@ -101,13 +101,13 @@ A cooldown is only as good as its clock.
   - It has fewer known CVEs than the installed image, and adds no new critical or high ones (see scanning).
   - Each exception is recorded in the entity attributes, so it’s visible why an update came early.
 - **Forcing an update during cooldown** is at the user’s discretion, typically for a critical fix.
-  - Any install command on the MQTT command topic does it, optionally naming the digest. Only updates started by the `Auto` policy are held.
+  - Any install command on the MQTT command topic does it, optionally naming the digest. Home Assistant has no *Install* button for a held update, so it has to be published as an MQTT message.
   - The audit log records that it was done during a cooldown.
   - A separate MQTT `button` entity, “Install now, ignoring cooldown”, was considered, and can be added if publishing a command proves too awkward.
   - Home Assistant’s own *Skip version* already covers the opposite case.
 - **What Home Assistant shows:**
-  - For `Auto` containers, a held update isn’t offered: `latest_version` in the state topic is the installed version until the hold ends. The general topic, and so the entity’s attributes, still describe the newer release.
-  - For `Passive` containers `latest_version` is the newest version, marked as in cooldown.
+  - A held update isn’t offered: `latest_version` in the state topic is the installed version until the hold ends. The general topic, and so the entity’s attributes, still describe the newer release.
+  - For `Passive` containers with `hold_passive` off, `latest_version` is the newest version, and `release_summary` starts with the cooldown warning.
   - The `cooldown` attribute has the policy, release time and its source, and when it ends. The `held` attribute has the reason, when holding started and when it ends.
   - Watch for Home Assistant changes that would support this better, or propose them.
 
@@ -181,7 +181,7 @@ Two jobs: scan a new image before it’s installed, and scan installed images ag
   - If the previous image has been removed, it’s pulled again by digest.
   - One step back only, and only while the container still runs what the recorded update installed.
   - Not available for containers pinned to a digest, where the compose file decides the image, or for local builds.
-- **A release rolled back from is held** for `Auto` containers, until there’s a newer one or it’s installed by command. Otherwise the next scan would put it straight back.
+- **A release rolled back from is held**, other than for `Passive` containers with `hold_passive` off, until there’s a newer one or it’s installed by command. Otherwise the next scan would put it straight back.
 - **Audit log:** an append-only log of every update:
   - container, versions, image ids and new digest, and time
   - the command or policy that triggered it, and whether it was during a cooldown
@@ -210,13 +210,13 @@ Two jobs: scan a new image before it’s installed, and scan installed images ag
 
 Each phase can ship and be useful on its own, and each builds the foundation the next one needs.
 
-| Phase                              | Delivers                                                                                                                                                                     | Behaviour change                                                                 | Why this order                                                                                                                        |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                               | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
-| **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                         | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
-| **2. Cooldown enforced**           | Enforcement for `Auto`. Marking for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update                              | **Breaking:** auto-updates wait for the cooldown                                 | The main protection. Rollback ships with it so being strict carries less risk                                                         |
-| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image                            | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
-| **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
+| Phase                              | Delivers                                                                                                                                                                        | Behaviour change                                                                 | Why this order                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **0. Foundations**                 | Digest-pinned installs. Persistent first-seen times. Tag-mutation warnings. SHA-pinned Actions. MQTT ACL and socket proxy docs                                                  | None visible, except the new warning attribute                                   | Without digest pinning, every later control can be bypassed by the tag moving. Valuable even if nothing else ships                    |
+| **1. Cooldown, observe only**      | Cooldown settings and release-time sources. Attributes showing which updates *would* be held and why                                                                            | None: attributes only                                                            | Shows users the effect before enforcement, and gives real data for choosing the default duration                                      |
+| **2. Cooldown enforced**           | Enforcement for `Auto` and `Passive`, optionally only a warning for `Passive`. Force-install route. Deferred old-image removal and rollback. Audit log. Cooldown on self-update | **Breaking:** updates wait for the cooldown                                      | The main protection. Rollback ships with it so being strict carries less risk                                                         |
+| **3. Signatures and trust levels** | Signature and provenance verification through OCI referrers. Trust levels with per-level cooldowns. Signing and SBOM for Updates2MQTT’s own image                               | Signed images may update sooner, and changed signers are held                    | Gives evidence-based exceptions, which make strict cooldowns livable                                                                  |
+| **4. Scanning**                    | Attestation SBOM/VEX reading, optional Trivy or Grype in a scan container, scan attributes, rescans when the vulnerability database changes, scan-based holds and exceptions    | None while report only, then scans can hold *Auto* updates or release them early | Most moving parts and external dependencies, so enforced last on a settled policy model. Its report-only step can come before phase 3 |
 
 - **1.18.0 delivered phases 0 and 1:**
   - digest-pinned installs
@@ -226,7 +226,7 @@ Each phase can ship and be useful on its own, and each builds the foundation the
   - SHA-pinned GitHub Actions
   - documentation of MQTT ACLs and Docker API access
 - **1.22.0 delivered phase 2:**
-  - cooldown enforced for *Auto*, including Updates2MQTT’s own updates, and reported for *Passive*
+  - cooldown enforced, including for Updates2MQTT’s own updates, with the `hold_passive` setting to only warn for *Passive*
   - `held` and `rollback` attributes
   - the `rollback` command, and holding of releases rolled back from
   - replaced images kept for the cooldown when `remove_old_image` is on
@@ -245,11 +245,12 @@ Each phase can ship and be useful on its own, and each builds the foundation the
 ## Open questions
 
 - Default cooldown duration. 3 days for now, and whether `Passive` containers should have a separate one.
+- Whether a new installation should show updates in its first few days, when every release has only just been seen.
 - Which signer identities can be inferred automatically, for example from a GitHub source repository label, and which have to be configured?
 - Dependency cost of Sigstore verification in the Docker image.
 - Whether install during cooldown, and rollback, should also be Home Assistant button entities. They’re only MQTT commands so far.
 
 ## Decided
 
-- A held update is hidden from Home Assistant’s update entity for `Auto`, and shown as in cooldown for `Passive`.
+- A held update is hidden from Home Assistant’s update entity, for `Passive` as well as `Auto` unless `hold_passive` is off, when it’s shown with a warning.
 - Superseded releases are never installed, see [Cooldown](#cooldown).

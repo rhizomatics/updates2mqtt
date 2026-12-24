@@ -44,7 +44,8 @@ docker:
   trust_image_settings: [] # images allowed to supply any setting from their own labels, exact refs only, no wildcards
   remove_old_image: false # if true, removes the replaced image once its successor has run for the cooldown, unless still in use
   max_concurrent_updates: 3 # updates run in parallel up to this many, others wait for a free slot
-  cooldown: 3d # how long a release must be known before it's installed automatically, 0 for no wait, see Supply Chain Protection
+  cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, see Supply Chain Protection
+  hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning
   pinned_releases: off # newer releases to show for containers pinned to a version, off, patch, minor or major
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog

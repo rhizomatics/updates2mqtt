@@ -139,7 +139,7 @@ Updates2MQTT needs to see the compose directories, and containers often keep the
 
 ### Images you run are trusted by you
 
-Updates2MQTT installs exactly the image it checked, but can’t tell you whether that image is safe. Cooldowns hold back *Auto* updates for a while, but signatures aren’t yet verified, nor images scanned, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md). Until then, prefer images from publishers you know, pin versions where you can, and leave `Auto` updates for images you’d trust with the host.
+Updates2MQTT installs exactly the image it checked, but can’t tell you whether that image is safe. Cooldowns hold back new updates for a while, but signatures aren’t yet verified, nor images scanned, see [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md). Until then, prefer images from publishers you know, pin versions where you can, and leave `Auto` updates for images you’d trust with the host.
 
 ### Checking the Updates2MQTT image
 
@@ -163,7 +163,7 @@ Version tags, such as `1.19.0`, are published once and never changed. When a rel
 
 ## Supply Chain Protection
 
-See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md) for how Updates2MQTT installs exactly the image it checked, tracks release history, holds back automatic updates for a cooldown, and can roll an update back.
+See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/index.md) for how Updates2MQTT installs exactly the image it checked, tracks release history, holds back updates for a cooldown, and can roll an update back.
 
 By default, the digest a registry reports for an image tag is trusted. Switch on [strict mode](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#strict-registry-checks) to check it against the manifest the registry serves, and to refuse registry data that can’t be verified:
 
