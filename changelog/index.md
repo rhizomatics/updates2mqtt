@@ -13,6 +13,10 @@
 - Most images aren’t signed yet, or not in a way that can be found
 - Included in the Docker image, which is 45 MB larger for it, and in the PyPI package as `updates2mqtt[signatures]`
 
+## 🐞 Bug Fixes
+
+- A registry that’s busy, but only asks for a wait of up to a second, as GHCR often does, is now asked again, rather than the image not being checked until the next scan
+
 ## 📚 Documentation
 
 - *Supply Chain Protection* and *Improving Security* corrected to say that strict registry checks are on by default
