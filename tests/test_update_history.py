@@ -1,4 +1,4 @@
-"""Holding automatic updates, rolling back, keeping replaced images and the audit log, see RFC 0002 phase 2"""
+"""Holding updates, rolling back, keeping replaced images and the audit log, see RFC 0002 phase 2"""
 
 import datetime as dt
 import json
@@ -167,11 +167,32 @@ def test_hold_start_survives_tag_moving_on_then_warns_once(engine: Engine, tmp_p
     assert "web" not in uut.update_history.state.held_since
 
 
-@pytest.mark.parametrize(("policy", "held"), [("Auto", True), ("Passive", False)])
-def test_analyze_holds_only_auto(engine: Engine, tmp_path: Path, mock_registry: Any, policy: str, held: bool) -> None:
-    uut = provider(engine, tmp_path)
+@pytest.mark.parametrize(
+    ("policy", "cfg", "label", "held"),
+    [
+        ("Auto", {}, None, True),
+        ("Auto", {"hold_passive": False}, "false", True),
+        ("Passive", {}, None, True),
+        ("Passive", {"hold_passive": False}, None, False),
+        ("Passive", {}, "false", False),
+        ("Passive", {"hold_passive": False}, "true", True),
+        ("Passive", {}, "nope", True),
+    ],
+)
+def test_analyze_holds(
+    engine: Engine,
+    tmp_path: Path,
+    mock_registry: Any,
+    policy: str,
+    cfg: dict[str, Any],
+    label: str | None,
+    held: bool,
+) -> None:
+    uut = provider(engine, tmp_path, **cfg)
     container = build_mock_container("testy/mctest:latest")
     container.labels["updates2mqtt.update"] = policy
+    if label:
+        container.labels["updates2mqtt.hold_passive"] = label
     container.attrs["Config"]["Labels"] = container.labels
     with patch.object(mut, "approved_digest", return_value=NEW_DIGEST):
         found = uut.analyze(container, "s1")
@@ -180,6 +201,9 @@ def test_analyze_holds_only_auto(engine: Engine, tmp_path: Path, mock_registry: 
     assert found.cooldown.active()
     assert found.cooldown.enforced == held
     assert (found.hold is not None) == held
+    state = hass_format_state(found)
+    assert (state["latest_version"] == state["installed_version"]) == held
+    assert ("In cooldown until" in str(state.get("release_summary"))) != held
 
 
 def test_held_image_logged_once_until_a_newer_one(engine: Engine, tmp_path: Path, mock_registry: Any) -> None:
@@ -247,14 +271,42 @@ def test_held_update_not_offered_to_home_assistant(engine: Engine, tmp_path: Pat
     assert hass_format_state(d)["latest_version"] == "2"
 
 
+@pytest.mark.parametrize("notes", [None, "What changed"])
+def test_warns_in_release_notes_during_cooldown(engine: Engine, tmp_path: Path, notes: str | None) -> None:
+    status = evaluate_cooldown("3d", dt.timedelta(days=3), utcnow(), enforced=False)
+    detail = ReleaseDetail(notes_url="https://example.com", summary=notes) if notes else None
+    d = discovery(provider(engine, tmp_path), cooldown=status, release_detail=detail)
+    summary = str(hass_format_state(d)["release_summary"])
+    assert summary.startswith("⚠️ **In cooldown until ")
+    assert "only first seen on" in summary
+    assert summary.endswith(notes or ".")
+    # Home Assistant may only keep this much
+    assert len(status.note()) < 255
+    assert len(str(hass_format_state(d, release_summary_max_size=50)["release_summary"])) == 50
+
+    d.cooldown = cooldown(age_days=4, enforced=False)
+    assert hass_format_state(d).get("release_summary") == notes
+
+
+def test_cooldown_note_says_if_published_later() -> None:
+    status = evaluate_cooldown("3d", dt.timedelta(days=3), T0, T0 + dt.timedelta(days=1))
+    assert "only published on 2 Dec 2026" in status.note()
+    assert "until 5 Dec 2026" in status.note()
+
+
 @pytest.mark.parametrize(
-    ("setting", "level", "text"),
-    [("3d", "info", "wait until"), ("0", "info", "is off"), ("whenever", "warning", "no cooldown applies")],
+    ("setting", "hold_passive", "level", "text"),
+    [
+        ("3d", True, "info", "%s, updates wait until"),
+        ("3d", False, "info", "Passive ones are offered straight away"),
+        ("0", True, "info", "is off"),
+        ("whenever", True, "warning", "no cooldown applies"),
+    ],
 )
 def test_default_cooldown_logged_at_startup(
-    engine: Engine, tmp_path: Path, setting: str, level: str, text: str
+    engine: Engine, tmp_path: Path, setting: str, hold_passive: bool, level: str, text: str
 ) -> None:
-    uut = provider(engine, tmp_path, cooldown=setting)
+    uut = provider(engine, tmp_path, cooldown=setting, hold_passive=hold_passive)
     uut.log = Mock()
     uut.initialize()
     assert text in getattr(uut.log, level).call_args_list[0].args[0]

@@ -21,7 +21,7 @@ From v1.18.0:
 
 From v1.22.0:
 
-- The cooldown holds back *Auto* updates
+- The cooldown holds updates back, both in Home Assistant and for *Auto* updates
 - An update can be rolled back
 - Every update and rollback is recorded in an audit log
 
@@ -81,20 +81,26 @@ A cooldown is how long a release has to have been around before it's eligible to
 supply chain attacks are found and removed within days, so waiting a little avoids most of them,
 while still getting fixes reasonably quickly.
 
-What it does depends on the container's update policy:
+An update is held until its cooldown ends. Home Assistant isn't offered it until then, so there's no
+*Install* button, and the entity's `held` attribute says why. It's also logged, once for each new
+image. What the next scan does after that depends on the container's update policy:
 
-- **Auto**: the update is held until the cooldown ends, then installed by the next scan. Home Assistant
-  isn't offered it until then, and the entity's `held` attribute says why. It's also logged, once for
-  each new image
-- **Passive**: the update is shown straight away, with its cooldown in the attributes, and can be
-  installed whenever you choose
+- **Passive**, the default: the update is offered in Home Assistant, for you to install
+- **Auto**: the update is installed
 
 !!! warning "Changed in v1.22.0"
 
-    Before v1.22.0 the cooldown was only reported, and *Auto* updates happened straight away. To go
-    back to that, set `cooldown: 0`, for all containers or only the ones that need it.
+    Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto*
+    ones installed, straight away. To go back to that, set `cooldown: 0`, for all containers or only
+    the ones that need it.
 
-This includes Updates2MQTT's own container, if it's on *Auto*. Local builds have no cooldown.
+This includes Updates2MQTT's own container. Local builds have no cooldown.
+
+!!! note "New installations"
+
+    A cooldown starts when Updates2MQTT first sees a release, however old the image says it is, as
+    that date can't be trusted. So on a new installation, Home Assistant shows no updates for the first
+    3 days, and the `held` attributes and the log show what was found.
 
 The default is 3 days, and the setting in use is logged at startup. Change it for all containers in the `docker` section of the config file:
 
@@ -114,6 +120,23 @@ set it for one container with a label or env var, which takes precedence:
 or `UPD2MQTT_COOLDOWN=7d` in the container's environment. An invalid value is logged as a warning, and the
 `docker` setting is used instead.
 
+### Offering updates during a cooldown
+
+To be offered updates for *Passive* containers as soon as they're found, switch off `hold_passive`:
+
+```yaml title="config.yaml snippet"
+docker:
+  hold_passive: false
+```
+
+or do so for one container, with the `updates2mqtt.hold_passive: false` label or
+`UPD2MQTT_HOLD_PASSIVE=false` in its environment. The release notes in Home Assistant's update dialog
+then start with a warning for as long as the cooldown lasts:
+
+> ⚠️ **In cooldown until 27 Dec 2026 12:20 UTC.** This release was only first seen on 24 Dec 2026 12:20 UTC.
+
+It's only a warning, and pressing *Install* installs the update. *Auto* updates are still held.
+
 ### Cooldown attributes
 
 When an update is available, its Home Assistant entity has a `cooldown` attribute:
@@ -125,7 +148,7 @@ When an update is available, its Home Assistant entity has a `cooldown` attribut
 | `release_time_source` | `first_seen` from the release history, or `release_published` if a GitHub release was published later |
 | `until` | When the update becomes eligible |
 | `active` | `true` until then |
-| `enforced` | `true` if it holds the update back, for *Auto* containers, `false` if it's only reported |
+| `enforced` | `true` if it holds the update back, `false` if there's only a warning, with `hold_passive` off |
 
 These can be used in Home Assistant templates and automations, for example to show how long is
 left, or to only install updates whose cooldown has finished:
@@ -134,7 +157,7 @@ left, or to only install updates whose cooldown has finished:
 {{ state_attr('update.dockernuc_docker_mosquitto', 'cooldown').until }}
 ```
 
-While an *Auto* update is held, there's also a `held` attribute:
+While an update is held, there's also a `held` attribute:
 
 | Attribute | Meaning |
 |---|---|
@@ -183,8 +206,9 @@ container is then recreated in the same way as for an update. The entity's `roll
 the version, digest and time of the update that would be undone, and is empty if there's nothing to
 roll back.
 
-- A container on *Auto* won't install that release again by itself. It waits for a newer one, or for
-  an install command
+- That release is then held, so it isn't offered in Home Assistant, or installed by *Auto*, until
+  there's a newer one. An install command still installs it. With `hold_passive` off, *Passive*
+  containers are still offered it
 - Only the image changes. If the newer version changed its data, such as migrating a database, the
   older one may not be able to read it, so check the application's own advice, and your backups
 - It goes back one update, made by Updates2MQTT v1.22.0 or later, and only while the container still

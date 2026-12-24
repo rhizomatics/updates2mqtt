@@ -216,6 +216,12 @@ class ReleaseHistory:
             del entries[name]
 
 
+def short_time(when: dt.datetime) -> str:
+    """For people to read, in the local timezone, e.g. `27 Dec 2026 12:20 UTC`"""
+    local: dt.datetime = when.astimezone()
+    return f"{local.day} {local:%b %Y %H:%M %Z}"
+
+
 @dataclass
 class CooldownStatus:
     """How long a release has to wait before it's eligible to update, and whether it's still waiting"""
@@ -233,6 +239,17 @@ class CooldownStatus:
     def active(self, now: dt.datetime | None = None) -> bool:
         return (now or utcnow()) < self.until
 
+    def note(self) -> str:
+        """Markdown warning for the release summary, short as Home Assistant may cut the summary to 255 characters
+
+        Times rather than how long is left, since it isn't published again until the next scan
+        """
+        source: str = "published" if self.release_time_source == RELEASE_TIME_PUBLISHED else "first seen"
+        return (
+            f"⚠️ **In cooldown until {short_time(self.until)}.** "
+            f"This release was only {source} on {short_time(self.release_time)}."
+        )
+
     def as_dict(self, now: dt.datetime | None = None) -> dict[str, Any]:
         return {
             "policy": self.policy,
@@ -245,7 +262,7 @@ class CooldownStatus:
 
 
 class HoldReason(StrEnum):
-    """Why an automatic update is waiting"""
+    """Why an update is waiting"""
 
     COOLDOWN = "cooldown"
     """The release hasn't been known for long enough"""
@@ -255,7 +272,7 @@ class HoldReason(StrEnum):
 
 @dataclass
 class Hold:
-    """An update that won't be installed automatically, though it still can be by command"""
+    """An update that isn't offered in Home Assistant or installed automatically, though it can be by command"""
 
     reason: HoldReason
     since: dt.datetime | None = None

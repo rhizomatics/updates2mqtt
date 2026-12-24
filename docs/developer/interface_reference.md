@@ -88,7 +88,7 @@ Published after every scan, and when an update starts and ends.
 | `latest_detail`        | object or null   | Latest artefact, see [Docker detail](#docker-detail) |
 | `release`              | object           | Present only when release details are known, see [Release](#release) |
 | `cooldown`             | object or null   | Supply chain cooldown, see [Cooldown](#cooldown) |
-| `held`                 | object or null   | Why an *Auto* update is waiting, see [Held](#held) |
+| `held`                 | object or null   | Why an update is waiting, see [Held](#held) |
 | `rollback`             | object or null   | The last update, if it can be undone, see [Rollback](#rollback) |
 | `tag_moved`            | object or null   | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move) |
 | `pinned_release`       | object or null   | A newer release than the pinned version, see [Pinned release](#pinned-release) |
@@ -123,7 +123,7 @@ See [Supply Chain Protection](../configuration/supply_chain.md).
 | `release_time_source` | string          | Where `release_time` came from |
 | `until`               | ISO 8601 string | When the cooldown ends |
 | `active`              | boolean         | Still cooling down |
-| `enforced`            | boolean         | Automatic updates wait until it ends, rather than it only being reported |
+| `enforced`            | boolean         | The update is held until it ends, rather than only having a warning in `release_summary` |
 
 ### Held
 
@@ -257,7 +257,7 @@ the update entity's `state_topic`. Only published for the `HomeAssistant` publis
 | `latest_version`    | string or null | Latest version available, or the installed version while an update is [held](#held) |
 | `title`             | string         | Display title |
 | `in_progress`       | boolean        | An update is running now |
-| `release_summary`   | string         | Only if known, and not held, truncated to `homeassistant.release_summary_max_size` |
+| `release_summary`   | string         | Only if known, and not held, starting with a warning during a cooldown, truncated to `homeassistant.release_summary_max_size` |
 | `release_url`       | string         | Only if known, and not held, release notes link |
 
 ```json title="Example: container jellyfin on node dockernuc"
