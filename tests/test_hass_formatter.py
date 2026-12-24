@@ -152,7 +152,7 @@ def test_hass_format_state_no_release_detail(mock_discoveries: list[Discovery]) 
     discovery = mock_discoveries[0]
     discovery.release_detail = None
     state = hass_format_state(discovery)
-    assert "release_summary" not in state
+    assert state["release_summary"] == ""
     assert "release_url" not in state
 
 
