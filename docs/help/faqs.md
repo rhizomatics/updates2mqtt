@@ -71,6 +71,50 @@ without Home Assistant being told. Delete them in Home Assistant under *Settings
 
 **A**: From v1.22.0, automatic updates wait until a release has been known for its cooldown, 3 days by default. The `held` attribute of the update entity in Home Assistant shows why, and until when. To install it now, or change how long to wait, see [Update cooldown](../configuration/supply_chain.md#update-cooldown).
 
+**Q**: If a newer version comes out during a cooldown, will the first one still be installed when its own cooldown ends?
+
+**A**: No, it's replaced by the newer one, and the wait starts again. With the default 3 day cooldown, if `v1` is found on day 1 and `v2` on day 2, nothing is installed on day 4, and `v2` is installed on day 5. Only the image a tag points to now is ever installed, since a release replaced that quickly may have been withdrawn for a good reason. If a tag changes too often to ever get through its cooldown, a warning is logged, and a shorter `updates2mqtt.cooldown` for that container, or a slower moving tag, will fix it. This only affects the `Auto` update policy, as `Passive` containers show each new version straight away. See [Images that are updated often](../configuration/supply_chain.md#images-that-are-updated-often).
+
+**Q**: How can I stay a few days behind a nightly build, so each day I get the one from 3 days ago?
+
+**A**: Updates2MQTT can't do this yet, though it's on the [roadmap](roadmap.md), since it only installs the image a tag points to now. If a shorter delay is enough, set a cooldown well under a day, so each build gets through before the next one replaces it. With the default 3 hour scan, this installs each nightly build within a day of it being published:
+
+```yaml title="docker compose snippet"
+    labels:
+      updates2mqtt.update: Auto
+      updates2mqtt.cooldown: 18h
+```
+
+For a longer delay, run a script once a day, from `cron` for example, and set the `updates2mqtt.ignore: true` label on the container so that Updates2MQTT leaves it alone. If the project publishes dated tags, use one in the compose file, such as `image: ghcr.io/example/app:nightly-${BUILD_DATE}`, and have the script set the date. If there was no build that day, the container is left as it is.
+
+```bash title="Dated tags"
+#!/bin/sh
+set -eu
+cd /opt/app
+# replaces the whole .env file, so change this if you keep other settings there
+echo "BUILD_DATE=$(date -d '3 days ago' +%Y%m%d)" > .env
+docker compose up -d app
+```
+
+If there's only a `nightly` tag, keep a dated copy of each day's image. Set `image: app-delayed:current` and `pull_policy: never` in the compose file, and run `docker tag ghcr.io/example/app:nightly app-delayed:current` once to start with.
+
+```bash title="Only a nightly tag"
+#!/bin/sh
+set -eu
+IMAGE=ghcr.io/example/app:nightly
+docker pull -q "$IMAGE"
+docker tag "$IMAGE" "app-delayed:$(date +%F)"
+due="app-delayed:$(date -d '3 days ago' +%F)"
+if docker image inspect "$due" >/dev/null 2>&1; then
+  docker tag "$due" app-delayed:current
+  docker compose -f /opt/app/compose.yaml up -d app
+fi
+```
+
+The copies build up, so remove old ones from time to time. Don't use `docker image prune -a` for this, as it also removes the ones still waiting their turn. The scripts need the GNU version of `date`, as on most Linux distributions, though not Alpine.
+
+Bear in mind that a fixed delay still installs a bad build 3 days later, even if it was replaced the next day, unlike a [cooldown](../configuration/supply_chain.md#images-that-are-updated-often).
+
 **Q**: Can I undo an update?
 
 **A**: From v1.22.0, yes, with the `rollback` command, see [Rolling back](../configuration/supply_chain.md#rolling-back).
