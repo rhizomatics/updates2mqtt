@@ -57,7 +57,7 @@ An update is held until its cooldown ends. Home Assistant isn’t offered it unt
 
 Changed in v1.22.0
 
-Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, for all containers or only the ones that need it.
+Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.0, for all containers or only the ones that need it.
 
 This includes Updates2MQTT’s own container. Local builds have no cooldown.
 
@@ -82,7 +82,11 @@ docker:
   cooldown: 72h # or e.g. 3d, 1w, 90m, or 0 to turn off
 ```
 
-Units are `m` minutes, `h` hours, `d` days or `w` weeks, and a plain number is taken as hours. Or set it for one container with a label or env var, which takes precedence:
+Units are `m` minutes, `h` hours, `d` days or `w` weeks, and a plain number is taken as hours.
+
+From v1.23.0, there’s also a `U2M_COOLDOWN` env var for the Updates2MQTT container, e.g. `U2M_COOLDOWN=72h`, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `cooldown` in it, the file is used instead.
+
+Or set it for one container with a label or env var, which takes precedence:
 
 docker compose snippet
 
@@ -104,7 +108,9 @@ docker:
   hold_passive: false
 ```
 
-or do so for one container, with the `updates2mqtt.hold_passive: false` label or `UPD2MQTT_HOLD_PASSIVE=false` in its environment. The release notes in Home Assistant’s update dialog then start with a warning for as long as the cooldown lasts:
+or, from v1.23.0, set `U2M_HOLD_PASSIVE=false` in the environment of the Updates2MQTT container, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `hold_passive` in it, the file is used instead.
+
+To do so for only one container, use the `updates2mqtt.hold_passive: false` label or `UPD2MQTT_HOLD_PASSIVE=false` in that container’s environment. The release notes in Home Assistant’s update dialog then start with a warning for as long as the cooldown lasts:
 
 > ⚠️ **In cooldown until 27 Dec 2026 12:20 UTC.** This release was only first seen on 24 Dec 2026 12:20 UTC.
 
