@@ -1,5 +1,11 @@
 # What’s New
 
+# 1.23.0
+
+## 📝 Other changes
+
+- Docker image now runs on Python 3.15, from 3.14. The PyPI package still supports Python 3.13 to 3.15
+
 # 1.22.0
 
 Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/), protecting against supply chain attacks. See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/)
