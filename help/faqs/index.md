@@ -68,6 +68,21 @@ If containers that are gone still show in Home Assistant as *Unavailable*, their
 
 **A**: From v1.14.1 it can, but it’s off by default. Set `remove_old_image: true` in the `docker` section of the [config file](https://updates2mqtt.rhizomatics.org.uk/configuration/using_a_config_file/index.md), or the `U2M_REMOVE_OLD_IMAGE=true` env var, to remove the replaced image after a successful update, unless something else still uses it. From v1.22.0 it’s kept for as long as the container’s [cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown), 3 days by default, so the update can be [rolled back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back). Images left over from before, or from updates made outside Updates2MQTT, can be cleared with `docker image prune`.
 
+**Q**: Why does the log say git won’t read my local build’s repo, or `detected dubious ownership`?
+
+**A**: The container’s git path is a folder inside a larger git repo, such as `/containers/myapp` in a repo at `/containers`, and the repo belongs to a different user from the one Updates2MQTT runs as. Running `git log` there yourself works, because you own the files. To allow it, mark the top directory of the repo as safe, in the environment of the Updates2MQTT container:
+
+docker compose snippet
+
+```yaml
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /containers
+```
+
+Any new commit in the repo will then show as an update for that container, and installing it pulls the whole repo. If the container isn’t meant to be updated from git, remove its `UPD2MQTT_GIT_REPO_PATH` env var or `updates2mqtt.git_repo_path` label instead. See [Git errors in the log](https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log) for other reasons git can fail.
+
 **Q**: Something I’d changed inside a container went away after updating it. Why?
 
 **A**: An update pulls the new image and recreates the container from it, exactly as `docker compose pull` and `docker compose up -d` would. Anything changed inside the old container, or a patched file from the image, is lost unless it lives on a mounted volume. If an app needs a step after every image update, such as re-applying a patch, either build it into a local image with a `Dockerfile` (see [Local Builds](https://updates2mqtt.rhizomatics.org.uk/local_builds/index.md)), or keep it on the default `Passive` update policy, so it’s only updated when you ask, and re-run the step afterwards.

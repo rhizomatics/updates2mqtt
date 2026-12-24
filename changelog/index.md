@@ -32,7 +32,7 @@ Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc
 
 ## 📝 Other changes
 
-- Warnings that git couldn’t read a local build’s repo now give git’s own reason. See [Git errors in the log](https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log)
+- If git can’t read a local build’s repo, it’s now logged once, with git’s reason and how to fix it, rather than as several warnings at every scan. See [Git errors in the log](https://updates2mqtt.rhizomatics.org.uk/local_builds/#git-errors-in-the-log)
 - OmegaConf, used to load the configuration, updated to 2.4. Existing config files and env vars work as before
 - A setting in the config file taken from an env var that isn’t set, such as `${oc.env:MQTT_USER}`, is now logged as a configuration error, and startup stopped, rather than failing with a stack trace
 
