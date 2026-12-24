@@ -244,6 +244,13 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 
 # What’s New
 
+# 1.23.1
+
+## ✨ Enhancements
+
+- New `U2M_HOLD_PASSIVE` and `U2M_COOLDOWN` env vars set `hold_passive` and `cooldown` for a whole node [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/), and are shown by `u2m-cli mqtt=check`
+- New `U2M_CHECK_SIGNATURES` env var to control signature checking instead of config file
+
 # 1.23.0
 
 ## ✨ Enhancements
@@ -252,11 +259,10 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 - On a new installation, updates that have been out for longer than the cooldown show straight away
 - GHCR and other registries still use when it was first seen
 - `release_time_source` in the `cooldown` attribute is `registry_pushed` when this is used
-- New `check_signatures` option in the `docker` config section, or `U2M_CHECK_SIGNATURES` env var, off by default, reports who signed an image with Sigstore, and logs a warning if a new image has a different signer from the installed one, or isn’t signed when that was. See [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures)
+- New `check_signatures` option in the `docker` config section, off by default, reports who signed an image with Sigstore, and logs a warning if a new image has a different signer from the installed one, or isn’t signed when that was. See [Image signatures](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures)
 - Only reported, in the new `signature` attribute, so nothing is held back and cooldowns aren’t changed
 - Most images aren’t signed yet, or not in a way that can be found
 - Included in the Docker image, which is 45 MB larger for it, and in the PyPI package as `updates2mqtt[signatures]`
-- New `U2M_HOLD_PASSIVE` and `U2M_COOLDOWN` env vars set `hold_passive` and `cooldown` for a whole node [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/), and are shown by `u2m-cli mqtt=check`
 
 ## 🐞 Bug Fixes
 
@@ -1370,9 +1376,9 @@ The core configuration can be supplied by environment variables and container la
 | MQTT_VERSION         | 3.11                                                                                                                                                                          |
 | U2M_LOG_LEVEL        | INFO                                                                                                                                                                          |
 | U2M_REMOVE_OLD_IMAGE | false                                                                                                                                                                         |
-| U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.0. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
-| U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.0 |
-| U2M_CHECK_SIGNATURES | false, or true to report [who signed each image](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures), from v1.23.0                          |
+| U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
+| U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.1 |
+| U2M_CHECK_SIGNATURES | false, or true to report [who signed each image](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures), from v1.23.1                          |
 | U2M_HEARTBEAT_FILE   | `updates2mqtt.heartbeat` in the temp dir, see [Health Check](https://updates2mqtt.rhizomatics.org.uk/installation/#health-check)                                              |
 | PORTAINER_URL        | *NONE*                                                                                                                                                                        |
 | PORTAINER_API_KEY    | *NONE*                                                                                                                                                                        |
@@ -2967,7 +2973,7 @@ An update is held until its cooldown ends. Home Assistant isn’t offered it unt
 
 Changed in v1.22.0
 
-Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.0, for all containers or only the ones that need it.
+Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.1, for all containers or only the ones that need it.
 
 This includes Updates2MQTT’s own container. Local builds have no cooldown.
 
@@ -2994,7 +3000,7 @@ docker:
 
 Units are `m` minutes, `h` hours, `d` days or `w` weeks, and a plain number is taken as hours.
 
-From v1.23.0, there’s also a `U2M_COOLDOWN` env var for the Updates2MQTT container, e.g. `U2M_COOLDOWN=72h`, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `cooldown` in it, the file is used instead.
+From v1.23.1, there’s also a `U2M_COOLDOWN` env var for the Updates2MQTT container, e.g. `U2M_COOLDOWN=72h`, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `cooldown` in it, the file is used instead.
 
 Or set it for one container with a label or env var, which takes precedence:
 
@@ -3018,7 +3024,7 @@ docker:
   hold_passive: false
 ```
 
-or, from v1.23.0, set `U2M_HOLD_PASSIVE=false` in the environment of the Updates2MQTT container, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `hold_passive` in it, the file is used instead.
+or, from v1.23.1, set `U2M_HOLD_PASSIVE=false` in the environment of the Updates2MQTT container, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `hold_passive` in it, the file is used instead.
 
 To do so for only one container, use the `updates2mqtt.hold_passive: false` label or `UPD2MQTT_HOLD_PASSIVE=false` in that container’s environment. The release notes in Home Assistant’s update dialog then start with a warning for as long as the cooldown lasts:
 
@@ -3122,7 +3128,7 @@ docker:
   check_signatures: true
 ```
 
-or set `U2M_CHECK_SIGNATURES=true` in the environment of the Updates2MQTT container, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `check_signatures` in it, the file is used instead.
+or, from v1.23.1, set `U2M_CHECK_SIGNATURES=true` in the environment of the Updates2MQTT container, for use [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md). If there’s a config file with `check_signatures` in it, the file is used instead.
 
 If the new image isn’t signed by the same signer as the installed one, or isn’t signed at all when the installed one was, a warning is logged, once for each new image. That can happen when a publisher changes how they build their images, but also if someone else has published one in their name, so check before updating.
 
@@ -3540,11 +3546,11 @@ If containers that are gone still show in Home Assistant as *Unavailable*, their
 
 **Q**: Can I see updates in Home Assistant straight away, rather than after the cooldown?
 
-**A**: Yes, set `hold_passive: false` in the `docker` section of the [config file](https://updates2mqtt.rhizomatics.org.uk/configuration/using_a_config_file/index.md), or from v1.23.0 the `U2M_HOLD_PASSIVE=false` env var on the Updates2MQTT container. For only one container, add the `updates2mqtt.hold_passive: false` label to it. Updates are then offered as soon as they’re found, and the release notes in the update dialog start with a warning until the cooldown ends. The warning is only in that dialog, so automations, or updating everything at once, can install a release without anyone seeing it. Containers on `Auto` still wait for the cooldown. See [Offering updates during a cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown).
+**A**: Yes, set `hold_passive: false` in the `docker` section of the [config file](https://updates2mqtt.rhizomatics.org.uk/configuration/using_a_config_file/index.md), or from v1.23.1 the `U2M_HOLD_PASSIVE=false` env var on the Updates2MQTT container. For only one container, add the `updates2mqtt.hold_passive: false` label to it. Updates are then offered as soon as they’re found, and the release notes in the update dialog start with a warning until the cooldown ends. The warning is only in that dialog, so automations, or updating everything at once, can install a release without anyone seeing it. Containers on `Auto` still wait for the cooldown. See [Offering updates during a cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown).
 
 **Q**: I run Updates2MQTT on lots of nodes, using only env vars. Can I control the cooldown without a config file on each?
 
-**A**: Yes, from v1.23.0, with env vars on the Updates2MQTT container, which apply to every container on that node:
+**A**: Yes, from v1.23.1, with env vars on the Updates2MQTT container, which apply to every container on that node:
 
 - `U2M_HOLD_PASSIVE=false` shows updates in Home Assistant as soon as they’re found, with a warning in the release notes while they’re in cooldown. Containers on `Auto` still wait
 - `U2M_COOLDOWN=0` turns the cooldown off, for `Auto` too, as it was before v1.22.0. Or set a different wait, such as `U2M_COOLDOWN=1d`
@@ -3556,7 +3562,7 @@ docker compose snippet for Updates2MQTT
       - U2M_HOLD_PASSIVE=false
 ```
 
-The settings in use are logged at startup. If a node still has a `config.yaml`, perhaps one generated by an earlier version, any `cooldown` or `hold_passive` in it is used instead of the env var, so remove those lines, or the file if you don’t need it. In v1.22.0 these can only be set for a whole node in the config file. The similar `UPD2MQTT_HOLD_PASSIVE` and `UPD2MQTT_COOLDOWN` only change the one container they’re set on. See [Without a Configuration File](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md) for all the env vars.
+The settings in use are logged at startup. If a node still has a `config.yaml`, perhaps one generated by an earlier version, any `cooldown` or `hold_passive` in it is used instead of the env var, so remove those lines, or the file if you don’t need it. In v1.22.0 and v1.23.0 these can only be set for a whole node in the config file. The similar `UPD2MQTT_HOLD_PASSIVE` and `UPD2MQTT_COOLDOWN` only change the one container they’re set on. See [Without a Configuration File](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md) for all the env vars.
 
 **Q**: Why can’t Home Assistant show that an update is in cooldown, with a button to install it anyway?
 
