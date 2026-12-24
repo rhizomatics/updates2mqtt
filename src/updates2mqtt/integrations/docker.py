@@ -50,6 +50,7 @@ from updates2mqtt.integrations.docker_enrich import (
 from updates2mqtt.integrations.github_enrich import GithubReleaseEnricher
 from updates2mqtt.integrations.portainer import PortainerClient, is_portainer_image
 from updates2mqtt.integrations.registry_push import registry_push_time
+from updates2mqtt.integrations.signatures import SignatureChecker
 from updates2mqtt.model import (
     COMMAND_INSTALL,
     COMMAND_ROLLBACK,
@@ -66,6 +67,9 @@ from updates2mqtt.supply_chain import (
     HoldReason,
     ReleaseHistory,
     Sighting,
+    SignatureChange,
+    SignatureReport,
+    SignatureResult,
     TagMove,
     evaluate_cooldown,
     iso,
@@ -408,6 +412,8 @@ class DockerProvider(ReleaseProvider):
             None, self.throttler, self.cfg.registry, self.cfg.default_api_backoff
         )
         self.registry_image_lookup = ContainerDistributionAPIVersionLookup(self.throttler, self.cfg.registry)
+        self.logged_signature_changes: set[str] = set()  # container name and digest
+        self.signature_checker: SignatureChecker | None = self.create_signature_checker()
         self.release_enricher = SourceReleaseEnricher()
         if github_cfg:
             self.github_enricher: GithubReleaseEnricher | None = GithubReleaseEnricher(github_cfg)
@@ -415,6 +421,19 @@ class DockerProvider(ReleaseProvider):
             self.github_enricher = None
         self.local_info_builder = LocalContainerInfo()
         self.connect()
+
+    def create_signature_checker(self) -> SignatureChecker | None:
+        if not self.cfg.check_signatures:
+            return None
+        try:
+            return SignatureChecker(self.registry_image_lookup, self.release_history)
+        except ImportError as e:
+            self.log.warning(
+                "Image signatures won't be checked, as `check_signatures` is on but Sigstore isn't installed, "
+                "use `updates2mqtt[signatures]` to install it: %s",
+                e,
+            )
+            return None
 
     @property
     def client(self) -> docker.DockerClient:
@@ -846,6 +865,60 @@ class DockerProvider(ReleaseProvider):
             if pushed is not None:
                 self.release_history.record_push_time(image, local_info.tag, digest, pushed)
         return pushed
+
+    def check_signature(
+        self,
+        name: str,
+        image_id: str | None,
+        local_info: DockerImageInfo,
+        latest_info: DockerImageInfo,
+        update_available: bool,
+        token: str | None,
+        logger: Any,
+    ) -> SignatureReport | None:
+        """Who signed the image, and with an update, whether that's changed. Only reported, so holds nothing back
+
+        Compared with the installed image, so there's no more warning once a change has been accepted by updating
+        """
+        if self.signature_checker is None or local_info.local_build:
+            return None
+        if not local_info.index_name or not local_info.name:
+            return None
+        installed_digest: str | None = local_info.pinned_digest
+        if installed_digest is None and image_id:
+            installed_digest = self.registry_digest(image_id, local_info.ref)
+        installed: SignatureResult | None = None
+        if installed_digest:
+            installed = self.signature_checker.check(
+                local_info.index_name, local_info.name, installed_digest, token=token
+            )
+        if not update_available or local_info.pinned_digest:
+            return SignatureReport(installed, installed) if installed else None
+        latest_digest: str | None = approved_digest(latest_info)
+        if latest_digest is None:
+            return None
+        report = SignatureReport(
+            self.signature_checker.check(local_info.index_name, local_info.name, latest_digest, token=token), installed
+        )
+        if report.change:
+            self.log_signature_change(name, latest_digest, report, logger)
+        return report
+
+    def log_signature_change(self, name: str, digest: str, report: SignatureReport, logger: Any) -> None:
+        """Once for each new image, rather than at every scan"""
+        if f"{name}@{digest}" in self.logged_signature_changes:
+            return
+        self.logged_signature_changes.add(f"{name}@{digest}")
+        message: str = {
+            SignatureChange.MISSING: "New image isn't signed, though the installed one is",
+            SignatureChange.UNVERIFIED: "Signature of new image can't be verified, though the installed one's was",
+        }.get(cast("SignatureChange", report.change), "New image isn't signed by the same signer as the installed one")
+        logger.warning(
+            f"{message}. The publisher may have changed how they build it, so check with them before updating",
+            digest=digest,
+            signers=[s["identity"] for s in report.latest.signer_dicts()],
+            installed_signers=[s["identity"] for s in report.installed.signer_dicts()] if report.installed else [],
+        )
 
     def check_hold(
         self, name: str, digest: str | None, update_available: bool, cooldown: CooldownStatus | None, logger: Any
@@ -1433,6 +1506,18 @@ class DockerProvider(ReleaseProvider):
                 if hold is not None:
                     self.log_hold(name, hold, latest_info, public_latest_version, logger)
 
+            signature: SignatureReport | None = None
+            if registry_selection and self.cfg.registry.api != RegistryAPI.DISABLED:
+                signature = self.check_signature(
+                    name,
+                    c.attrs.get("Image"),
+                    local_info,
+                    latest_info,
+                    public_installed_version != public_latest_version,
+                    customization.registry_token,
+                    logger,
+                )
+
             pinned_release: PinnedRelease | None = None
             if newer_info is not None:
                 pinned_release = pinned_release_of(local_info, newer_info, pinned_level)
@@ -1497,6 +1582,7 @@ class DockerProvider(ReleaseProvider):
                 update_kind=update_kind,
                 hold=hold,
                 rollback=self.update_history.rollback_point(name, c.attrs.get("Image")),
+                signature=signature,
             )
             logger.debug("Analyze generated discovery: %s", discovery)
             return discovery

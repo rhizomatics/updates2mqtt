@@ -75,6 +75,7 @@ repos:
           - tzlocal
           - rich
           - niquests
+          - sigstore
  
   - repo: https://github.com/PyCQA/bandit
     rev: '1.9.4'

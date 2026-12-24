@@ -53,6 +53,10 @@ add-bounds = "major"
 # Floor for transitive deps with security fixes (Pillow 13.0.0: GHSA-8g5g-8vmr-9782 and others)
 constraint-dependencies = ["pillow>=13.0.0"]
 
+[project.optional-dependencies]
+# to check image signatures, with `docker.check_signatures`. Included in the Docker image
+signatures = ["sigstore>=4.6.0,<5"]
+
 [dependency-groups]
 dev = [
     "ruff>=0.16.0",

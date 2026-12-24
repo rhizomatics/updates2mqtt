@@ -32,11 +32,11 @@ WORKDIR /app
 # --locked fails the build if uv.lock wasn't resolved with them. There's no user-level uv config here
 ADD uv.lock /app/uv.lock
 ADD pyproject.toml /app/pyproject.toml
-RUN uv sync --locked --no-install-project --no-editable --no-cache
+RUN uv sync --locked --extra signatures --no-install-project --no-editable --no-cache
 
 ADD src /app/src
 ADD README.md /app/README.md
-RUN uv sync --locked --no-editable --no-cache
+RUN uv sync --locked --extra signatures --no-editable --no-cache
 
 
 FROM ${BASE_IMAGE}
@@ -63,5 +63,7 @@ ADD common_packages.yaml /app
 RUN mkdir /app/.cache && chmod 1777 /app/.cache
 
 ENV PATH="/app/.venv/bin:$PATH"
+# where Sigstore's public keys are saved, as a user set for the container may have no home directory
+ENV XDG_DATA_HOME=/app/.cache XDG_CACHE_HOME=/app/.cache
 # Use explicit path and python executable rather than `uv run` to get proper signal handling
 ENTRYPOINT ["python", "-m", "updates2mqtt"]

@@ -16,7 +16,7 @@ from tzlocal import get_localzone
 from updates2mqtt.config import NodeConfig, PublishPolicy, StrKeyedDict, UpdatePolicy, VersionPolicy
 from updates2mqtt.helpers import sanitize_name, timestamp
 from updates2mqtt.pinned_releases import PinnedRelease
-from updates2mqtt.supply_chain import CooldownStatus, Hold, TagMove
+from updates2mqtt.supply_chain import CooldownStatus, Hold, SignatureReport, TagMove
 from updates2mqtt.update_history import RollbackPoint
 
 COMMAND_INSTALL = "install"
@@ -164,6 +164,7 @@ class Discovery:
         update_kind: UpdateKind | None = None,
         hold: Hold | None = None,
         rollback: RollbackPoint | None = None,
+        signature: SignatureReport | None = None,
     ) -> None:
         self.provider: ReleaseProvider = provider
         self.source_type: str = provider.source_type
@@ -202,6 +203,7 @@ class Discovery:
         self.update_kind: UpdateKind | None = update_kind
         self.hold: Hold | None = hold  # why the latest version isn't offered or installed automatically
         self.rollback: RollbackPoint | None = rollback  # the last update, if it can be undone
+        self.signature: SignatureReport | None = signature  # only if signatures are checked
 
         if previous:
             self.update_last_attempt = previous.update_last_attempt
@@ -316,6 +318,7 @@ class Discovery:
         results["held"] = self.hold.as_dict() if self.hold else None
         results["rollback"] = self.rollback.as_dict() if self.rollback else None
         results["tag_moved"] = self.tag_move.as_dict() if self.tag_move else None
+        results["signature"] = self.signature.as_dict() if self.signature else None
         results["pinned_release"] = self.pinned_release.as_dict() if self.pinned_release else None
         return results
 
