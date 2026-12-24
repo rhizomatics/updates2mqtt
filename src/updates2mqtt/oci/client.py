@@ -55,6 +55,12 @@ def error_details(response: HttpResponse) -> list[dict[str, Any]]:
     return [e for e in errors if isinstance(e, dict)] if isinstance(errors, list) else []
 
 
+def retry_after(response: HttpResponse) -> float | None:
+    """Seconds the registry asked to wait, if it said, whether in the header or an error message"""
+    seconds: float | None = parse_retry_after(response.headers.get("retry-after"))
+    return retry_after_from_errors(error_details(response)) if seconds is None else seconds
+
+
 def check_response(response: HttpResponse, what: str) -> None:
     if response.is_success:
         return
@@ -63,10 +69,7 @@ def check_response(response: HttpResponse, what: str) -> None:
     message: str = f"{what}: {response.status_code} {detail}".rstrip()
     status: int = response.status_code
     if status == 429:
-        retry_after: float | None = parse_retry_after(response.headers.get("retry-after"))
-        if retry_after is None:
-            retry_after = retry_after_from_errors(errors)
-        raise RateLimitedError(message, retry_after=retry_after, errors=errors)
+        raise RateLimitedError(message, retry_after=retry_after(response), errors=errors)
     if status in (401, 403):
         raise AuthenticationError(message, status, errors)
     if status == 404:
