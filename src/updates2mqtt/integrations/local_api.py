@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 
 from updates2mqtt.config import NodeConfig
-from updates2mqtt.model import Discovery, ReleaseProvider
+from updates2mqtt.model import Discovery, ReleaseProvider, UpdateTrigger
 
 PROBE_TIMEOUT: float = 5.0
 
@@ -125,7 +125,7 @@ class PlannedProvider(ReleaseProvider):
         if False:
             yield  # type: ignore[unreachable]
 
-    async def update(self, discovery: Discovery) -> bool:
+    async def update(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
         return False
 
     async def rescan(self, discovery: Discovery) -> Discovery | None:
@@ -137,6 +137,7 @@ class PlannedProvider(ReleaseProvider):
         command: str,
         on_update_start: Callable[[Discovery], None],
         on_update_end: Callable[[Discovery], None],
+        trigger: UpdateTrigger = UpdateTrigger.COMMAND,
     ) -> bool:
         return False
 

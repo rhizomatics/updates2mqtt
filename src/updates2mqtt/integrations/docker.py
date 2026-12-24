@@ -33,7 +33,7 @@ from updates2mqtt.config import (
     UpdatePolicy,
     VersionPolicy,
 )
-from updates2mqtt.helpers import ProcessResult, Selection, Throttler, run_process
+from updates2mqtt.helpers import ProcessResult, Selection, Throttler, run_process, sanitize_name
 from updates2mqtt.integrations.docker_enrich import (
     CommonPackageEnricher,
     ContainerDistributionAPIVersionLookup,
@@ -49,17 +49,30 @@ from updates2mqtt.integrations.docker_enrich import (
 )
 from updates2mqtt.integrations.github_enrich import GithubReleaseEnricher
 from updates2mqtt.integrations.portainer import PortainerClient, is_portainer_image
-from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider, UpdateKind
+from updates2mqtt.model import (
+    COMMAND_INSTALL,
+    COMMAND_ROLLBACK,
+    Discovery,
+    ReleaseDetail,
+    ReleaseProvider,
+    UpdateKind,
+    UpdateTrigger,
+)
 from updates2mqtt.pinned_releases import PinnedRelease, VersionTag
 from updates2mqtt.supply_chain import (
     CooldownStatus,
+    Hold,
+    HoldReason,
     ReleaseHistory,
     Sighting,
     TagMove,
     evaluate_cooldown,
+    iso,
     parse_duration,
     parse_timestamp,
+    utcnow,
 )
+from updates2mqtt.update_history import AuditLog, RollbackPoint, RolledBack, UpdateHistory
 
 from .git_utils import (
     git_check_update_available,
@@ -109,6 +122,8 @@ CONTAINER_ID_RE = re.compile(r"/containers/([0-9a-f]{64})/")
 # so wait for the container to move off the old image before rescanning
 RECREATE_WAIT_TIMEOUT = 60
 RECREATE_WAIT_INTERVAL = 2
+# Warn if updates have been held for this many cooldowns, as the tag must be moving faster than its cooldown
+LONG_HOLD_COOLDOWNS = 3
 
 
 def safe_json_dt(t: float | None) -> str | None:
@@ -339,13 +354,18 @@ class DockerProvider(ReleaseProvider):
         github_cfg: GitHubConfig | None = None,
         self_bounce: Event | None = None,
         release_history: ReleaseHistory | None = None,
+        update_history: UpdateHistory | None = None,
+        audit_log: AuditLog | None = None,
     ) -> None:
         super().__init__(node_cfg, "docker")
         self._client: docker.DockerClient | None = None
         self.cfg: DockerConfig = cfg
         # first sightings of each digest, in memory only unless given a persistent one
         self.release_history: ReleaseHistory = release_history or ReleaseHistory()
+        self.update_history: UpdateHistory = update_history or UpdateHistory()
+        self.audit_log: AuditLog = audit_log or AuditLog()
         self.warned_cooldowns: set[str] = set()
+        self.warned_long_holds: set[str] = set()
         self.warned_repo_paths: set[str] = set()
         self.trusted_images: frozenset[str] = trusted_image_refs(self.cfg.trust_image_settings, self.log)
         # asyncio primitives bind to the running loop on first use, so safe to create here
@@ -454,7 +474,7 @@ class DockerProvider(ReleaseProvider):
         key: str = service_info.compose_project or service_info.compose_path or service_info.container_name or ""
         return self.project_locks.setdefault(key, asyncio.Lock())
 
-    async def update(self, discovery: Discovery) -> bool:
+    async def update(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
         logger: Any = self.log.bind(container=discovery.name, action="update")
         if discovery.update_last_attempt:
             logger.info("Updating - last at %s", discovery.update_last_attempt)
@@ -462,14 +482,166 @@ class DockerProvider(ReleaseProvider):
             logger.info("Updating - first this session")
         discovery.update_last_attempt = time.time()
         old_image_id: str | None = self.container_image_id(discovery.name)
-        new_image_id: str | None = await self.fetch(discovery)
-        restarted: bool = await self.restart(discovery)
+        image_ref: str | None = getattr(discovery.current_detail, "ref", None)
+        # now, as the image can lose its registry digest once the tag moves to the new one
+        old_digest: str | None = self.registry_digest(old_image_id, image_ref) if old_image_id and image_ref else None
+        new_image_id: str | None = None
+        restarted: bool = False
+        try:
+            new_image_id = await self.fetch(discovery)
+            if new_image_id is None and discovery.can_pull and image_ref:
+                logger.warning("Update abandoned, as there's no new image to install")
+                return False
+            restarted = await self.restart(discovery)
+        finally:
+            self.audit(COMMAND_INSTALL, discovery, trigger, restarted, old_image_id, new_image_id)
+        if restarted and old_image_id and new_image_id and new_image_id != old_image_id:
+            # before waiting, as a self-update is about to stop this container
+            self.record_update(discovery, old_image_id, old_digest, new_image_id)
         if restarted and old_image_id and new_image_id and new_image_id != old_image_id and not self.is_self_bouncing():
             await self.wait_for_recreate(discovery.name, old_image_id)
-        if restarted and old_image_id and self.cfg.remove_old_image:
-            await asyncio.to_thread(self.remove_old_image, discovery.name, old_image_id)
+        if restarted and old_image_id:
+            keep: dt.timedelta = discovery.cooldown.duration if discovery.cooldown else dt.timedelta(0)
+            await self.retire_image(discovery.name, old_image_id, keep)
         logger.info("Updated - recorded at %s", discovery.update_last_attempt)
         return restarted
+
+    def registry_digest(self, image_id: str, image_ref: str) -> str | None:
+        """Digest to pull a local image by, if it came from a registry"""
+        try:
+            repo_digests: Any = self.client.images.get(image_id).attrs.get("RepoDigests")
+        except docker.errors.APIError as e:
+            self.log.debug("Unable to find registry digest of image: %s", e, image_id=image_id)
+            return None
+        # Docker shortens Docker Hub refs, so compare the end of the name only
+        name: str = untagged_ref(image_ref).rpartition("/")[2]
+        for repo_digest in repo_digests if isinstance(repo_digests, list) else []:
+            repository, _, digest = str(repo_digest).partition("@")
+            if repository.rpartition("/")[2] == name and digest:
+                return digest
+        return None
+
+    def record_update(self, discovery: Discovery, old_image_id: str, old_digest: str | None, new_image_id: str) -> None:
+        """Remember what an update replaced, so it can be rolled back"""
+        installed_info: DockerImageInfo | None = cast("DockerImageInfo|None", discovery.current_detail)
+        if installed_info is None or not installed_info.ref or not installed_info.tag or installed_info.pinned_digest:
+            # rolling back is done by moving the tag, so can't change a container pinned to a digest
+            return
+        self.update_history.updated(
+            discovery.name,
+            RollbackPoint(
+                image_ref=installed_info.ref,
+                tag=installed_info.tag,
+                image_id=new_image_id,
+                digest=approved_digest(cast("DockerImageInfo|None", discovery.latest_detail))
+                or self.registry_digest(new_image_id, installed_info.ref),
+                version=discovery.latest_version,
+                previous_image_id=old_image_id,
+                previous_digest=old_digest,
+                previous_version=discovery.current_version,
+                updated=iso(utcnow()) or "",
+                keep_seconds=discovery.cooldown.duration.total_seconds() if discovery.cooldown else 0,
+            ),
+        )
+
+    def audit(
+        self,
+        action: str,
+        discovery: Discovery,
+        trigger: UpdateTrigger,
+        succeeded: bool,
+        old_image_id: str | None,
+        new_image_id: str | None,
+        point: RollbackPoint | None = None,
+    ) -> None:
+        """Log an update, or the rollback of the update at `point`"""
+        result: str = "ok" if succeeded else "failed"
+        if succeeded and self.is_self_bouncing():
+            result = "started"  # this container is replaced after a delay, so the outcome isn't known here
+        cooldown: CooldownStatus | None = discovery.cooldown if point is None else None
+        self.audit_log.record(
+            node=discovery.node,
+            container=discovery.name,
+            action=action,
+            trigger=str(trigger),
+            result=result,
+            image_ref=point.image_ref if point else getattr(discovery.current_detail, "ref", None),
+            from_version=point.version if point else discovery.current_version,
+            from_image_id=old_image_id,
+            to_version=point.previous_version if point else discovery.latest_version,
+            to_digest=point.previous_digest if point else discovery.latest_digest,
+            to_image_id=new_image_id,
+            cooldown_until=iso(cooldown.until) if cooldown else None,
+            during_cooldown=cooldown.active() if cooldown else False,
+        )
+
+    async def rollback(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
+        """Go back to the image the last update replaced, and don't install the newer one again automatically"""
+        logger: Any = self.log.bind(container=discovery.name, action="rollback")
+        current_image_id: str | None = self.container_image_id(discovery.name)
+        point: RollbackPoint | None = self.update_history.rollback_point(discovery.name, current_image_id)
+        if point is None or current_image_id is None:
+            logger.warning("Nothing to roll back to, as the container isn't running an image from a recorded update")
+            return False
+        logger.info("Rolling back", from_version=point.version, to_version=point.previous_version)
+        restored_image_id: str | None = None
+        recreated: bool = False
+        try:
+            restored_image_id = await self.restore_previous_image(discovery, point, logger)
+            if restored_image_id is None:
+                return False
+            if point.digest:
+                # first, so that however the rollback goes, the release isn't automatically installed again
+                self.update_history.reject(discovery.name, point.digest, point.version)
+            recreated = await self.restart(discovery)
+            if recreated and not self.is_self_bouncing():
+                recreated = await self.wait_for_recreate(discovery.name, current_image_id)
+            elif not recreated:
+                # otherwise the next `docker compose up` would change the image without being asked
+                await asyncio.to_thread(self.tag_image, current_image_id, point, logger)
+        finally:
+            self.audit(COMMAND_ROLLBACK, discovery, trigger, recreated, current_image_id, restored_image_id, point)
+        if recreated:
+            self.update_history.rolled_back(discovery.name)
+            await self.retire_image(discovery.name, current_image_id, dt.timedelta(seconds=point.keep_seconds))
+            logger.info("Rolled back")
+        else:
+            logger.warning("Rollback failed")
+        return recreated
+
+    async def restore_previous_image(self, discovery: Discovery, point: RollbackPoint, logger: Any) -> str | None:
+        """Point the tag back at the previous image, pulling it by digest if it's no longer here"""
+        if await asyncio.to_thread(self.tag_image, point.previous_image_id, point, logger):
+            return point.previous_image_id
+        if point.previous_digest is None:
+            logger.warning("Previous image has been removed, and has no registry digest to pull it by")
+            return None
+        platform: str | None = getattr(discovery.current_detail, "platform", None)
+        return await self.pull_approved(point.image_ref, point.tag, point.previous_digest, platform, logger)
+
+    def tag_image(self, image_id: str, point: RollbackPoint, logger: Any) -> bool:
+        try:
+            return bool(self.client.images.get(image_id).tag(untagged_ref(point.image_ref), point.tag))
+        except docker.errors.APIError as e:
+            logger.info("Unable to tag local image: %s", e, image_id=image_id, tag=point.tag)
+            return False
+
+    async def retire_image(self, container_name: str, image_id: str, keep: dt.timedelta) -> None:
+        """Remove a replaced image if configured to, after keeping it for a while for rollback"""
+        if not self.cfg.remove_old_image:
+            return
+        if keep:
+            self.update_history.retire(container_name, image_id, keep)
+        else:
+            await asyncio.to_thread(self.remove_old_image, container_name, image_id)
+
+    def remove_retired_images(self) -> None:
+        """Remove replaced images that have been kept for long enough"""
+        for image in self.update_history.due_for_removal():
+            if self.cfg.remove_old_image:
+                self.remove_old_image(image.container, image.image_id)
+            # tried once only, as before, so one still in use by another container is left alone
+            self.update_history.forget_retired(image)
 
     def container_image_id(self, container_name: str) -> str | None:
         try:
@@ -595,6 +767,7 @@ class DockerProvider(ReleaseProvider):
         release_info: ReleaseDetail | None,
         update_available: bool,
         logger: Any,
+        enforce: bool = False,
     ) -> tuple[CooldownStatus | None, TagMove | None]:
         """Record the latest digest, report a moved versioned tag, and the cooldown if there's an update"""
         digest: str | None = approved_digest(latest_info)
@@ -617,11 +790,42 @@ class DockerProvider(ReleaseProvider):
         if not duration:
             return None, sighting.tag_move
         cooldown: CooldownStatus = evaluate_cooldown(
-            policy, duration, sighting.first_seen, parse_timestamp(release_info.published if release_info else None)
+            policy,
+            duration,
+            sighting.first_seen,
+            parse_timestamp(release_info.published if release_info else None),
+            enforced=enforce,
         )
-        if cooldown.active():
-            logger.debug("Update would be held by cooldown until %s (observe only)", cooldown.until.isoformat())
         return cooldown, sighting.tag_move
+
+    def check_hold(
+        self, name: str, digest: str | None, update_available: bool, cooldown: CooldownStatus | None, logger: Any
+    ) -> Hold | None:
+        """Whether an automatic update has to wait
+
+        Only the tag's current digest is ever considered. One it has already moved on from isn't installed when its
+        own cooldown ends, as a release replaced that quickly may well have been withdrawn.
+        """
+        if digest is None:
+            # nothing learned from the registry this time, and without a digest there's no automatic update
+            return None
+        rejected: RolledBack | None = self.update_history.rejected(name, digest)
+        if update_available and rejected:
+            self.update_history.release_hold(name)
+            return Hold(HoldReason.ROLLED_BACK, since=parse_timestamp(rejected.when))
+        if not update_available or cooldown is None or not cooldown.enforced or not cooldown.active():
+            self.update_history.release_hold(name)
+            return None
+        since: dt.datetime = self.update_history.hold(name)
+        if utcnow() - since > cooldown.duration * LONG_HOLD_COOLDOWNS and name not in self.warned_long_holds:
+            self.warned_long_holds.add(name)
+            logger.warning(
+                "Automatic updates held since %s, as new images keep arriving within the %s cooldown. "
+                "Set a shorter `updates2mqtt.cooldown` on this container, or use a tag that changes less often",
+                iso(since),
+                cooldown.policy,
+            )
+        return Hold(HoldReason.COOLDOWN, since=since, until=cooldown.until)
 
     def pull_image(self, image_ref: str, platform: str | None) -> "Image":
         return self.client.images.pull(image_ref, platform=platform, all_tags=False)
@@ -1143,7 +1347,18 @@ class DockerProvider(ReleaseProvider):
                 release_info,
                 public_installed_version != public_latest_version,
                 logger,
+                enforce=update_policy == UpdatePolicy.AUTO,
             )
+            name: str = sanitize_name(c.name)
+            hold: Hold | None = None
+            if update_policy == UpdatePolicy.AUTO and not local_info.pinned_digest:
+                hold = self.check_hold(
+                    name,
+                    approved_digest(latest_info),
+                    public_installed_version != public_latest_version,
+                    cooldown,
+                    logger,
+                )
 
             pinned_release: PinnedRelease | None = None
             if newer_info is not None:
@@ -1207,6 +1422,8 @@ class DockerProvider(ReleaseProvider):
                 tag_move=tag_move,
                 pinned_release=pinned_release,
                 update_kind=update_kind,
+                hold=hold,
+                rollback=self.update_history.rollback_point(name, c.attrs.get("Image")),
             )
             logger.debug("Analyze generated discovery: %s", discovery)
             return discovery
@@ -1280,6 +1497,7 @@ class DockerProvider(ReleaseProvider):
                 yield result
             else:
                 logger.debug("No result from analysis", container=c.name)
+        await asyncio.to_thread(self.remove_retired_images)
         logger.info("Completed", container_count=containers, throttled_count=throttled, result_count=results)
 
     async def command(
@@ -1288,6 +1506,7 @@ class DockerProvider(ReleaseProvider):
         command: str,
         on_update_start: Callable[[Discovery], None],
         on_update_end: Callable[[Discovery], None],
+        trigger: UpdateTrigger = UpdateTrigger.COMMAND,
     ) -> bool:
         logger = self.log.bind(container=discovery_name, action="command", command=command)
         logger.info("Executing Command")
@@ -1298,14 +1517,18 @@ class DockerProvider(ReleaseProvider):
             discovery = self.resolve(discovery_name)
             if not discovery:
                 logger.warning("Unknown entity", entity=discovery_name)
-            elif command != "install":
+            elif command not in (COMMAND_INSTALL, COMMAND_ROLLBACK):
                 logger.warning("Unknown command")
             elif self.is_self_bouncing():
                 # this container is about to be replaced, which would kill the update part way through
                 logger.warning("Self update pending, command ignored")
             elif not self.available:
                 logger.warning("Docker unavailable, command ignored", diagnosis=self.diagnosis)
-            elif discovery.can_update:
+            elif command == COMMAND_ROLLBACK and discovery.rollback is None:
+                logger.warning("No update to roll back")
+            elif trigger == UpdateTrigger.AUTO and discovery.hold is not None:
+                logger.info("Automatic update held, command ignored", **discovery.hold.as_dict())
+            elif command == COMMAND_ROLLBACK or discovery.can_update:
                 rediscovery: Discovery | None = None
                 # shown as installing while queued for a free update slot
                 on_update_start(discovery)
@@ -1313,8 +1536,9 @@ class DockerProvider(ReleaseProvider):
                 self.active_updates.add(discovery_name)
                 try:
                     async with self.update_slots:
-                        logger.info("Starting update ...")
-                        if await self.update(discovery):
+                        logger.info("Starting %s ...", command)
+                        apply = self.rollback if command == COMMAND_ROLLBACK else self.update
+                        if await apply(discovery, trigger):
                             logger.debug("Rescanning ...")
                             rediscovery = await self.rescan(discovery)
                             updated = rediscovery is not None and not rediscovery.throttled

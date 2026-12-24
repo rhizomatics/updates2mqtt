@@ -1,6 +1,9 @@
 import asyncio
 import datetime as dt
+import json
+import os
 import re
+import tempfile
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -27,6 +30,15 @@ def timestamp(time_value: float | None) -> str | None:
         return dt.datetime.fromtimestamp(time_value, tz=get_localzone()).isoformat()
     except:  # noqa: E722
         return None
+
+
+def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    """Write to a temporary file, then rename over the old one, so a crash can't leave a half written file"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.stem}.", dir=path.parent)
+    with os.fdopen(fd, "w") as f:
+        json.dump(payload, f, indent=1)
+    Path(tmp_name).replace(path)
 
 
 def humanize_timespan(span_secs: float | None) -> str:

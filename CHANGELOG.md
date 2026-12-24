@@ -1,5 +1,24 @@
 # What's New
 
+# 1.22.0
+Phase 2 of [RFC 0002](https://updates2mqtt.rhizomatics.org.uk/developer/rfcs/rfc0002-cyber_security/), protecting against supply chain attacks. See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/)
+## 🚨 Breaking changes
+- Containers on the *Auto* update policy now wait until a release has been known for its cooldown, 3 days by default, rather than updating straight away. The cooldown has been reported, without holding anything back, since 1.18.0
+  - Set `cooldown: 0` in the `docker` config section to update straight away as before, or the `updates2mqtt.cooldown` label or `UPD2MQTT_COOLDOWN` env var to change it for one container
+  - Home Assistant isn't offered the update while it's held. The new `held` attribute has the reason, and when it ends
+  - A tag that moves more often than its cooldown may never be updated, as only the image it points to now is ever installed. A warning is logged if that seems to be happening
+  - An install command over MQTT still installs straight away. *Passive* containers work as before, with the cooldown only reported
+- With `remove_old_image` on, a replaced image is now removed once the new one has run for the container's cooldown, rather than straight away
+## ✨ Enhancements
+- New `rollback` command, `docker|<container>|rollback` on the MQTT command topic, goes back to the image the last update replaced. See [Rolling back](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#rolling-back)
+  - A release rolled back from isn't installed automatically again
+  - The new `rollback` attribute shows what would be restored
+- Audit log of every update and rollback, in `update_audit.jsonl` next to `config.yaml`
+## 🐞 Bug Fixes
+- An update whose image can't be pulled is now abandoned, rather than going on to run `docker compose up` or a Portainer redeploy, and logging that it had updated
+## 📚 Documentation
+- RFC 0002 has a more detailed plan for image scanning, including scanning installed images again when there are new vulnerabilities
+
 # 1.21.3
 ## 🔒 Security
 - Docker CLI in the image updated to 29.10.2, built with Go 1.27.5, for Go standard library, `golang.org/x/net` and `golang.org/x/crypto` fixes. See the [Docker 29 release notes](https://docs.docker.com/engine/release-notes/29/)

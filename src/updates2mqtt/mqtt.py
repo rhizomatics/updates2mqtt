@@ -15,7 +15,7 @@ from paho.mqtt.enums import CallbackAPIVersion, MQTTErrorCode, MQTTProtocolVersi
 from paho.mqtt.properties import Properties
 from paho.mqtt.reasoncodes import ReasonCode
 
-from updates2mqtt.model import Discovery, ReleaseProvider
+from updates2mqtt.model import COMMAND_INSTALL, COMMAND_ROLLBACK, Discovery, ReleaseProvider, UpdateTrigger
 
 from .config import HomeAssistantConfig, MqttConfig, NodeConfig, PublishPolicy, TlsMode
 from .hass_formatter import hass_format_config, hass_format_state
@@ -397,7 +397,7 @@ class MqttPublisher:
             if source_type is None or provider.source_type != source_type:
                 logger.warning("Unexpected source type %s", source_type)
                 return None
-            if command != "install":
+            if command not in (COMMAND_INSTALL, COMMAND_ROLLBACK):
                 logger.warning("Unknown command: %s", command)
                 return None
             if not comp_name:
@@ -405,12 +405,12 @@ class MqttPublisher:
                 return None
             if expected_digest is not None:
                 discovery: Discovery | None = provider.resolve(comp_name)
-                latest_digest: str | None = discovery.latest_digest if discovery else None
-                if not expected_digest or latest_digest != expected_digest:
+                found_digest: str | None = discovery.command_digest(command) if discovery else None
+                if not expected_digest or found_digest != expected_digest:
                     logger.warning(
                         "Command is for digest %s, but the latest scan found %s, ignored",
                         expected_digest,
-                        latest_digest,
+                        found_digest,
                     )
                     return None
 
@@ -431,6 +431,7 @@ class MqttPublisher:
         command: str,
         on_update_start: Callable[[Discovery], None],
         on_update_end: Callable[[Discovery], None],
+        trigger: UpdateTrigger = UpdateTrigger.COMMAND,
     ) -> None:
         # TODO: defer handling of commands where repository is throttled
         logger = self.log.bind(source_type=provider.source_type, comp_name=comp_name, command=command)
@@ -445,7 +446,9 @@ class MqttPublisher:
                 comp_name,
             )
             try:
-                updated: bool = await provider.command(comp_name, command, on_update_start, on_update_end)
+                updated: bool = await provider.command(
+                    comp_name, command, on_update_start, on_update_end, trigger=trigger
+                )
                 discovery = provider.resolve(comp_name)
                 if updated and discovery:
                     if discovery.publish_policy == PublishPolicy.HOMEASSISTANT and self.hass_cfg.discovery.enabled:
@@ -596,6 +599,8 @@ class MqttPublisher:
             if discovery.publish_policy in (PublishPolicy.HOMEASSISTANT, PublishPolicy.MQTT):
                 self.publish_discovery(discovery, in_progress=False)
 
+        # only the Auto update policy sends local messages
+        trigger: UpdateTrigger = UpdateTrigger.AUTO if isinstance(msg, LocalMessage) else UpdateTrigger.COMMAND
         #  TODO: fix double publish on callback and in command exec
         if self.event_loop is not None:
             self.log.debug("Executing command topic", topic=msg.topic)
@@ -611,6 +616,7 @@ class MqttPublisher:
                             command=command,
                             on_update_start=update_start,
                             on_update_end=update_end,
+                            trigger=trigger,
                         ),
                         name=f"command:{provider.source_type}:{comp_name}",
                     )

@@ -42,9 +42,9 @@ docker:
   allow_build: true # if true, will do a `docker-compose build` if a git repo is configured
   git_repo_roots: [] # directories local build git repos must be inside, e.g. [/home/containers], any path if empty
   trust_image_settings: [] # images allowed to supply any setting from their own labels, exact refs only, no wildcards
-  remove_old_image: false # if true, removes the replaced image after a successful update, unless still in use
+  remove_old_image: false # if true, removes the replaced image once its successor has run for the cooldown, unless still in use
   max_concurrent_updates: 3 # updates run in parallel up to this many, others wait for a free slot
-  cooldown: 3d # how long a release must be known before it's eligible, reported only for now, see Supply Chain Protection
+  cooldown: 3d # how long a release must be known before it's installed automatically, 0 for no wait, see Supply Chain Protection
   pinned_releases: off # newer releases to show for containers pinned to a version, off, patch, minor or major
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog

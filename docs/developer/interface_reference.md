@@ -88,6 +88,8 @@ Published after every scan, and when an update starts and ends.
 | `latest_detail`        | object or null   | Latest artefact, see [Docker detail](#docker-detail) |
 | `release`              | object           | Present only when release details are known, see [Release](#release) |
 | `cooldown`             | object or null   | Supply chain cooldown, see [Cooldown](#cooldown) |
+| `held`                 | object or null   | Why an *Auto* update is waiting, see [Held](#held) |
+| `rollback`             | object or null   | The last update, if it can be undone, see [Rollback](#rollback) |
 | `tag_moved`            | object or null   | A versioned tag seen pointing at a new digest, see [Tag move](#tag-move) |
 | `pinned_release`       | object or null   | A newer release than the pinned version, see [Pinned release](#pinned-release) |
 
@@ -121,7 +123,23 @@ See [Supply Chain Protection](../configuration/supply_chain.md).
 | `release_time_source` | string          | Where `release_time` came from |
 | `until`               | ISO 8601 string | When the cooldown ends |
 | `active`              | boolean         | Still cooling down |
-| `enforced`            | boolean         | Updates are blocked until it ends, rather than only reported |
+| `enforced`            | boolean         | Automatic updates wait until it ends, rather than it only being reported |
+
+### Held
+
+| Key      | Type            | Description |
+|----------|-----------------|-------------|
+| `reason` | string          | `cooldown`, or `rolled_back` if this release was rolled back from |
+| `since`  | ISO 8601 string or null | When this container's updates started being held |
+| `until`  | ISO 8601 string or null | When the hold ends, or null if it's until there's a newer release |
+
+### Rollback
+
+| Key       | Type            | Description |
+|-----------|-----------------|-------------|
+| `version` | string or null  | Version a rollback would restore |
+| `digest`  | string or null  | Its registry digest, if known |
+| `updated` | ISO 8601 string | When it was replaced |
 
 ### Tag Move
 
@@ -219,6 +237,8 @@ and `current_detail` and `latest_detail` describe an image:
   "latest_detail": {"image_ref": "jellyfin/jellyfin:latest", "version": "10.11.3", "...": "..."},
   "release": {"notes_url": "https://github.com/jellyfin/jellyfin/releases", "...": "..."},
   "cooldown": {"policy": "3d", "active": false, "enforced": false, "...": "..."},
+  "held": null,
+  "rollback": null,
   "tag_moved": null,
   "pinned_release": null
 }
@@ -234,11 +254,11 @@ the update entity's `state_topic`. Only published for the `HomeAssistant` publis
 | Key                 | Type           | Description |
 |---------------------|----------------|-------------|
 | `installed_version` | string or null | Version running now |
-| `latest_version`    | string or null | Latest version available |
+| `latest_version`    | string or null | Latest version available, or the installed version while an update is [held](#held) |
 | `title`             | string         | Display title |
 | `in_progress`       | boolean        | An update is running now |
-| `release_summary`   | string         | Only if known, truncated to `homeassistant.release_summary_max_size` |
-| `release_url`       | string         | Only if known, release notes link |
+| `release_summary`   | string         | Only if known, and not held, truncated to `homeassistant.release_summary_max_size` |
+| `release_url`       | string         | Only if known, and not held, release notes link |
 
 ```json title="Example: container jellyfin on node dockernuc"
 {
@@ -308,17 +328,20 @@ config for the update entity.
 
 `updates2mqtt/<node>/docker`
 
-Subscribed to, one per node and integration, to install updates. The payload is plain text:
+Subscribed to, one per node and integration, to install updates or roll them back. The payload is plain text:
 
 ```text
-<source_type>|<container>|install[|<digest>]
+<source_type>|<container>|<command>[|<digest>]
 ```
 
 - `<source_type>` has to match the topic, e.g. `docker`
-- `install` is the only command
+- `<command>` is either
+    - `install`, for the latest version, even if it's [held](#held)
+    - `rollback`, to go back to the image the last update replaced, from v1.22.0, see
+      [Rolling back](../configuration/supply_chain.md#rolling-back)
 - `<digest>` is optional. When given, the command is ignored unless it matches the latest digest
-  found by the last scan, `latest_detail.image_digest`, so a script or automation can be sure which
-  release it installs
+  found by the last scan, `latest_detail.image_digest`, or for a rollback `rollback.digest`, so a script
+  or automation can be sure which release it installs
 
 Commands must **not** be retained, and retained ones are ignored, so that an old command isn't
 replayed when Updates2MQTT reconnects. A command for a component already being updated is ignored.

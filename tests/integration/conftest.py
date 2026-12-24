@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import socket
 import tempfile
 import time
 import uuid
@@ -27,7 +28,6 @@ from updates2mqtt.integrations.portainer import PORTAINER_STACK_STATUS_DEPLOYING
 DIND_IMAGE = "docker:dind"
 DIND_CACHE_VOLUME = "u2m-test-dind-cache"
 DIND_LABEL = "u2m-test"
-REGISTRY_PORT = 5000
 PORTAINER_PORT = 9000
 PORTAINER_PASSWORD = "u2m-test-password"  # nosec
 # override with comma separated list, e.g. PORTAINER_TEST_VERSIONS=2.45.0
@@ -56,6 +56,7 @@ class Dind:
     container: Container
     docker_host: str
     client: docker.DockerClient
+    registry_port: int
 
     def host_url(self, port: int) -> str:
         """URL on the local machine for a port published by a container inside the dind engine"""
@@ -64,10 +65,26 @@ class Dind:
         return f"http://{binding['HostIp']}:{binding['HostPort']}"
 
     def push_image(self, ref: str, version: str) -> str:
-        """Build a distinct image for `version`, push it to `ref`, and return its id"""
+        """Build a distinct image for `version`, push it to `ref`, and return its id
+
+        The engine is left as if it had been pushed from elsewhere, with any earlier image still tagged, and the new
+        one having to be pulled
+        """
+        try:
+            previous: Any = self.client.images.get(ref)
+        except docker.errors.ImageNotFound:
+            previous = None
         dockerfile = f'FROM {BASE_IMAGE}\nLABEL u2m.test.version="{version}"\nCMD ["sleep", "3600"]\n'
         image, _ = self.client.images.build(fileobj=io.BytesIO(dockerfile.encode()), tag=ref, rm=True)
         self.client.images.push(ref)
+        if previous:
+            previous.tag(*ref.rsplit(":", 1))
+        else:
+            self.client.images.remove(ref)
+        try:
+            self.client.images.remove(str(image.id), force=True)
+        except docker.errors.ImageNotFound:
+            pass  # went with its last tag
         return str(image.id)
 
     def container_image_id(self, name: str) -> str:
@@ -113,6 +130,11 @@ def dind(isolated_docker_config: None) -> Generator[Dind]:
             pytest.fail(f"No local Docker engine running: {e}")
         pytest.skip(f"No local Docker engine running: {e}")
 
+    # the same port inside and out, so image refs work both for that engine and the registry client in these tests
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        registry_port: int = s.getsockname()[1]
+
     container: Container = host.containers.run(
         DIND_IMAGE,
         name=f"u2m-test-dind-{uuid.uuid4().hex[:8]}",
@@ -120,7 +142,14 @@ def dind(isolated_docker_config: None) -> Generator[Dind]:
         privileged=True,
         environment={"DOCKER_TLS_CERTDIR": ""},
         # random host ports, only on loopback since the engine is unauthenticated
-        ports=cast("Any", {"2375/tcp": ("127.0.0.1", None), f"{PORTAINER_PORT}/tcp": ("127.0.0.1", None)}),
+        ports=cast(
+            "Any",
+            {
+                "2375/tcp": ("127.0.0.1", None),
+                f"{PORTAINER_PORT}/tcp": ("127.0.0.1", None),
+                f"{registry_port}/tcp": ("127.0.0.1", registry_port),
+            },
+        ),
         volumes={DIND_CACHE_VOLUME: {"bind": "/var/lib/docker", "mode": "rw"}},
         labels={DIND_LABEL: "dind"},
     )
@@ -135,17 +164,17 @@ def dind(isolated_docker_config: None) -> Generator[Dind]:
         for leftover in client.containers.list(all=True):
             leftover.remove(force=True, v=True)
         client.images.pull(BASE_IMAGE)
-        yield Dind(container, docker_host, client)
+        yield Dind(container, docker_host, client, registry_port)
     finally:
         container.remove(force=True)
 
 
 @pytest.fixture(scope="session")
 def registry(dind: Dind) -> str:
-    """Registry inside the dind engine, with image refs resolvable by that engine as localhost"""
-    dind.client.containers.run("registry:2", name="registry", detach=True, ports={"5000/tcp": REGISTRY_PORT})
-    wait_for(lambda: dind.client.containers.get("registry").status == "running", "registry")
-    return f"localhost:{REGISTRY_PORT}"
+    """Registry inside the dind engine, reached as localhost both by that engine and by these tests"""
+    dind.client.containers.run("registry:2", name="registry", detach=True, ports={"5000/tcp": dind.registry_port})
+    wait_for(lambda: httpx.get(f"http://localhost:{dind.registry_port}/v2/").is_success, "registry")
+    return f"localhost:{dind.registry_port}"
 
 
 @pytest.fixture

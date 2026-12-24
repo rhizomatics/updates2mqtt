@@ -12,7 +12,7 @@ from omegaconf import OmegaConf
 from paho.mqtt.enums import MQTTErrorCode
 
 from updates2mqtt.config import HomeAssistantConfig, MqttConfig, NodeConfig, PublishPolicy
-from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider
+from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider, UpdateTrigger
 from updates2mqtt.mqtt import LocalMessage, MqttPublisher
 
 NODE = "cleannode"
@@ -234,6 +234,18 @@ def test_validate_command_rejects_other_digest(
     assert uut.commands_in_progress == set()
 
 
+def test_validate_command_rollback_digest(uut: MqttPublisher, mock_provider: ReleaseProvider) -> None:
+    """A rollback names the digest it goes back to, not the latest one"""
+    discovery: Discovery = mock_provider.discoveries["fooey"]
+    discovery.latest_detail = Mock(image_digest="sha256:new")
+    topic = "updates2mqtt/cleannode/unit_test"
+    assert uut.validate_command(command(topic, "unit_test|fooey|rollback|sha256:old")) is None
+    discovery.rollback = Mock(previous_digest="sha256:old")
+    assert uut.validate_command(command(topic, "unit_test|fooey|rollback|sha256:new")) is None
+    parsed = uut.validate_command(command(topic, "unit_test|fooey|rollback|sha256:old"))
+    assert parsed == (mock_provider, "fooey", "rollback")
+
+
 def test_validate_command_rejects_digest_when_none_known(uut: MqttPublisher) -> None:
     assert (
         uut.validate_command(command("updates2mqtt/cleannode/unit_test", "unit_test|fooey|install|sha256:abc")) is None
@@ -287,8 +299,14 @@ async def test_handle_message_reports_progress(mock_mqtt_client: Mock, mock_prov
     progress: list[str] = []
 
     async def install(
-        _name: str, _command: str, on_start: Callable[[Discovery], None], on_end: Callable[[Discovery], None]
+        _name: str,
+        _command: str,
+        on_start: Callable[[Discovery], None],
+        on_end: Callable[[Discovery], None],
+        trigger: UpdateTrigger,
     ) -> bool:
+        assert trigger == UpdateTrigger.AUTO  # as a local message
+
         for policy in (PublishPolicy.HOMEASSISTANT, PublishPolicy.MQTT, PublishPolicy.SILENT):
             discovery = discovery_of(mock_provider, publish_policy=policy)
             on_start(discovery)

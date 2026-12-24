@@ -78,13 +78,15 @@ def hass_format_config(
 def hass_format_state(
     discovery: Discovery, in_progress: bool = False, release_summary_max_size: int = 6144
 ) -> dict[str, Any]:
+    held: bool = discovery.hold is not None and not in_progress
     state: dict[str, str | dict[str, Any] | list[Any] | bool | None] = {
         "installed_version": discovery.current_version,
-        "latest_version": discovery.latest_version,
+        # a held update isn't offered, unless it's being installed anyway, by command
+        "latest_version": discovery.current_version if held else discovery.latest_version,
         "title": discovery.title,
         "in_progress": in_progress,
     }
-    if discovery.release_detail:
+    if discovery.release_detail and not held:
         if discovery.release_detail.summary:
             if len(discovery.release_detail.summary) > release_summary_max_size:
                 log.warning("Release notes for %s truncated to %s", discovery.name, release_summary_max_size)
