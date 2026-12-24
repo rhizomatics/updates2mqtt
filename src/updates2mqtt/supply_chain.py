@@ -6,7 +6,8 @@
 - Cooldown: how long a release has to be known before it's eligible to update
 
 The image's own `created` timestamp is set by whoever built it, so can't be trusted as a release
-time. The first sighting here is the default, and other sources can only make a cooldown longer.
+time. The first sighting here is the default. When the registry says the tag was pushed is used instead
+if known, as the registry sets that, not the publisher. Other sources can only make a cooldown longer.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ MAX_TAGS_PER_IMAGE = 50
 
 RELEASE_TIME_FIRST_SEEN = "first_seen"
 RELEASE_TIME_PUBLISHED = "release_published"
+RELEASE_TIME_PUSHED = "registry_pushed"
 
 # full x.y.z versions are expected to stay put, shorter ones like `3.13` or `16` roll forward with patch releases
 VERSIONED_TAG_RE = re.compile(r"[vV]?\d+\.\d+\.\d+([._+-][0-9A-Za-z._+-]*)?")
@@ -106,6 +108,7 @@ class Sighting:
 class ImageHistory:
     digests: dict[str, str] = field(default_factory=dict)  # digest -> first seen, iso format
     tags: dict[str, dict[str, str]] = field(default_factory=dict)  # versioned tag -> digest, since, previous, moved
+    pushed: dict[str, str] = field(default_factory=dict)  # tag@digest -> when the registry says it was pushed
 
 
 class ReleaseHistory:
@@ -133,6 +136,7 @@ class ReleaseHistory:
                 self.images[image] = ImageHistory(
                     digests=dict(entry.get("digests") or {}),
                     tags={k: dict(v) for k, v in (entry.get("tags") or {}).items()},
+                    pushed=dict(entry.get("pushed") or {}),
                 )
             log.debug("Loaded release history", path=str(self.path), images=len(self.images))
         except Exception as e:
@@ -144,7 +148,10 @@ class ReleaseHistory:
             return
         payload: dict[str, Any] = {
             "version": HISTORY_FORMAT_VERSION,
-            "images": {k: {"digests": v.digests, "tags": v.tags} for k, v in sorted(self.images.items())},
+            "images": {
+                k: {"digests": v.digests, "tags": v.tags} | ({"pushed": v.pushed} if v.pushed else {})
+                for k, v in sorted(self.images.items())
+            },
         }
         try:
             write_json_atomic(self.path, payload)
@@ -203,6 +210,19 @@ class ReleaseHistory:
                 self.save()
         return Sighting(digest=digest, first_seen=first_seen, tag_move=tag_move)
 
+    def push_time(self, image: str, tag: str, digest: str) -> dt.datetime | None:
+        with self.lock:
+            entry: ImageHistory | None = self.images.get(image)
+            return parse_timestamp(entry.pushed.get(f"{tag}@{digest}")) if entry else None
+
+    def record_push_time(self, image: str, tag: str, digest: str, pushed: dt.datetime) -> None:
+        """Kept, so an update already offered isn't held again if the registry can't be asked next time"""
+        with self.lock:
+            entry: ImageHistory = self.images.setdefault(image, ImageHistory())
+            entry.pushed[f"{tag}@{digest}"] = iso(pushed) or ""
+            self.prune(entry.pushed, MAX_DIGESTS_PER_IMAGE)
+            self.save()
+
     @staticmethod
     def prune(entries: dict[str, Any], limit: int, key: str | None = None) -> None:
         """Drop the oldest entries beyond the limit"""
@@ -244,7 +264,9 @@ class CooldownStatus:
 
         Times rather than how long is left, since it isn't published again until the next scan
         """
-        source: str = "published" if self.release_time_source == RELEASE_TIME_PUBLISHED else "first seen"
+        source: str = {RELEASE_TIME_PUBLISHED: "published", RELEASE_TIME_PUSHED: "pushed to the registry"}.get(
+            self.release_time_source, "first seen"
+        )
         return (
             f"⚠️ **In cooldown until {short_time(self.until)}.** "
             f"This release was only {source} on {short_time(self.release_time)}."
@@ -288,11 +310,18 @@ def evaluate_cooldown(
     first_seen: dt.datetime,
     published: dt.datetime | None = None,
     enforced: bool = False,
+    pushed: dt.datetime | None = None,
 ) -> CooldownStatus:
-    """Cooldown runs from first sighting, and other sources can only push it later, never earlier"""
+    """Cooldown runs from when the registry says the tag was pushed, if known, or otherwise from first sighting
+
+    Neither is set by the publisher. When they say it was published can only make the cooldown later, never earlier.
+    """
     release_time: dt.datetime = first_seen
     source: str = RELEASE_TIME_FIRST_SEEN
-    if published is not None and published > first_seen:
+    if pushed is not None and pushed < first_seen:
+        release_time = pushed
+        source = RELEASE_TIME_PUSHED
+    if published is not None and published > release_time:
         release_time = published
         source = RELEASE_TIME_PUBLISHED
     return CooldownStatus(

@@ -96,11 +96,22 @@ new image. What the next scan does after that depends on the container's update 
 
 This includes Updates2MQTT's own container. Local builds have no cooldown.
 
+### When a cooldown starts
+
+From v1.23.0, a cooldown starts when the registry says the tag was pushed, for images on Docker Hub
+and Quay. For other registries, including GHCR, or if the registry can't be asked, it starts when
+Updates2MQTT first sees the release.
+
+The date in the image itself isn't used, as whoever built the image can set it to anything. If the
+release was published on GitHub later than it was pushed or first seen, the cooldown starts then instead.
+
 !!! note "New installations"
 
-    A cooldown starts when Updates2MQTT first sees a release, however old the image says it is, as
-    that date can't be trusted. So on a new installation, Home Assistant shows no updates for the first
-    3 days, and the `held` attributes and the log show what was found.
+    On a new installation every release has only just been seen, so for images that aren't on Docker
+    Hub or Quay, Home Assistant shows no updates for the first 3 days. The `held` attributes and the log
+    show what was found.
+
+### Changing the cooldown
 
 The default is 3 days, and the setting in use is logged at startup. Change it for all containers in the `docker` section of the config file:
 
@@ -145,7 +156,7 @@ When an update is available, its Home Assistant entity has a `cooldown` attribut
 |---|---|
 | `policy` | The cooldown setting that applies, e.g. `3d` |
 | `release_time` | When the cooldown started |
-| `release_time_source` | `first_seen` from the release history, or `release_published` if a GitHub release was published later |
+| `release_time_source` | `registry_pushed` if Docker Hub or Quay say when the tag was pushed, `first_seen` from the release history if not, or `release_published` if a GitHub release was published later |
 | `until` | When the update becomes eligible |
 | `active` | `true` until then |
 | `enforced` | `true` if it holds the update back, `false` if there's only a warning, with `hold_passive` off |

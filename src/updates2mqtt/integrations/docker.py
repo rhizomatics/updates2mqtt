@@ -49,6 +49,7 @@ from updates2mqtt.integrations.docker_enrich import (
 )
 from updates2mqtt.integrations.github_enrich import GithubReleaseEnricher
 from updates2mqtt.integrations.portainer import PortainerClient, is_portainer_image
+from updates2mqtt.integrations.registry_push import registry_push_time
 from updates2mqtt.model import (
     COMMAND_INSTALL,
     COMMAND_ROLLBACK,
@@ -804,9 +805,8 @@ class DockerProvider(ReleaseProvider):
         digest: str | None = approved_digest(latest_info)
         if digest is None or local_info.pinned_digest:
             return None, None
-        sighting: Sighting = self.release_history.observe(
-            f"{local_info.index_name}/{local_info.name}", digest, tag=local_info.tag
-        )
+        image: str = f"{local_info.index_name}/{local_info.name}"
+        sighting: Sighting = self.release_history.observe(image, digest, tag=local_info.tag)
         if not update_available:
             return None, sighting.tag_move
 
@@ -820,14 +820,32 @@ class DockerProvider(ReleaseProvider):
             duration = parse_duration(policy)
         if not duration:
             return None, sighting.tag_move
-        cooldown: CooldownStatus = evaluate_cooldown(
-            policy,
-            duration,
-            sighting.first_seen,
-            parse_timestamp(release_info.published if release_info else None),
-            enforced=enforce,
-        )
+        published: dt.datetime | None = parse_timestamp(release_info.published if release_info else None)
+        cooldown: CooldownStatus = evaluate_cooldown(policy, duration, sighting.first_seen, published, enforced=enforce)
+        if cooldown.active():
+            # only asked for if it could make a difference
+            pushed: dt.datetime | None = self.push_time(image, local_info, digest)
+            cooldown = evaluate_cooldown(
+                policy, duration, sighting.first_seen, published, enforced=enforce, pushed=pushed
+            )
         return cooldown, sighting.tag_move
+
+    def push_time(self, image: str, local_info: DockerImageInfo, digest: str) -> dt.datetime | None:
+        """When the registry says the tag was pushed with this digest, asking it only until it's known"""
+        if not local_info.tag:
+            return None
+        pushed: dt.datetime | None = self.release_history.push_time(image, local_info.tag, digest)
+        if pushed is None:
+            pushed = registry_push_time(
+                local_info.index_name,
+                local_info.name,
+                local_info.tag,
+                digest,
+                cache_ttl=self.cfg.registry.mutable_cache_ttl,
+            )
+            if pushed is not None:
+                self.release_history.record_push_time(image, local_info.tag, digest, pushed)
+        return pushed
 
     def check_hold(
         self, name: str, digest: str | None, update_available: bool, cooldown: CooldownStatus | None, logger: Any
