@@ -21,8 +21,16 @@ user-facing text, or say in the PR which ones are left behind.
 - `src/updates2mqtt/app.py`, `cli.py`, `config.py` - service entry point, CLI and configuration.
 - `src/updates2mqtt/integrations/` - one module per update source (`docker.py`, `portainer.py`,
   `git_utils.py`) plus release-note enrichment (`docker_enrich.py`, `github_enrich.py`).
+  `incus.py` and `podman.py` are stubs built on `local_api.py`: they only report that a local engine
+  was found. `signatures.py` and `registry_push.py` look up who signed an image and when its tag was
+  pushed.
 - `src/updates2mqtt/mqtt.py`, `hass_formatter.py` - MQTT publishing and the Home Assistant
   discovery payloads.
+- `src/updates2mqtt/supply_chain.py`, `update_history.py`, `pinned_releases.py` - update cooldowns
+  and tag-move checks, rollback and the audit log, and newer releases for pinned tags.
+- `src/updates2mqtt/oci/` - registry client kept separable so it can be published on its own: it must
+  not import from the rest of updates2mqtt, and HTTP libraries stay in `oci/transports/`
+  (`tests/oci/test_boundary.py` enforces both).
 
 ## Testing
 
@@ -33,11 +41,11 @@ and subprocesses are mocked. Tests in
 
 ## Project Commands
 
-- `uv sync --all-extras --dev` - install, as CI does
+- `uv sync --locked --all-extras --dev` - install, as CI does
 - `uv run pytest tests` - run unit tests (add `--integration` with a local Docker engine)
 - `uv run ruff check --fix` - lint and auto-fix
 - `uv run ruff format` - format code
-- `uv run mypy src` - type check (CI also runs `ty check`)
+- `uv run mypy src` - type check (`prek run` runs mypy and ty, CI runs only `ty check`)
 - `uv run codespell` - spell check
 - `prek run` - check all staged files
 - `uv run --group docs properdocs build` - build the documentation without starting a server
