@@ -214,7 +214,7 @@ directory="htmlcov"
 skip = ".venv,.git,htmlcov,site,./.*,*.csv,*.json,README.*.md,support"
 count = true
 quiet-level = 2
-ignore-words-list="hass,referer,uint"
+ignore-words-list="hass,referer,uint,arbitre"
 
 [tool.mypy]
 mypy_path=["./src","./tests"]
