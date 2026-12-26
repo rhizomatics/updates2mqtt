@@ -12,6 +12,7 @@ repo. Read the policies a task touches before starting it:
 - [Agent instructions](https://hq.rhizomatics.org.uk/policies/agent_instructions/): One AGENTS.md at each repo's root:
   HQ's block, then only what is particular to the repo. No CLAUDE.md, symlinks or copied agents.
 - See also [every policy](https://hq.rhizomatics.org.uk/policies/).
+
 <!-- hq:end -->
 
 ## Updates2MQTT
