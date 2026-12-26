@@ -31,9 +31,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The fork's own image, which carries shellcheck and pyflakes, pinned by digest. Bump it here. The org's Actions
-      # settings have to allow it (admin/README.md in hq).
+      # The fork's own image, which carries shellcheck and pyflakes, pinned by digest. Bump it here. By docker run, as
+      # `uses: docker://` can't start while GitHub is set to require actions pinned to a full commit SHA.
       - name: Lint workflows
-        uses: docker://ghcr.io/jdx/arbitre@sha256:0518eacbcb163932604cd17e6d51f10f300d9590f2795e44797a3f7088971b1b # 3.1.0 (codespell:ignore)
-        with:
-          args: --profile correctness --format github
+        env:
+          IMAGE: ghcr.io/jdx/arbitre@sha256:0518eacbcb163932604cd17e6d51f10f300d9590f2795e44797a3f7088971b1b # 3.1.0 (codespell:ignore)
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/repo:ro" --workdir /repo
+          "$IMAGE" --profile correctness --format github
