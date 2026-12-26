@@ -1,0 +1,36 @@
+# Managed by rhizomatics/hq (admin/sync-admin.sh) - edit there, not here.
+# Lints the repo's GitHub Actions workflows with actionlint (https://github.com/rhysd/actionlint), shellcheck
+# included, the CI half of the local actionlint hook (policies/project_standards.md). A whole workflow rather than a
+# caller of a reusable one, so a new version reaches every repo with the next sync-admin run, with no hq release.
+name: actionlint
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/**
+  # Every pull request gets it, so it can be a required check
+  pull_request:
+
+# Nothing by default; the job grants only what it needs (OpenSSF Scorecard Token-Permissions).
+permissions: {}
+
+# A newer push to a pull request cancels the run it supersedes; other runs get a group of their own.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('admin-actionlint-pr-{0}', github.event.pull_request.number) || format('admin-actionlint-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # actionlint's own image, which carries shellcheck and pyflakes, pinned by digest. Bump it here.
+      - name: actionlint
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+        with:
+          args: -color
