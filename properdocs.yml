@@ -135,6 +135,7 @@ plugins:
           - help/troubleshooting.md: Common issues and diagnostics
         Development:
           - local_builds.md: Tracking updates for locally built images
+          - developer/introduction.md: High-level codebase orientation, structure, data flow and where to start
           - developer/index.md: Developer documentation overview
           - developer/interface_reference.md: MQTT topics, retention and JSON message schemas published and subscribed to
           - developer/configuration_reference/index.md: Configuration reference generated from the OmegaConf config classes
