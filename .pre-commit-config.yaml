@@ -84,12 +84,14 @@ repos:
         args: ["-c", "pyproject.toml"]
         additional_dependencies: ["bandit[toml]"]
 
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+  # Lints the workflows as CI's admin-actionlint.yml does, with the tools in mise.toml (hq policies/project_standards.md)
+  - repo: local
     hooks:
-      - id: actionlint
-        env:
-          SHELLCHECK_OPTS: --exclude=SC2086
+      - id: arbitre
+        name: arbitre
+        entry: arbitre --profile correctness
+        language: system
+        files: ^\.github/workflows/
 
   - repo: https://github.com/astral-sh/ty-pre-commit
     rev: v1.5.0
