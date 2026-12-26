@@ -50,9 +50,9 @@ jobs:
         git config --global user.name "github-actions[bot]"
         git config --global user.email "github-actions[bot]@users.noreply.github.com"
         TEMP_DIR=$(mktemp -d)
-        cd $TEMP_DIR
+        cd "$TEMP_DIR"
         git clone --single-branch --branch badges "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" . 2>/dev/null
-        cp -r "${GITHUB_WORKSPACE}/badges" .
+        cp -R "${GITHUB_WORKSPACE}/badges" .
         git add badges
         if git commit -m "Update badges [skip ci]"; then
           git push origin badges --force
