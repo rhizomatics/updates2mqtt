@@ -1,13 +1,11 @@
 # Lint, test and build across supported Python versions, and on PRs check the docs build.
-# Also called by docker-publish.yml and pypi-publish.yml to gate releases on a clean build, so it only
-# ever reads the repo; badges and docs are published from main by docs.yml, which can write.
+# Also called by docker-publish.yml and pypi-publish.yml to gate releases on a clean build, and on main by docs.yml,
+# which publishes the badges and docs from its results, so it only ever reads the repo.
 # For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python
 
 name: CI
 
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   workflow_call:
@@ -29,9 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         python-version: [ "3.13", "3.14", "3.15" ]
-        # On main, docs.yml runs the tests on 3.14, for the badges and docs, so they aren't run here too
-        exclude:
-          - python-version: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '3.14' || 'none' }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -51,7 +46,7 @@ jobs:
       run: uv run pytest tests
     - name: Build a binary wheel and a source tarball
       run: uv build
-    - name: Store test results for badges
+    - name: Keep the test results for docs.yml's badges and coverage page
       if: matrix.python-version == '3.14'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
@@ -59,6 +54,7 @@ jobs:
         path: |
           cov.xml
           junit/test-results.xml
+          htmlcov/
 
   image:
     name: Docker image smoke test

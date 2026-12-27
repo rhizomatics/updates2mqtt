@@ -1,7 +1,7 @@
 # Publishes the coverage and test badges, and the documentation site, from main.
-# Kept apart from ci.yml, the only workflow here that writes to the repo, so ci.yml and the release
-# workflows that call it run with a read-only token. Runs the tests on Python 3.14, which ci.yml leaves
-# out on main, for the badge figures and the HTML coverage report, and so docs are only published from code that passes.
+# Runs all of ci.yml first, on the same commit: nothing is published unless it passes, and the badge figures and
+# coverage page come from its results. This is the only workflow here that writes to the repo, so ci.yml and the
+# release workflows that call it run with a read-only token.
 
 name: Badges and docs
 
@@ -13,8 +13,14 @@ on:
 permissions: {}
 
 jobs:
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   docs:
     name: Badges and docs
+    needs: ci
     # deploys to gh-pages, so one at a time, or a later push is rejected as not a fast-forward;
     # a deploy waiting behind another is replaced by any newer one, so the latest docs win, and nothing is cancelled
     # mid-push.
@@ -34,12 +40,10 @@ jobs:
         python-version: 3.14
     - name: Install dependencies
       run: uv sync --locked --all-extras --dev
-    # also writes htmlcov/, published by the coverage plugin as developer/coverage/, which only warns and
-    # leaves the page out if the report is missing
-    - name: Test, for badge figures and coverage report
-      run: |
-        uv run pytest tests
-        test -f htmlcov/index.html || { echo "::error::No HTML coverage report for developer/coverage/"; exit 1; }
+    - name: Fetch the test results
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: test-results
     - name: Generate badges
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
