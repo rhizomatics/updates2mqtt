@@ -15,7 +15,12 @@ from html import escape
 from importlib import import_module
 from typing import Protocol
 
-MARKER = re.compile(r"(<p>)?\{\{\s*child_pills\s*\}\}(</p>)?")
+MARKER = re.compile(r"^[ \t]*\{\{\s*child_pills\s*\}\}[ \t]*$", re.MULTILINE)
+# what the marker becomes until the pills are known: empty, so the llmstxt plugin,
+# which reads the page before then, has nothing to put in llms-full.txt
+PLACEHOLDER = '<div class="child-pills"></div>'
+# as it comes back, its quotes perhaps gone if the page has been minified
+PLACED = re.compile(r'<div class="?child-pills"?>\s*</div>')
 
 
 class _Template(Protocol):
@@ -88,10 +93,16 @@ def _index(item: _Item) -> _Item | None:
     return item if item.is_page else None
 
 
+def on_page_markdown(markdown: str, **_: object) -> str:
+    """Swap the marker for an empty element, before any plugin reads the page."""
+    return MARKER.sub(f"\n{PLACEHOLDER}\n", markdown, count=1)
+
+
 def on_post_page(output: str, page: _Item, config: _Config) -> str:
     """Fill in the pills, after every page is read so their front matter is there."""
-    if not page.parent or not MARKER.search(output):
+    if not page.parent or not PLACED.search(output):
         return output
     children = [c for c in map(_index, page.parent.children) if c and c is not page]
     pills = "".join(_pill(child, page, config) for child in children)
-    return MARKER.sub(f'<div class="child-pills">{pills}</div>', output, count=1)
+    filled = f'<div class="child-pills">{pills}</div>'
+    return PLACED.sub(lambda _: filled, output, count=1)

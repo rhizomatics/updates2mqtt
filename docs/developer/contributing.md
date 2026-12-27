@@ -1,3 +1,8 @@
+---
+icon: material/source-pull
+description: Contributing code or documentation, and the policies changes are checked against
+---
+
 # Contributing
 
 Contributing code or documentation changes are welcomed. Raise a PR or a Issue.

@@ -1,5 +1,6 @@
 ---
 description: Reference for the Updates2MQTT mqtt config block, the broker connection and TLS settings.
+icon: material/transit-connection-variant
 ---
 # MQTT
 

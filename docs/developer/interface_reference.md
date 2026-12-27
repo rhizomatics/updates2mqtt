@@ -2,6 +2,7 @@
 description: Reference for the MQTT topics Updates2MQTT publishes and subscribes to, with retention, QoS and JSON message schemas, using default topic names.
 tags:
 - mqtt
+icon: material/api
 ---
 # Interface Reference
 

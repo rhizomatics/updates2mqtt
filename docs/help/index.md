@@ -13,7 +13,7 @@ If you think its a bug, raise a bug request, or see if anyone else has the same 
 
 Have a look at the [What's New](../changelog.md) too, including any breaking changes.
 
-{{ pagetree(siblings) }}
+{{ child_pills }}
 
 ## Community Guides
 

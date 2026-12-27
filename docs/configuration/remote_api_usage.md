@@ -1,3 +1,8 @@
+---
+icon: material/api
+description: The remote APIs called to find new versions, signing in to private registries, and staying within rate limits
+---
+
 # Remote API Usage
 
 Updates2MQTT uses several remote APIs to check for new versions, or pull in useful metadata,

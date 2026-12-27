@@ -1,3 +1,8 @@
+---
+icon: material/docker
+description: Running on Portainer hosts, and letting Home Assistant update Portainer stacks
+---
+
 # Portainer Configuration
 
 ## Installation

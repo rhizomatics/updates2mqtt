@@ -1,3 +1,8 @@
+---
+icon: material/docker
+description: A Docker Compose file to run Updates2MQTT as a container
+---
+
 # Docker Compose
 
 Example Docker Compose configuration to run *Updates2MQTT* as a container. This also

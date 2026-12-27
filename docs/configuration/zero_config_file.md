@@ -1,3 +1,8 @@
+---
+icon: material/file-hidden
+description: Running with only environment variables and container labels
+---
+
 # Without a Configuration File
 
 The core configuration can be supplied by environment variables and container labels, everything else will default, either to fixed values built into Updates2MQTT, or in the case of the node name, taken from the operating system.

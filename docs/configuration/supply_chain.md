@@ -4,6 +4,7 @@ tags:
   - cooldown
 title: Supply Chain Protection
 description: How Updates2MQTT guards against supply chain attacks - installing exactly the checked image, release history, tag moves, update cooldowns, rollback, the audit log and image signatures
+icon: material/link-lock
 ---
 # Supply Chain Protection
 

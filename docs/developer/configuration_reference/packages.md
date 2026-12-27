@@ -1,5 +1,6 @@
 ---
 description: Reference for the Updates2MQTT packages config block, and the common_packages.yaml format for built-in package metadata.
+icon: material/package-variant-closed
 ---
 # Packages
 

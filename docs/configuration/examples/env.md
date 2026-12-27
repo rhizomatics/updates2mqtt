@@ -1,3 +1,8 @@
+---
+icon: material/file-key-outline
+description: A .env file keeping the MQTT login out of the Docker Compose file
+---
+
 # Environment File
 
 Example `.env` file for Docker Compose configuration to separately store the environment variables.
