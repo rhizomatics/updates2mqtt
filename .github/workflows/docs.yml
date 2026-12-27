@@ -1,7 +1,7 @@
 # Publishes the coverage and test badges, and the documentation site, from main.
 # Kept apart from ci.yml, the only workflow here that writes to the repo, so ci.yml and the release
-# workflows that call it run with a read-only token. Runs the tests once more, on one Python version,
-# for the badge figures and the HTML coverage report, and so docs are only published from code that passes.
+# workflows that call it run with a read-only token. Runs the tests on Python 3.14, which ci.yml leaves
+# out on main, for the badge figures and the HTML coverage report, and so docs are only published from code that passes.
 
 name: Badges and docs
 
