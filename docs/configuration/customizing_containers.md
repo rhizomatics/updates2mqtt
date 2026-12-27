@@ -1,3 +1,8 @@
+---
+icon: material/tune-variant
+description: Setting a container's logo, release notes, name and versions, or silencing it, by environment variable or label
+---
+
 # Customizing Containers
 
 Each container can be customized, so that when it appears in Home Assistant it has an appropriate logo for its icon, and useful release notes. Some of this is done by pre-loaded metadata, in `common_packages.yaml`, by API exploration or inference, and some needs to be done locally, especially for more unusual components.

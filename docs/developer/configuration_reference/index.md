@@ -1,5 +1,6 @@
 ---
 description: Reference for every Updates2MQTT config.yaml setting, generated from the OmegaConf configuration classes.
+icon: material/book-cog-outline
 ---
 # Configuration Reference
 
@@ -11,7 +12,7 @@ default as written in the source. Defaults written as `${oc.env:VAR,default}` ar
 interpolations, read from environment variable `VAR` if set, otherwise `default`, and `MISSING`
 marks a mandatory value. Nested blocks default to the defaults of their own class.
 
-{{ pagetree(siblings) }}
+{{ child_pills }}
 
 ## Top Level
 

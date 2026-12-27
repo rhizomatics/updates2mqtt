@@ -1,5 +1,6 @@
 ---
 description: Reference for the Updates2MQTT docker config block, covering registry lookups, selectors, metadata catalogues and Portainer.
+icon: material/docker
 ---
 # Docker
 

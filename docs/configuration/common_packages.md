@@ -1,3 +1,8 @@
+---
+icon: material/package-variant-closed
+description: Logos, release notes and source links built in for common self-hosted packages, or looked up from linuxserver.io and hotio
+---
+
 # Common Packages
 
 Common self-hosted packages can have enriched information including logos, release notes and source code.

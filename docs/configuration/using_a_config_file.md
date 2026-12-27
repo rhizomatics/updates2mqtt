@@ -1,3 +1,8 @@
+---
+icon: material/file-cog
+description: Creating the optional config.yaml, with an example of every setting
+---
+
 # Using A Configuration File
 
 The configuration file is optional, and only needed if you have to override the defaults. See [Without a Config File](zero_config_file.md) for the alternatives.

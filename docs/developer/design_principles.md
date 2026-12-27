@@ -1,3 +1,8 @@
+---
+icon: material/compass-outline
+description: The principles Updates2MQTT is designed by, for MQTT, its clients and security
+---
+
 # Design Principles
 
 ## MQTT

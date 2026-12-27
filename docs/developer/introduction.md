@@ -1,5 +1,6 @@
 ---
 description: High-level orientation to the updates2mqtt codebase — what it does, how it is structured, how data flows through it, and where to start reading.
+icon: material/map-outline
 ---
 # Introduction
 

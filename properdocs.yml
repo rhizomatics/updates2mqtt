@@ -171,6 +171,12 @@ plugins:
             filters: ["!^_"]
   - redirects:
       redirect_maps:
+        developer/design/design_principles.md: developer/design_principles.md
+        developer/design/roadmap.md: help/roadmap.md
+        developer/design/rfcs/index.md: developer/rfcs/index.md
+        developer/design/rfcs/rfc0001-oci_client.md: developer/rfcs/rfc0001-oci_client.md
+        developer/design/rfcs/rfc0002-cyber_security.md: developer/rfcs/rfc0002-cyber_security.md
+        developer/design/rfcs/rfc0003-configuration.md: developer/rfcs/rfc0003-configuration.md
         troubleshooting.md: help/troubleshooting.md
   - pagetree
   - mermaid2

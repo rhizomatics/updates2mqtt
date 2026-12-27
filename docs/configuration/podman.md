@@ -1,5 +1,6 @@
 ---
 description: Running Updates2MQTT on rootful Podman hosts, in beta, through Podman's Docker compatible API. Rootless Podman isn't supported yet.
+icon: material/cube-outline
 ---
 # Podman
 

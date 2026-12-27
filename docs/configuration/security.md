@@ -1,3 +1,8 @@
+---
+icon: material/shield-lock-outline
+description: Keeping secrets out of config, restricting MQTT commands and Docker API access, and other hardening
+---
+
 # Improving Security
 
 ## Moving Secrets Out of Config

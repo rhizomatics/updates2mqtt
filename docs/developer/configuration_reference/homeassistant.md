@@ -1,5 +1,6 @@
 ---
 description: Reference for the Updates2MQTT homeassistant config block, MQTT discovery and update entity settings.
+icon: material/home-assistant
 ---
 # Home Assistant
 
