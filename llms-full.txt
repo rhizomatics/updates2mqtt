@@ -3369,6 +3369,8 @@ MQTT_PASS=my_mqtt_secret
 
 If Home Assistant is already running with MQTT, and the defaults haven’t been changed, then `updates2mqtt` will likely work as is, so long as its publishing to the same broker.
 
+From Home Assistant 2027.1, the broker must support MQTT 5, as Home Assistant no longer connects with MQTT 3.1 or 3.1.1. Up to date versions of Mosquitto and EMQX do. Updates2MQTT has a connection of its own, so its `protocol` can stay at the default of `3.11`, as long as the broker accepts both.
+
 Any updates that have support for automated install will automatically show in the Home Assistant settings page if the [MQTT Integration](https://www.home-assistant.io/integrations/mqtt/) is installed and automatic discovery is not disabled.
 
 The `homeassistant` default topic prefix matches the default Updates2MQTT config, if its changed in HomeAssistant, then the Updates2MQTT config must be changed to match.
