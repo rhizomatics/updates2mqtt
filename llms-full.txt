@@ -1279,8 +1279,6 @@ First steps in protecting against supply chain attacks, from [RFC 0002](https://
 
 Guidance on configuring the main agent for Updates2MQTT, and customizing how individual containers are presented in Home Assistant, or behave on update.
 
-{{ pagetree(siblings) }}
-
 # Using A Configuration File
 
 The configuration file is optional, and only needed if you have to override the defaults. See [Without a Config File](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md) for the alternatives.
@@ -3202,8 +3200,6 @@ Strict mode applies to the built-in registry client, the default `OCI_V2` and `O
 
 Configuration files and Docker Compose files.
 
-{{ pagetree(siblings) }}
-
 # Minimal Configuration
 
 Smallest working configuration ( although the actual smallest is no file at all and using only environment variables for MQTT )
@@ -3474,8 +3470,6 @@ If you can’t find an answer here, try the [GitHub Discussions](https://github.
 If you think its a bug, raise a bug request, or see if anyone else has the same problem at the [GitHub Issues](https://github.com/rhizomatics/updates2mqtt/issues) page.
 
 Have a look at the [What’s New](https://updates2mqtt.rhizomatics.org.uk/changelog/index.md) too, including any breaking changes.
-
-{{ pagetree(siblings) }}
 
 ## Community Guides
 
@@ -4163,8 +4157,6 @@ Two details of that flow are easy to miss:
 
 > RFCs with design proposals can be found in the Design Documentation.
 
-{{ pagetree(siblings) }}
-
 # Interface Reference
 
 Updates2MQTT’s external interface is MQTT. This page lists every topic it publishes or subscribes to, and the schema of each message, using the default topic names. For how Home Assistant uses them, see [Home Assistant Integration](https://updates2mqtt.rhizomatics.org.uk/home_assistant/index.md).
@@ -4605,8 +4597,6 @@ Example: Docker enabled, but no Docker socket mounted
 Generated from the OmegaConf structured config dataclasses in `updates2mqtt.config`, so it always matches the code. For how to write a config file, see [Using a Configuration File](https://updates2mqtt.rhizomatics.org.uk/configuration/using_a_config_file/index.md).
 
 Each class is a block in `config.yaml`, and each attribute a key in that block, with its type and default as written in the source. Defaults written as `${oc.env:VAR,default}` are OmegaConf interpolations, read from environment variable `VAR` if set, otherwise `default`, and `MISSING` marks a mandatory value. Nested blocks default to the defaults of their own class.
-
-{{ pagetree(siblings) }}
 
 ## Top Level
 

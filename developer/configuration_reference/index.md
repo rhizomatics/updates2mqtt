@@ -4,8 +4,6 @@ Generated from the OmegaConf structured config dataclasses in `updates2mqtt.conf
 
 Each class is a block in `config.yaml`, and each attribute a key in that block, with its type and default as written in the source. Defaults written as `${oc.env:VAR,default}` are OmegaConf interpolations, read from environment variable `VAR` if set, otherwise `default`, and `MISSING` marks a mandatory value. Nested blocks default to the defaults of their own class.
 
-{{ pagetree(siblings) }}
-
 ## Top Level
 
 ## Config

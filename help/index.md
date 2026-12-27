@@ -6,8 +6,6 @@ If you think its a bug, raise a bug request, or see if anyone else has the same 
 
 Have a look at the [What’s New](https://updates2mqtt.rhizomatics.org.uk/changelog/index.md) too, including any breaking changes.
 
-{{ pagetree(siblings) }}
-
 ## Community Guides
 
 Walkthroughs written by people using Updates2MQTT, which can be a useful complement to these docs:
