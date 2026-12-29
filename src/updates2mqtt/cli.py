@@ -30,16 +30,48 @@ from updates2mqtt.integrations.docker import DockerProvider
 from updates2mqtt.model import Discovery
 from updates2mqtt.mqtt import MqttPublisher, SubscriptionState
 from updates2mqtt.oci import (
+    AuthenticationError,
     DockerConfigCredentials,
     InvalidReferenceError,
     Manifest,
     OCIError,
+    RateLimitedError,
     Reference,
     RegistryClient,
 )
 from updates2mqtt.oci.transports.httpx_transport import HttpxTransport
 
 log = structlog.get_logger()
+
+
+class CLIError(Exception):
+    """Expected CLI input or state failure, reported cleanly with notes and exit status 1"""
+
+
+CLI_COMMANDS: tuple[str, ...] = ("container", "dump", "blob", "manifest", "tags", "referrers", "mqtt")
+DUMP_FORMATS: tuple[str, ...] = ("csv", "json")
+REGISTRY_DOC_TYPES: tuple[str, ...] = ("blob", "manifest", "tags", "referrers")
+CLI_ARG_KEYS: frozenset[str] = frozenset(
+    (*CLI_COMMANDS, "help", "--help", "log_level", "github_token", "api", "config")
+)
+
+
+def unrecognised_cli_keys(cli_conf: DictConfig) -> list[str]:
+    """Keys in `key=value` arguments that aren't used by u2m-cli, usually typos"""
+    return sorted(str(k) for k in cli_conf if k not in CLI_ARG_KEYS)
+
+
+def _command_summary(cli_conf: DictConfig) -> str:
+    """Safe command description for exception notes, never including argument values like github_token"""
+    summary: str = ", ".join(k for k in CLI_COMMANDS if k in cli_conf) or "help"
+    if cli_conf.get("config"):
+        summary += f", config={cli_conf['config']}"
+    return summary
+
+
+def _log_notes(exc: BaseException) -> None:
+    for note in getattr(exc, "__notes__", ()):
+        log.error("%s", note)
 
 
 HELP = """
@@ -72,16 +104,18 @@ def dump_url(doc_type: str, img_ref: str, cli_conf: DictConfig) -> None:
     try:
         ref: Reference = Reference.parse(img_ref)
     except InvalidReferenceError as e:
-        log.error("Unable to parse %s: %s", img_ref, e)
-        return
+        err = CLIError(f"Unable to parse image reference {img_ref!r}: {e}")
+        err.add_note("Image references look like registry/repository:tag or registry/repository@sha256:...")
+        raise err from e
 
     content: str
     with RegistryClient(HttpxTransport(), credentials=DockerConfigCredentials()) as client:
         try:
             if doc_type == "blob":
                 if not ref.digest:
-                    log.warning("No digest found in %s", img_ref)
-                    return
+                    err = CLIError(f"No digest found in {img_ref}")
+                    err.add_note("Use name@sha256:... for blob=, or manifest= to resolve a tag")
+                    raise err
                 content = client.get_blob(ref, ref.digest).content.decode(errors="replace")
             elif doc_type == "manifest":
                 manifest: Manifest = client.get_manifest(ref)
@@ -92,24 +126,36 @@ def dump_url(doc_type: str, img_ref: str, cli_conf: DictConfig) -> None:
             elif doc_type == "referrers":
                 digest: str | None = ref.digest or client.head_manifest(ref)
                 if not digest:
-                    log.warning("No digest found for %s", img_ref)
-                    return
+                    raise CLIError(f"No digest found for {img_ref}")
                 content = json.dumps([dataclasses.asdict(d) for d in client.list_referrers(ref, digest)])
             else:
-                return
+                err = CLIError(f"Unsupported registry document type {doc_type!r}")
+                err.add_note(f"Supported types: {', '.join(REGISTRY_DOC_TYPES)}")
+                raise err
         except OCIError as e:
-            log.warning("%s: %s", img_ref, e)
-            return
+            err = CLIError(f"{img_ref}: {e}")
+            err.add_note(f"Command: {doc_type}={img_ref}")
+            if isinstance(e, AuthenticationError):
+                err.add_note("Private registries need `docker login` credentials visible to u2m-cli")
+            elif isinstance(e, RateLimitedError) and e.retry_after:
+                err.add_note(f"Registry asked to retry after {e.retry_after:g}s")
+            raise err from e
     print_json(content)
 
 
 def docker_provider(cli_conf: DictConfig) -> DockerProvider:
+    api_value: str = str(cli_conf.get("api", "OCI_V2"))
+    try:
+        api = RegistryAPI[api_value]
+    except KeyError as e:
+        err = CLIError(f"Invalid api value {api_value!r}")
+        for note in getattr(e, "__notes__", ()):
+            err.add_note(note)
+        raise err from e
     docker_scanner = DockerProvider(
         typing.cast(
             "DockerConfig",
-            OmegaConf.structured(
-                DockerConfig(registry=RegistryConfig(api=RegistryAPI[str(cli_conf.get("api", "OCI_V2"))]))
-            ),
+            OmegaConf.structured(DockerConfig(registry=RegistryConfig(api=api))),
         ),
         NodeConfig(),
         packages={},
@@ -126,71 +172,78 @@ def _as_dict(value: object) -> dict[str, typing.Any]:
 
 async def dump(fmt: str, cli_conf: DictConfig) -> None:
     structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(cli_conf.get("log_level", "ERROR")))
+    if fmt not in DUMP_FORMATS:
+        err = CLIError(f"Unsupported dump format {fmt!r}")
+        err.add_note(f"Supported formats: {', '.join(DUMP_FORMATS)}")
+        raise err
     console = Console()
     docker_scanner: DockerProvider = docker_provider(cli_conf)
-    if cli_conf.get("container"):
+    try:
+        if cli_conf.get("container"):
 
-        async def single_discovery() -> AsyncGenerator[Discovery]:
-            result = await docker_scanner.rescan(Discovery(docker_scanner, cli_conf["container"], "cli", "manual"))
-            if result:
+            async def single_discovery() -> AsyncGenerator[Discovery]:
+                result = await docker_scanner.rescan(Discovery(docker_scanner, cli_conf["container"], "cli", "manual"))
+                if not result:
+                    err = CLIError(f"No discovery for container {cli_conf['container']}")
+                    err.add_note("Check the container name with `docker ps`, and try `log_level=DEBUG`")
+                    raise err
                 yield result
 
-        source: AsyncGenerator[Discovery] = single_discovery()
-    else:
-        source = docker_scanner.scan("cli", False)
+            source: AsyncGenerator[Discovery] = single_discovery()
+        else:
+            source = docker_scanner.scan("cli", False)
 
-    if fmt == "csv":
-        console.print(
-            ",".join(
-                f'"{v}"'
-                for v in (
-                    "name",
-                    "ref",
-                    "registry",
-                    "installed_version",
-                    "latest_version",
-                    "version_basis",
-                    "title",
-                    "can_update",
-                    "can_build",
-                    "can_restart",
-                    "update_type",
-                    "source",
-                    "throttled",
-                )
-            ),
-            style="bold white on black",
-        )
-        async for discovery in source:
-            v = discovery.as_dict()
-            current: dict[str, typing.Any] = _as_dict(v.get("current_detail"))
-            release: dict[str, typing.Any] = _as_dict(v.get("release"))
-            last_scan: dict[str, typing.Any] = _as_dict(v.get("last_scan"))
+        if fmt == "csv":
             console.print(
                 ",".join(
-                    f'"{field}"'
-                    for field in (
-                        v["name"],
-                        current.get("image_ref"),
-                        current.get("index_name"),
-                        v["installed_version"],
-                        v["latest_version"],
-                        v["version_basis"],
-                        v["title"],
-                        v["can_update"],
-                        v["can_build"],
-                        v["can_restart"],
-                        v["update_type"],
-                        release.get("source"),
-                        last_scan.get("throttled"),
+                    f'"{v}"'
+                    for v in (
+                        "name",
+                        "ref",
+                        "registry",
+                        "installed_version",
+                        "latest_version",
+                        "version_basis",
+                        "title",
+                        "can_update",
+                        "can_build",
+                        "can_restart",
+                        "update_type",
+                        "source",
+                        "throttled",
+                    )
+                ),
+                style="bold white on black",
+            )
+            async for discovery in source:
+                v = discovery.as_dict()
+                current: dict[str, typing.Any] = _as_dict(v.get("current_detail"))
+                release: dict[str, typing.Any] = _as_dict(v.get("release"))
+                last_scan: dict[str, typing.Any] = _as_dict(v.get("last_scan"))
+                console.print(
+                    ",".join(
+                        f'"{field}"'
+                        for field in (
+                            v["name"],
+                            current.get("image_ref"),
+                            current.get("index_name"),
+                            v["installed_version"],
+                            v["latest_version"],
+                            v["version_basis"],
+                            v["title"],
+                            v["can_update"],
+                            v["can_build"],
+                            v["can_restart"],
+                            v["update_type"],
+                            release.get("source"),
+                            last_scan.get("throttled"),
+                        )
                     )
                 )
-            )
-    elif fmt == "json":
-        print_json(json.dumps([v.as_dict() async for v in source]))
-    else:
-        log.warning(f"Unsupported dump format {fmt}")
-    docker_scanner.close()
+        else:
+            print_json(json.dumps([v.as_dict() async for v in source]))
+    finally:
+        docker_scanner.close()
 
 
 MQTT_SECRETS: tuple[str, ...] = ("password", "client_key_password")
@@ -215,7 +268,11 @@ PORTAINER_FILES: tuple[str, ...] = ("ca_certs",)
 def load_config_section(conf_file_path: Path, *keys: str) -> DictConfig | None:
     if not conf_file_path.exists():
         return None
-    section: typing.Any = OmegaConf.load(conf_file_path)
+    try:
+        section: typing.Any = OmegaConf.load(conf_file_path)
+    except Exception as e:
+        e.add_note(f"Config file: {conf_file_path}")
+        raise
     for key in keys:
         section = section.get(key) if isinstance(section, DictConfig) else None
     return section if isinstance(section, DictConfig) else None
@@ -225,9 +282,13 @@ def load_mqtt_config(conf_file_path: Path) -> DictConfig:
     mqtt_cfg: DictConfig = OmegaConf.structured(MqttConfig)
     if conf_file_path.exists():
         log.info(f"Using MQTT settings from {conf_file_path} and environment")
-        file_mqtt: DictConfig | None = load_config_section(conf_file_path, "mqtt")
-        if file_mqtt:
-            mqtt_cfg = typing.cast("DictConfig", OmegaConf.merge(mqtt_cfg, file_mqtt))
+        try:
+            file_mqtt: DictConfig | None = load_config_section(conf_file_path, "mqtt")
+            if file_mqtt:
+                mqtt_cfg = typing.cast("DictConfig", OmegaConf.merge(mqtt_cfg, file_mqtt))
+        except Exception as e:
+            e.add_note(f"Check the mqtt section of {conf_file_path} or the MQTT_* / U2M_* environment variables")
+            raise
     else:
         log.info(f"No config file at {conf_file_path}, using environment and defaults only")
     return mqtt_cfg
@@ -235,9 +296,13 @@ def load_mqtt_config(conf_file_path: Path) -> DictConfig:
 
 def load_docker_config(conf_file_path: Path) -> DictConfig:
     docker_cfg: DictConfig = OmegaConf.structured(DockerConfig)
-    file_docker: DictConfig | None = load_config_section(conf_file_path, "docker")
-    if file_docker:
-        docker_cfg = typing.cast("DictConfig", OmegaConf.merge(docker_cfg, file_docker))
+    try:
+        file_docker: DictConfig | None = load_config_section(conf_file_path, "docker")
+        if file_docker:
+            docker_cfg = typing.cast("DictConfig", OmegaConf.merge(docker_cfg, file_docker))
+    except Exception as e:
+        e.add_note(f"Check the docker section of {conf_file_path} or the U2M_* environment variables")
+        raise
     return docker_cfg
 
 
@@ -274,7 +339,12 @@ def report_settings(
         if key in secrets:
             display = "<set>" if value else "<not set>"
         elif isinstance(value, int) and key == "cert_reqs":
-            display = ssl.VerifyMode(value).name
+            try:
+                display = ssl.VerifyMode(value).name
+            except ValueError:
+                log.error(f"{source}: {value} is not a valid ssl.VerifyMode value")
+                valid = False
+                continue
         else:
             display = value if value not in (None, "") else "<not set>"
         log.info(f"{source}: {display}")
@@ -349,13 +419,31 @@ def check_mqtt(cli_conf: DictConfig) -> bool:
 
 def main() -> None:
     # will be a proper cli someday
-    cli_conf: DictConfig = OmegaConf.from_cli()
+    try:
+        cli_conf: DictConfig = OmegaConf.from_cli()
+    except Exception as e:
+        e.add_note("u2m-cli expects key=value arguments, e.g. `u2m-cli mqtt=check config=conf/config.yaml`")
+        raise
+    unknown: list[str] = unrecognised_cli_keys(cli_conf)
+    if unknown:
+        log.warning("Ignoring unrecognised CLI argument(s): %s; see u2m-cli help", ", ".join(unknown))
 
     try:
+        if unknown and not any(k in cli_conf for k in (*CLI_COMMANDS, "help", "--help")):
+            err = CLIError(f"Unrecognised CLI argument(s): {', '.join(unknown)}")
+            err.add_note(f"Supported arguments: {', '.join(sorted(CLI_ARG_KEYS))}")
+            raise err
         run_command(cli_conf)
     except DockerException as e:
         log.error(f"Unable to connect to Docker, check it is running and accessible: {e}")
         sys.exit(1)
+    except CLIError as e:
+        log.error("%s", e)
+        _log_notes(e)
+        sys.exit(1)
+    except Exception as e:
+        e.add_note(f"u2m-cli command: {_command_summary(cli_conf)}")
+        raise
 
 
 def run_command(cli_conf: DictConfig) -> None:
@@ -378,12 +466,18 @@ def run_command(cli_conf: DictConfig) -> None:
         structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(cli_conf.get("log_level", "INFO")))
 
         docker_scanner = docker_provider(cli_conf)
-        discovery: Discovery | None = asyncio.run(
-            docker_scanner.rescan(Discovery(docker_scanner, cli_conf.get("container"), "cli", "manual"))
-        )
-        docker_scanner.close()
+        try:
+            discovery: Discovery | None = asyncio.run(
+                docker_scanner.rescan(Discovery(docker_scanner, cli_conf.get("container"), "cli", "manual"))
+            )
+        finally:
+            docker_scanner.close()
         if discovery:
             log.info(discovery.as_dict())
+        else:
+            err = CLIError(f"No discovery for container {cli_conf['container']}")
+            err.add_note("Check the container name with `docker ps`, and try `log_level=DEBUG`")
+            raise err
     else:
         log.info(HELP)
 

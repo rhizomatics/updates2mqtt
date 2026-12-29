@@ -277,7 +277,8 @@ class App:
         except asyncio.CancelledError:
             dlog.info("Discovery handling cancelled")
             raise
-        except Exception:
+        except Exception as e:
+            e.add_note(f"Discovery {discovery.name} ({discovery.source_type}) on node {discovery.node}")
             dlog.exception("Discovery handling failed")
             raise
 
@@ -408,7 +409,8 @@ async def repeated_call(func: Callable[..., Awaitable[Any]], interval: int = 60,
     while True:
         try:
             await func(*args, **kwargs)
-        except Exception:
+        except Exception as e:
+            e.add_note(f"Periodic task {getattr(func, '__name__', func)}")
             log.exception("Periodic task failed")
         await asyncio.sleep(interval)
 

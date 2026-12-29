@@ -541,3 +541,34 @@ async def test_heartbeat_file_commands_subscribed(app_with_mocked_external_depen
     await uut.heartbeat()
 
     assert read_heartbeat_file(uut)[2] == 1
+
+
+async def test_repeated_call_adds_periodic_task_note() -> None:
+    raised: list[Exception] = []
+
+    async def bad() -> None:
+        try:
+            raise ValueError("boom")
+        except ValueError as e:
+            raised.append(e)
+            raise
+
+    with (
+        patch("updates2mqtt.app.asyncio.sleep", side_effect=asyncio.CancelledError),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await repeated_call(bad)
+
+    assert any("Periodic task bad" in n for n in raised[0].__notes__)
+
+
+async def test_on_discovery_adds_discovery_note(
+    app_with_mocked_external_dependencies: App, mock_discoveries: list[Discovery]
+) -> None:
+    uut = app_with_mocked_external_dependencies
+    uut.publisher.publish_hass_config.side_effect = RuntimeError("publish failed")  # type: ignore[attr-defined]
+
+    with pytest.raises(RuntimeError) as exc:
+        await uut.on_discovery(mock_discoveries[0])
+
+    assert any("thing-1" in n and "unit_test" in n and "testbed01" in n for n in exc.value.__notes__)

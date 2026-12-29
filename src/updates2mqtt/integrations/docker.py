@@ -1130,7 +1130,8 @@ class DockerProvider(ReleaseProvider):
         except asyncio.CancelledError:
             # normally shutdown as the helper or Portainer stops this container
             raise
-        except Exception:
+        except Exception as e:
+            e.add_note("Self-bounce of the updates2mqtt container")
             logger.exception("Self-bounce failed, continuing on current version")
         if self.self_bounce is not None:
             self.self_bounce.clear()
@@ -1275,7 +1276,8 @@ class DockerProvider(ReleaseProvider):
             logger.warning("Unable to find container for rescan")
         except docker.errors.NotFound:
             logger.warning("Container not found in Docker")
-        except docker.errors.APIError:
+        except docker.errors.APIError as e:
+            e.add_note(f"Container: {discovery.name}")
             logger.exception("Docker API error retrieving container")
         return None
 
@@ -1588,9 +1590,11 @@ class DockerProvider(ReleaseProvider):
             )
             logger.debug("Analyze generated discovery: %s", discovery)
             return discovery
-        except Exception:
+        except Exception as e:
             # not the container attrs, which hold its environment, and so often other services' secrets
-            logger.exception("Docker Discovery Failure", image_ref=(c.attrs.get("Config") or {}).get("Image"))
+            image_ref = (c.attrs.get("Config") or {}).get("Image")
+            e.add_note(f"Container: {c.name}, image_ref: {image_ref}")
+            logger.exception("Docker Discovery Failure", image_ref=image_ref)
         logger.debug("Analyze returned empty discovery")
         return None
 
@@ -1713,7 +1717,8 @@ class DockerProvider(ReleaseProvider):
                 in_progress = None
             else:
                 logger.warning("Update not supported for this container")
-        except Exception:
+        except Exception as e:
+            e.add_note(f"Container: {discovery_name}, command: {command}")
             logger.exception("Failed to handle", discovery_name=discovery_name, command=command)
         finally:
             if in_progress:
