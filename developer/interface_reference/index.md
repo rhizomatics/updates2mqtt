@@ -282,7 +282,7 @@ Example: container jellyfin on node dockernuc
 
 Home Assistant [MQTT discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) config for the update entity.
 
-Home Assistant only accepts letters, digits, `_` and `-` in this topic. From v1.23.2, if `<node>` or `<container>` has anything else, such as the dot in `my.app`, it’s replaced here with `_`, and a short hash of the name added, for example `homeassistant/update/dockernuc_docker_my_app_13d7e337/update/config`. Everything else, including the `unique_id`, has the name as it is.
+Home Assistant only accepts letters, digits, `_` and `-` in this topic. From v1.23.1, if `<node>` or `<container>` has anything else, such as the dot in `my.app`, it’s replaced here with `_`, and a short hash of the name added, for example `homeassistant/update/dockernuc_docker_my_app_13d7e337/update/config`. Everything else, including the `unique_id`, has the name as it is.
 
 | Key                        | Description                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
