@@ -66,6 +66,7 @@ repos:
           - pytest
           - pytest-httpx
           - pytest-subprocess
+          - hypothesis
           - paho-mqtt
           - types-PyYAML
           - omegaconf
