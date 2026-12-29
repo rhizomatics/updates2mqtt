@@ -67,17 +67,22 @@ class App:
         if not self.cfg.log.json or sys.stderr.isatty():
             # Pretty printing when we run in a terminal session.
             # Automatically prints pretty tracebacks when "rich" is installed
+            # Never with local variables, which can hold passwords, tokens and containers' environments
             renderers: list[Any] = [
                 structlog.dev.ConsoleRenderer(
                     colors=sys.stderr.isatty(),
                     exception_formatter=(
-                        structlog.dev.RichTracebackFormatter() if sys.stderr.isatty() else structlog.dev.plain_traceback
+                        structlog.dev.RichTracebackFormatter(show_locals=False)
+                        if sys.stderr.isatty()
+                        else structlog.dev.plain_traceback
                     ),
                 ),
             ]
         else:
             renderers = [
-                structlog.processors.dict_tracebacks,
+                structlog.processors.ExceptionRenderer(
+                    structlog.tracebacks.ExceptionDictTransformer(show_locals=False)
+                ),
                 structlog.processors.JSONRenderer(),
             ]
         structlog.configure(

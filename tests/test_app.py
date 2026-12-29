@@ -1,6 +1,9 @@
 # python
 import asyncio
+import logging
 import os
+import re
+import secrets
 import signal
 import sys
 import time
@@ -107,13 +110,12 @@ async def test_shutdown_tasks_cancels_background_work(app_with_mocked_external_d
 
 
 def test_run_exits_with_main_loop_code(monkeypatch: pytest.MonkeyPatch) -> None:
-    import updates2mqtt.app as app_module
 
     class DummyApp:
         async def main_loop(self) -> int:
             return 143
 
-    monkeypatch.setattr(app_module, "App", DummyApp)
+    monkeypatch.setattr("updates2mqtt.app.App", DummyApp)
     with pytest.raises(SystemExit) as exc_info:
         run()
     assert exc_info.value.code == 143
@@ -360,9 +362,8 @@ def test_route_stdlib_logging(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_app_exits_on_invalid_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    import updates2mqtt.app as app_module
 
-    monkeypatch.setattr(app_module, "load_app_config", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("updates2mqtt.app.load_app_config", lambda *_args, **_kwargs: None)
     with pytest.raises(SystemExit) as exc_info:
         App()
     assert exc_info.value.code == 1
@@ -374,14 +375,13 @@ def test_app_json_logging_when_not_a_terminal(
     import structlog
     from omegaconf import OmegaConf
 
-    import updates2mqtt.app as app_module
     from updates2mqtt.config import Config
 
     cfg = OmegaConf.structured(Config)
     cfg.log.json = True
     cfg.docker.enabled = False
-    monkeypatch.setattr(app_module, "load_app_config", lambda *_args, **_kwargs: cfg)
-    monkeypatch.setattr(app_module, "MqttPublisher", mock_publisher_class)
+    monkeypatch.setattr("updates2mqtt.app.load_app_config", lambda *_args, **_kwargs: cfg)
+    monkeypatch.setattr("updates2mqtt.app.MqttPublisher", mock_publisher_class)
     monkeypatch.setattr(sys.stderr, "isatty", lambda: False)
     try:
         uut = App()
@@ -392,13 +392,48 @@ def test_app_json_logging_when_not_a_terminal(
         structlog.reset_defaults()
 
 
+@pytest.mark.parametrize(("json_log", "tty"), [(True, False), (False, False), (False, True)])
+def test_tracebacks_leave_out_local_variables(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    mock_publisher_class: type,
+    json_log: bool,
+    tty: bool,
+) -> None:
+    import structlog
+    from omegaconf import OmegaConf
+
+    from updates2mqtt.config import Config
+
+    def fail(password: str) -> None:
+        raise ValueError(f"failed with {len(password)} characters")
+
+    cfg = OmegaConf.structured(Config)
+    cfg.log.json = json_log
+    cfg.docker.enabled = False
+    monkeypatch.setattr("updates2mqtt.app.load_app_config", lambda *_args, **_kwargs: cfg)
+    monkeypatch.setattr("updates2mqtt.app.MqttPublisher", mock_publisher_class)
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: tty)
+    try:
+        App()
+        secret = secrets.token_hex(8)
+        try:
+            fail(secret)
+        except ValueError:
+            structlog.get_logger().exception("It failed")
+            logging.getLogger("httpx").exception("It failed")
+        out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+        assert out.count("failed with 16 characters") >= 2
+        assert secret not in out
+    finally:
+        structlog.reset_defaults()
+
+
 def test_main_module_runs_app(monkeypatch: pytest.MonkeyPatch) -> None:
     import runpy
 
-    import updates2mqtt.app as app_module
-
     ran = Mock()
-    monkeypatch.setattr(app_module, "run", ran)
+    monkeypatch.setattr("updates2mqtt.app.run", ran)
     runpy.run_module("updates2mqtt", run_name="__main__")
     ran.assert_called_once()
     # importing it doesn't start the app
@@ -495,10 +530,9 @@ async def test_request_stop_is_idempotent(app_with_mocked_external_dependencies:
 async def test_shutdown_tasks_reports_tasks_ignoring_cancel(
     app_with_mocked_external_dependencies: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import updates2mqtt.app as app_module
 
     uut = app_with_mocked_external_dependencies
-    monkeypatch.setattr(app_module, "SHUTDOWN_TASK_TIMEOUT", 0.05)
+    monkeypatch.setattr("updates2mqtt.app.SHUTDOWN_TASK_TIMEOUT", 0.05)
     release = asyncio.Event()
 
     async def stubborn() -> None:
