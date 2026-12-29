@@ -1,5 +1,21 @@
 # What’s New
 
+# 1.23.2
+
+## 🐞 Bug Fixes
+
+- Containers with a dot in their name, such as `my.app`, now show up in Home Assistant, as does every container on a node whose name has a dot, a space or other punctuation. Home Assistant ignored their [discovery config topic](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#discovery-config-topic), so it’s changed for these names only, and the old one is removed after the first scan. Entities that already work keep the same topics and ids
+- Topics for a node with brackets or other punctuation in its name, such as `nas (1)`, are no longer removed after each scan
+- Containers with a double underscore in their name, or a name over 64 characters, are now found again when updated. The update was installed, but still showed as available until the next scan, and couldn’t be rolled back, or its old image removed
+- `UPD2MQTT_` env vars with `==` in the value, such as a `UPD2MQTT_REGISTRY_TOKEN` in padded base64, are no longer ignored
+- Icons and release notes for known packages are now found for images from a registry with a port, such as `nas:5000/org/app:1.0`
+- Registries that offer `Negotiate` or `NTLM` authentication ahead of `Basic` or `Bearer` in one header can now be logged in to
+- The `Timestamp` version policy now compares times correctly where they have different timezones or fractions of a second
+
+## 📚 Documentation
+
+- *Interface Reference* corrected on when old topics are removed, and explains when two containers share an entity
+
 # 1.23.1
 
 ## ✨ Enhancements

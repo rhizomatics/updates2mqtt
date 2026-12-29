@@ -15,7 +15,7 @@ Topics are built from these values, shown with their defaults:
 | `<container>`   | container name, sanitized for MQTT | set by the integration            |
 | heartbeat topic | `healthcheck/<node>/updates2mqtt`  | `node.healthcheck.topic_template` |
 
-`<container>` holds only `A-Z`, `a-z`, `0-9`, `_`, `-` and `.`.
+`<container>` holds only `A-Z`, `a-z`, `0-9`, `_`, `-` and `.`. Repeated underscores become one, and names are cut to 64 characters, so containers called `my__app` and `my_app` on the same node share their topics and one entity. Rename one of them to have both.
 
 ## Topic Summary
 
@@ -36,7 +36,7 @@ Which topics are published for a component depends on its publish policy:
 | `MQTT`          | yes     | no    | no                                                     |
 | `Silent`        | no      | no    | no                                                     |
 
-On startup, Updates2MQTT reads back its own retained topics for the node and clears, by publishing an empty retained message, any for components it no longer finds, along with incomplete state messages and `in_progress` flags left behind by an interrupted update.
+Updates2MQTT reads back its own retained topics for the node, and clears some by publishing an empty retained message. On startup, that’s incomplete state messages, and `in_progress` flags left behind by an interrupted update. After each scan, it’s any for components it no longer finds.
 
 ## General Topic
 
@@ -281,6 +281,8 @@ Example: container jellyfin on node dockernuc
 `homeassistant/update/<node>_docker_<container>/update/config`
 
 Home Assistant [MQTT discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) config for the update entity.
+
+Home Assistant only accepts letters, digits, `_` and `-` in this topic. From v1.23.2, if `<node>` or `<container>` has anything else, such as the dot in `my.app`, it’s replaced here with `_`, and a short hash of the name added, for example `homeassistant/update/dockernuc_docker_my_app_13d7e337/update/config`. Everything else, including the `unique_id`, has the name as it is.
 
 | Key                        | Description                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
