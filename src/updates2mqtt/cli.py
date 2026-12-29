@@ -26,7 +26,7 @@ from updates2mqtt.config import (
     RegistryConfig,
     TlsMode,
 )
-from updates2mqtt.integrations.docker import DockerProvider
+from updates2mqtt.integrations.docker import DockerProvider, DockerUnavailableError
 from updates2mqtt.model import Discovery
 from updates2mqtt.mqtt import MqttPublisher, SubscriptionState
 from updates2mqtt.oci import (
@@ -170,6 +170,12 @@ def _as_dict(value: object) -> dict[str, typing.Any]:
     return value if isinstance(value, dict) else {}
 
 
+def require_docker(docker_scanner: DockerProvider) -> None:
+    """A scan without Docker finds nothing, which would look the same as there being no containers"""
+    if not docker_scanner.available:
+        raise DockerUnavailableError(docker_scanner.diagnosis)
+
+
 async def dump(fmt: str, cli_conf: DictConfig) -> None:
     structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(cli_conf.get("log_level", "ERROR")))
     if fmt not in DUMP_FORMATS:
@@ -179,6 +185,7 @@ async def dump(fmt: str, cli_conf: DictConfig) -> None:
     console = Console()
     docker_scanner: DockerProvider = docker_provider(cli_conf)
     try:
+        require_docker(docker_scanner)
         if cli_conf.get("container"):
 
             async def single_discovery() -> AsyncGenerator[Discovery]:
@@ -241,7 +248,11 @@ async def dump(fmt: str, cli_conf: DictConfig) -> None:
                     )
                 )
         else:
-            print_json(json.dumps([v.as_dict() async for v in source]))
+            found: list[dict[str, typing.Any]] = [v.as_dict() async for v in source]
+            require_docker(docker_scanner)
+            print_json(json.dumps(found))
+        # in case the connection was lost since the start
+        require_docker(docker_scanner)
     finally:
         docker_scanner.close()
 
