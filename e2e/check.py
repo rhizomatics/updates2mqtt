@@ -312,9 +312,10 @@ def compose_install() -> None:
         "killed: shown offline. Started again: same entities and history, old containers' topics and commands dropped"
     ):
 
-        def entities() -> dict[str, str]:
+        def entities() -> dict[str, dict[str, Any]]:
             return {
-                t: m["payload"]
+                # without the release notes, which come and go with GitHub's rate limit
+                t: {k: v for k, v in json.loads(m["payload"]).items() if k != "release_summary"}
                 for t, m in topics().items()
                 if (t.startswith(NODE) and t.endswith("/state")) or t.startswith("homeassistant/update/e2e_")
             }
