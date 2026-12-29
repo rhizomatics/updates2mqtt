@@ -1745,3 +1745,133 @@ async def test_scan_ignores_containers_removed_as_they_are_listed(mock_docker_cl
         _ = [d async for d in uut.scan("test")]
     # otherwise the Docker library raises NotFound for the whole list
     assert mock_docker_client.containers.list.call_args.kwargs == {"ignore_removed": True}  # type: ignore[attr-defined]
+
+
+# === containers that are gone, and a registry that can't be asked ===
+
+
+def _offline_provider(client: DockerClient) -> mut.DockerProvider:
+    with patch("docker.from_env", return_value=client):
+        return mut.DockerProvider(
+            docker_config(discover_metadata={}, registry=RegistryConfig(api=RegistryAPI.DISABLED)), NodeConfig()
+        )
+
+
+async def test_scan_forgets_only_containers_that_no_longer_exist(mock_docker_client: DockerClient) -> None:
+    containers = {n: build_mock_container("vendor/app:1.0", name=n) for n in ("up", "stopped", "gone", "my.gone")}
+    recreating = build_mock_container("vendor/app:1.0", name="recreating")
+    running, existing = [*containers.values(), recreating], [*containers.values(), recreating]
+    mock_docker_client.containers.list = Mock(  # type: ignore[method-assign]
+        side_effect=lambda **kwargs: list(existing if kwargs.get("all") else running)
+    )
+    uut = _offline_provider(mock_docker_client)
+    _ = [d async for d in uut.scan("first")]
+    assert set(uut.discoveries) == {d.name for d in uut.discoveries.values()}
+    assert len(uut.discoveries) == 5
+    assert all("all" not in c.kwargs for c in mock_docker_client.containers.list.call_args_list)
+
+    running[:] = [containers["up"]]
+    recreating.id = "0123456789ab" + "0" * 52  # type: ignore[misc]
+    recreating.name = "0123456789ab_recreating"  # type: ignore[misc]
+    existing[:] = [containers["up"], containers["stopped"], recreating]
+    _ = [d async for d in uut.scan("second")]
+    assert {d.source_name for d in uut.discoveries.values()} == {"up", "stopped", "recreating"}
+    assert set(uut.last_answers) == {"up", "stopped", "recreating"}
+
+
+async def test_scan_keeps_container_being_replaced_by_an_update(mock_docker_client: DockerClient) -> None:
+    mock_docker_client.containers.list.return_value = [  # type: ignore[attr-defined]
+        build_mock_container("vendor/app:1.0", name="app")
+    ]
+    uut = _offline_provider(mock_docker_client)
+    _ = [d async for d in uut.scan("first")]
+    mock_docker_client.containers.list.return_value = []  # type: ignore[attr-defined]
+    uut.active_updates.add("app")
+    _ = [d async for d in uut.scan("second")]
+    assert "app" in uut.discoveries
+    uut.active_updates.clear()
+    _ = [d async for d in uut.scan("third")]
+    assert "app" not in uut.discoveries
+
+
+async def test_scan_keeps_containers_if_docker_cannot_say_what_exists(mock_docker_client: DockerClient) -> None:
+    app = build_mock_container("vendor/app:1.0", name="app")
+    mock_docker_client.containers.list = Mock(  # type: ignore[method-assign]
+        side_effect=[[app], [], docker.errors.APIError("busy")]
+    )
+    uut = _offline_provider(mock_docker_client)
+    _ = [d async for d in uut.scan("first")]
+    _ = [d async for d in uut.scan("second")]
+    assert "app" in uut.discoveries
+
+
+def _no_answer(kind: str) -> DockerImageInfo:
+    info = DockerImageInfo("vendor/app:latest")
+    if kind == "throttled":
+        info.throttled = True
+    else:
+        info.error = "no answer"
+        info.unreachable = kind == "unreachable"
+    return info
+
+
+@pytest.mark.parametrize(
+    ("kind", "still_offered"), [("unreachable", True), ("throttled", True), ("refused", False)], ids=str
+)
+def test_known_update_kept_only_while_registry_gives_no_answer(
+    mock_docker_client: DockerClient, kind: str, still_offered: bool
+) -> None:
+    container = build_mock_container("vendor/app:latest", name="app")
+    uut = _pinned_provider(mock_docker_client)
+    lookup = Mock(return_value=_newer("vendor/app:latest"))
+    uut.registry_image_lookup.lookup = lookup  # type: ignore[method-assign]
+    found = uut.analyze(container, "first")
+    assert found is not None
+    assert found.latest_version != found.current_version
+    assert not found.unchecked
+
+    lookup.side_effect = lambda *_args, **_kwargs: _no_answer(kind)
+    for session in ("second", "third"):
+        result = uut.analyze(container, session)
+        assert result is not None
+        assert (result.latest_version == found.latest_version) is still_offered
+        assert (result.latest_version != result.current_version) is still_offered
+        assert result.unchecked is still_offered
+        assert result.throttled is (kind == "throttled")
+        assert (result.latest_digest == found.latest_digest) is still_offered
+
+
+@pytest.mark.parametrize("change", ["image", "tag"])
+def test_known_update_dropped_once_another_image_is_installed(mock_docker_client: DockerClient, change: str) -> None:
+    container = build_mock_container("vendor/app:latest", name="app")
+    uut = _pinned_provider(mock_docker_client)
+    lookup = Mock(return_value=_newer("vendor/app:latest"))
+    uut.registry_image_lookup.lookup = lookup  # type: ignore[method-assign]
+    uut.analyze(container, "first")
+    if change == "image":
+        container.attrs["Image"] = "sha256:" + "6" * 64
+    else:
+        container.attrs["Config"]["Image"] = "vendor/app:beta"
+    lookup.return_value = _no_answer("unreachable")
+    result = uut.analyze(container, "second")
+    assert result is not None
+    assert result.latest_version == result.current_version
+
+
+def test_known_pinned_release_kept_while_registry_gives_no_answer(mock_docker_client: DockerClient) -> None:
+    container = build_mock_container("testy/pinned:1.2.3", name="app", update_available=False)
+    uut = _pinned_provider(mock_docker_client, pinned_releases=PinnedReleases.PATCH)
+    uut.registry_image_lookup.lookup = lambda local, **_kwargs: local.reuse()  # type: ignore[method-assign]
+    newer = _newer("docker.io/testy/pinned:1.2.4")
+    uut.registry_image_lookup.newer_release = Mock(return_value=newer)  # type: ignore[method-assign]
+    found = uut.analyze(container, "first")
+    assert found is not None
+    assert found.latest_version == "1.2.4"
+
+    uut.registry_image_lookup.lookup = lambda *_args, **_kwargs: _no_answer("unreachable")  # type: ignore[method-assign]
+    uut.registry_image_lookup.newer_release = Mock(  # type: ignore[method-assign]
+        side_effect=lambda *_args, known=None, **_kwargs: known
+    )
+    result = uut.analyze(container, "second")
+    assert result is not None
+    assert result.latest_version == "1.2.4"

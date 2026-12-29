@@ -153,6 +153,7 @@ class Discovery:
         device_icon: str | None = None,
         custom: dict[str, Any] | None = None,
         throttled: bool = False,
+        unchecked: bool = False,
         previous: Discovery | None = None,
         release_detail: ReleaseDetail | None = None,
         installation_detail: DiscoveryInstallationDetail | None = None,
@@ -190,6 +191,8 @@ class Discovery:
         self.update_last_attempt: float | None = None
         self.custom: dict[str, Any] = custom or {}
         self.throttled: bool = throttled
+        # the latest version wasn't confirmed by this scan, so may be the one found by an earlier scan
+        self.unchecked: bool = unchecked
         self.scan_count: int
         self.first_timestamp: float
         self.last_timestamp: float = time.time()

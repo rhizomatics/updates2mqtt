@@ -4,11 +4,13 @@
 ## ✨ Enhancements
 - New `U2M_HOLD_PASSIVE` and `U2M_COOLDOWN` env vars set `hold_passive` and `cooldown` for a whole node [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/), and are shown by `u2m-cli mqtt=check`
 - New `U2M_CHECK_SIGNATURES` env var to control signature checking instead of config file
-- Errors in the log now say which container, command, config file or topics they were about, and list the valid values for a setting that has a wrong one
+- If the MQTT broker can't be reached at startup, the error lists the settings to check, and one for a wrong or unknown setting in the config file names the file
 - Registries that offer `Negotiate` or `NTLM` authentication ahead of `Basic` or `Bearer` in one header can now be logged in to
 ## 🐞 Bug Fixes
 - Updates2MQTT no longer stops, and restarts over and over without checking anything, when the image of a running container has been removed, such as by `docker compose build` without an `up` after it, or `docker rmi -f`. That container is skipped with a warning until it's recreated, and the rest are checked as usual
 - A container removed just as a scan starts no longer stops Updates2MQTT
+- Containers that have been removed now go from MQTT and Home Assistant after the next scan, rather than staying until Updates2MQTT restarts. One that's only stopped stays
+- An update that's been found is no longer withdrawn while its registry can't be reached, has a server error or is rate limiting. *Auto* updates wait until the registry answers again
 - Containers with a dot in their name, such as `my.app`, now show up in Home Assistant, as does every container on a node whose name has a dot, a space or other punctuation.
   -  Home Assistant ignored their [discovery config topic](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#discovery-config-topic), so it's changed for these names only, and the old one is removed after the first scan. Entities that already work keep the same topics and ids
 - Topics for a node with brackets or other punctuation in its name, such as `nas (1)`, are no longer removed after each scan

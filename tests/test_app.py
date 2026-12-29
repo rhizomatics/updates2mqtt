@@ -168,6 +168,7 @@ def _auto_update_discovery(update_last_attempt: float | None) -> Mock:
     disc.latest_version = "2.0.0"
     disc.current_version = "1.0.0"
     disc.hold = None
+    disc.unchecked = False
     disc.update_last_attempt = update_last_attempt
     return disc
 
@@ -572,3 +573,13 @@ async def test_on_discovery_adds_discovery_note(
         await uut.on_discovery(mock_discoveries[0])
 
     assert any("thing-1" in n and "unit_test" in n and "testbed01" in n for n in exc.value.__notes__)
+
+
+async def test_on_discovery_auto_update_waits_for_registry(app_with_mocked_external_dependencies: App) -> None:
+    """An update found by an earlier scan is shown, but not installed until the registry can confirm it"""
+    uut = app_with_mocked_external_dependencies
+    discovery = _auto_update_discovery(update_last_attempt=None)
+    discovery.unchecked = True
+    await uut.on_discovery(discovery)
+    uut.publisher.publish_discovery.assert_called_once()  # type: ignore[attr-defined]
+    uut.publisher.local_message.assert_not_called()  # type: ignore[attr-defined]

@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import datetime as dt
 import os
 import random
@@ -7,6 +8,7 @@ import socket
 import time
 import typing
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import dataclass
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -352,6 +354,17 @@ def diagnose_docker_connection(error: Exception, docker_host: str | None = None)
     return f"Unable to reach the Docker API at {host}, is the Docker daemon running and reachable? ({error})"
 
 
+@dataclass
+class RegistryAnswer:
+    """What the registry last said about a container's image"""
+
+    ref: str | None
+    image_id: str | None  # as installed at the time
+    pinned_level: PinnedReleases
+    latest: DockerImageInfo
+    newer: DockerImageInfo | None = None
+
+
 class DockerProvider(ReleaseProvider):
     def __init__(
         self,
@@ -381,6 +394,8 @@ class DockerProvider(ReleaseProvider):
         # compose and Portainer act on a whole project/stack, so serialize those per project
         self.project_locks: dict[str, asyncio.Lock] = {}
         self.active_updates: set[str] = set()
+        # container name to the last answer from the registry, for when it can't be asked
+        self.last_answers: dict[str, RegistryAnswer] = {}
         self.analysis_lock: asyncio.Lock = asyncio.Lock()
         # until compose is found to be too old for it
         self.compose_yes: bool = True
@@ -1392,8 +1407,25 @@ class DockerProvider(ReleaseProvider):
                 logger.debug("Registry selection rules suppressed metadata lookup")
                 latest_info = local_info.reuse()
 
-            release_info: ReleaseDetail | None = self.release_detail(latest_info, pkg_info, customization, logger)
             pinned_level: PinnedReleases = customization.pinned_releases or self.cfg.pinned_releases
+            throttled: bool = latest_info.throttled
+            unchecked: bool = latest_info.unchecked
+            last_answer: RegistryAnswer | None = self.last_answers.get(c.name)
+            if last_answer and (last_answer.ref, last_answer.image_id, last_answer.pinned_level) != (
+                local_info.ref,
+                c.attrs.get("Image"),
+                pinned_level,
+            ):
+                # another image is installed since, which may be this update, or newer than it
+                last_answer = None
+            if unchecked and last_answer:
+                # an update already found is most likely still there, so isn't withdrawn
+                logger.debug("Registry not available, using its last answer", image_ref=local_info.ref)
+                error: str | None = latest_info.error
+                latest_info = copy.copy(last_answer.latest)
+                latest_info.error = error
+
+            release_info: ReleaseDetail | None = self.release_detail(latest_info, pkg_info, customization, logger)
             newer_info: DockerImageInfo | None = None
             if (
                 pinned_level != PinnedReleases.OFF
@@ -1406,6 +1438,11 @@ class DockerProvider(ReleaseProvider):
                     pinned_level,
                     token=customization.registry_token,
                     minimal=self.cfg.registry.api == RegistryAPI.OCI_V2_MINIMAL,
+                    known=last_answer.newer if last_answer else None,
+                )
+            if not unchecked:
+                self.last_answers[c.name] = RegistryAnswer(
+                    local_info.ref, c.attrs.get("Image"), pinned_level, latest_info, newer_info
                 )
 
             if self.cfg.allow_build and service_info.git_repo_path and service_info.compose_path:
@@ -1574,7 +1611,8 @@ class DockerProvider(ReleaseProvider):
                 can_build=can_build,
                 can_restart=can_restart,
                 status=(c.status == "running" and "on") or "off",
-                throttled=latest_info.throttled,
+                throttled=throttled,
+                unchecked=unchecked,
                 previous=previous_discovery,
                 release_detail=release_info,
                 installation_detail=service_info,
@@ -1662,8 +1700,38 @@ class DockerProvider(ReleaseProvider):
                 yield result
             else:
                 logger.debug("No result from analysis", container=c.name)
+        if not self.stopped.is_set():
+            await self.forget_removed_containers({c.name for c in targets})
         await asyncio.to_thread(self.remove_retired_images)
         logger.info("Completed", container_count=containers, throttled_count=throttled, result_count=results)
+
+    async def forget_removed_containers(self, scanned: set[str | None]) -> None:
+        """Drop containers that no longer exist, so that their topics are cleaned away after the scan
+
+        One that's only stopped is kept, although it isn't scanned, as it's still there to be started again
+        """
+        missing: list[Discovery] = [d for d in self.discoveries.values() if d.source_name not in scanned]
+        if not missing:
+            return
+        try:
+            existing: list[Container] = await asyncio.to_thread(
+                self.client.containers.list, all=True, ignore_removed=True
+            )
+        except (docker.errors.DockerException, OSError) as e:
+            self.log.warning("Unable to check for removed containers, keeping them until the next scan: %s", e)
+            return
+        names: set[str] = {
+            # part way through being recreated by compose, so about to be back
+            c.name.split("_", 1)[1] if is_compose_recreate_name(c) else c.name
+            for c in existing
+            if c.name
+        }
+        for discovery in missing:
+            # an update removes the container before creating its replacement
+            if discovery.source_name not in names and discovery.name not in self.active_updates:
+                self.log.info("Container no longer exists, removing its topics", container=discovery.source_name)
+                self.discoveries.pop(discovery.name, None)
+                self.last_answers.pop(discovery.source_name, None)
 
     async def command(
         self,

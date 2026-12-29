@@ -48,7 +48,9 @@ Which topics are published for a component depends on its publish policy:
 
 Updates2MQTT reads back its own retained topics for the node, and clears some by publishing an empty
 retained message. On startup, that's incomplete state messages, and `in_progress` flags left behind by
-an interrupted update. After each scan, it's any for components it no longer finds.
+an interrupted update. After each scan, it's any for components
+it has no result for since it started. From v1.23.1, that includes containers removed since then, and
+one that's only stopped keeps its topics until Updates2MQTT restarts.
 
 ## General Topic
 
@@ -66,7 +68,7 @@ Published after every scan, and when an update starts and ends.
 | `first_scan.timestamp` | ISO 8601 string  | When the component was first scanned since startup |
 | `last_scan.timestamp`  | ISO 8601 string  | When it was last scanned |
 | `last_scan.session`    | string           | Id of the scan run |
-| `last_scan.throttled`  | boolean          | Registry lookups were throttled, so the latest version may be stale |
+| `last_scan.throttled`  | boolean          | Registry lookups were throttled, so the latest version may be stale. From v1.23.1 it's the one last found, if any since startup |
 | `scan_count`           | integer          | Scans since startup |
 | `installed_version`    | string or null   | Version running now |
 | `latest_version`       | string or null   | Latest version available |
