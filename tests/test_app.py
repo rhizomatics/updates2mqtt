@@ -1,6 +1,9 @@
 # python
 import asyncio
+import logging
 import os
+import re
+import secrets
 import signal
 import sys
 import time
@@ -388,6 +391,44 @@ def test_app_json_logging_when_not_a_terminal(
         assert uut.scanners == []
         processors = structlog.get_config()["processors"]
         assert any(isinstance(p, structlog.processors.JSONRenderer) for p in processors)
+    finally:
+        structlog.reset_defaults()
+
+
+@pytest.mark.parametrize(("json_log", "tty"), [(True, False), (False, False), (False, True)])
+def test_tracebacks_leave_out_local_variables(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    mock_publisher_class: type,
+    json_log: bool,
+    tty: bool,
+) -> None:
+    import structlog
+    from omegaconf import OmegaConf
+
+    import updates2mqtt.app as app_module
+    from updates2mqtt.config import Config
+
+    def fail(password: str) -> None:
+        raise ValueError(f"failed with {len(password)} characters")
+
+    cfg = OmegaConf.structured(Config)
+    cfg.log.json = json_log
+    cfg.docker.enabled = False
+    monkeypatch.setattr(app_module, "load_app_config", lambda *_args, **_kwargs: cfg)
+    monkeypatch.setattr(app_module, "MqttPublisher", mock_publisher_class)
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: tty)
+    try:
+        App()
+        secret = secrets.token_hex(8)
+        try:
+            fail(secret)
+        except ValueError:
+            structlog.get_logger().exception("It failed")
+            logging.getLogger("httpx").exception("It failed")
+        out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+        assert out.count("failed with 16 characters") >= 2
+        assert secret not in out
     finally:
         structlog.reset_defaults()
 
