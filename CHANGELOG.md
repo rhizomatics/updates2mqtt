@@ -16,7 +16,7 @@
 - `UPD2MQTT_` env vars with `==` in the value, such as a `UPD2MQTT_REGISTRY_TOKEN` in padded base64, are no longer ignored
 - Icons and release notes for known packages are now found for images from a registry with a port, such as `nas:5000/org/app:1.0`
 - The `Timestamp` version policy now compares times correctly where they have different timezones or fractions of a second
-- `u2m-cli` now exits with status 1 when a command fails, such as a registry lookup, an image reference that can't be parsed, or a container that isn't found, so scripts can tell. Most of these exited with 0 before. It also suggests what to check, and warns about arguments it doesn't recognise
+- `u2m-cli` now exits with status 1 when a command fails, such as a registry lookup, an image reference that can't be parsed, a container that isn't found, or `dump` with Docker not available, so scripts can tell. Most of these exited with 0 before. It also suggests what to check, and warns about arguments it doesn't recognise
 ## 📚 Documentation
 - *Interface Reference* corrected on when old topics are removed, and explains when two containers share an entity
 

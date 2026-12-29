@@ -1,7 +1,7 @@
 import json
 from collections.abc import AsyncGenerator, Generator
 from typing import Any
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import pytest
 from omegaconf import DictConfig, OmegaConf
@@ -203,6 +203,29 @@ async def test_dump_json_single_container_none_result(mock_dp: Mock) -> None:
         with pytest.raises(CLIError, match="No discovery for container missing"):
             await dump("json", _conf(container="missing"))
         mock_pj.assert_not_called()
+
+
+@pytest.mark.parametrize("fmt", ["csv", "json"])
+@pytest.mark.parametrize("available", [[False], [True, False]], ids=["from the start", "lost during the scan"])
+@patch("updates2mqtt.cli.OmegaConf.from_cli")
+@patch("updates2mqtt.cli.docker_provider")
+def test_dump_without_docker_exits_with_error(
+    mock_dp: Mock, mock_from_cli: Mock, available: list[bool], fmt: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rather than an empty list, which looks like there are no containers"""
+    _, disc = _make_discovery()
+    scanner = _make_scanner(disc)
+    scanner.diagnosis = "No Docker socket"
+    type(scanner).available = PropertyMock(side_effect=available)
+    mock_dp.return_value = scanner
+    mock_from_cli.return_value = _conf(dump=fmt)
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 1
+    assert "[]" not in capsys.readouterr().out
+    scanner.close.assert_called_once()
 
 
 @pytest.mark.asyncio
