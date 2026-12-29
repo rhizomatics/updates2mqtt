@@ -9,6 +9,8 @@
 - Icons and release notes for known packages are now found for images from a registry with a port, such as `nas:5000/org/app:1.0`
 - Registries that offer `Negotiate` or `NTLM` authentication ahead of `Basic` or `Bearer` in one header can now be logged in to
 - The `Timestamp` version policy now compares times correctly where they have different timezones or fractions of a second
+- `u2m-cli` now exits with status 1 when a command fails, such as a registry lookup, an image reference that can't be parsed, or a container that isn't found, so scripts can tell. Most of these exited with 0 before. It also suggests what to check, and warns about arguments it doesn't recognise
+- Errors in the log now say which container, command, config file or topics they were about, and list the valid values for a setting that has a wrong one
 ## 📚 Documentation
 - *Interface Reference* corrected on when old topics are removed, and explains when two containers share an entity
 
