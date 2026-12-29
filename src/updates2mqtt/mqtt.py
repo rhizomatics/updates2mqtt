@@ -440,7 +440,9 @@ class MqttPublisher:
         trigger: UpdateTrigger = UpdateTrigger.COMMAND,
     ) -> None:
         # TODO: defer handling of commands where repository is throttled
-        logger = self.log.bind(source_type=provider.source_type, comp_name=comp_name, command=command)
+        logger = self.log.bind(
+            source_type=provider.source_type, comp_name=comp_name, command=command, trigger=str(trigger)
+        )
         try:
             logger.info("Execution starting for %s %s", command, comp_name)
 
@@ -469,8 +471,7 @@ class MqttPublisher:
                 if in_progress_key in self.commands_in_progress:
                     self.commands_in_progress.discard(in_progress_key)
             logger.info("Execution ended")
-        except Exception as e:
-            e.add_note(f"Command {command} for {comp_name} ({provider.source_type}), trigger {trigger}")
+        except Exception:
             logger.exception("Execution failed")
 
     def local_message(self, discovery: Discovery, command: str) -> None:

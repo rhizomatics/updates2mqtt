@@ -1,7 +1,6 @@
 import asyncio
 import json
 import ssl
-import sys
 import threading
 import time
 from unittest import mock
@@ -1107,23 +1106,16 @@ def test_start_connection_failure_adds_settings_note(mock_mqtt_client: Mock, nod
     assert any("mqtt.host, mqtt.port, mqtt.user, mqtt.password and mqtt.tls_mode" in n for n in exc.value.__notes__)
 
 
-async def test_execute_command_adds_command_note(mock_provider: Mock) -> None:
+async def test_execute_command_failure_logs_command_and_trigger(mock_provider: Mock) -> None:
     uut = MqttPublisher(OmegaConf.structured(MqttConfig), NodeConfig(), HomeAssistantConfig())
     mock_provider.source_type = "unit_test"
     mock_provider.command = mock.AsyncMock(side_effect=RuntimeError("command failed"))
-    seen: list[BaseException] = []
-
-    def record_exception(*_args: object, **_kwargs: object) -> None:
-        exc = sys.exc_info()[1]
-        assert exc is not None
-        seen.append(exc)
-
     logger = Mock()
     logger.bind.return_value = logger
-    logger.exception.side_effect = record_exception
     uut.log = logger
 
-    await uut.execute_command(mock_provider, "thing-1", "install", Mock(), Mock())
+    await uut.execute_command(mock_provider, "thing-1", "install", Mock(), Mock(), trigger=UpdateTrigger.AUTO)
 
-    assert len(seen) == 1
-    assert any("install" in n and "thing-1" in n and "unit_test" in n for n in seen[0].__notes__)
+    logger.exception.assert_called_once()
+    fields = logger.bind.call_args.kwargs
+    assert fields == {"source_type": "unit_test", "comp_name": "thing-1", "command": "install", "trigger": "auto"}
