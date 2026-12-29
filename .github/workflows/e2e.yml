@@ -1,0 +1,50 @@
+# Runs the Docker image as the docs say, against a real broker, registry and Docker (e2e/).
+# It only reports: not a required check, and releases don't wait for it.
+name: End-to-end check
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths: ["src/**", "e2e/**", "Dockerfile", "common_packages.yaml", "pyproject.toml", "uv.lock", ".github/workflows/e2e.yml"]
+  # Manual run, for a published release, or for the branch if there's no version
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to check, e.g. 1.23.0. Leave empty to check the selected branch"
+        type: string
+        default: ""
+
+# Nothing by default; the job grants only what it needs.
+permissions: {}
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: End to end
+    # not ubuntu-24.04, where Docker keeps an image that's been rebuilt for as long as a container uses it
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check
+        env:
+          VERSION: ${{ inputs.version }}
+          OUT: ${{ github.workspace }}/e2e/out
+        run: e2e/run.sh
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs
+          path: e2e/out
+          retention-days: 7
+          if-no-files-found: ignore

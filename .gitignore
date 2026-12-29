@@ -175,3 +175,6 @@ cython_debug/
 
 # Claude Code: personal permissions stay local; share only deliberate project settings in settings.json
 .claude/settings.local.json
+
+# Logs of the end-to-end check
+e2e/out/
