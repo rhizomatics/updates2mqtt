@@ -169,7 +169,8 @@ class Discovery:
         self.provider: ReleaseProvider = provider
         self.source_type: str = provider.source_type
         self.session: str = session
-        self.name: str = sanitize_name(name)
+        self.source_name: str = name  # as the provider knows it, e.g. to find the container in Docker
+        self.name: str = sanitize_name(name)  # as published, and used in commands
         self.node: str = node
         self.entity_picture_url: str | None = entity_picture_url
         self.current_version: str | None = current_version

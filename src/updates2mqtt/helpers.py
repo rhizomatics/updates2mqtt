@@ -1,5 +1,6 @@
 import asyncio
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -320,6 +321,16 @@ def sanitize_name(name: str, replacement: str = "_", max_len: int = 64) -> str:
         log.info("Component name %s changed to %s for MQTT/HA compatibility", orig_name, name)
 
     return name
+
+
+def hass_topic_id(name: str) -> str:
+    """Make a name safe for a Home Assistant discovery topic, where ids can only have letters, digits, `_` and `-`
+
+    A name that's already safe is unchanged. One that isn't has a short hash added, so that `my.app` can't take
+    over the topic of a `my_app`
+    """
+    safe: str = re.sub(r"[^A-Za-z0-9_-]+", "_", name)
+    return name if safe == name else f"{safe}_{hashlib.sha256(name.encode()).hexdigest()[:8]}"
 
 
 @dataclass

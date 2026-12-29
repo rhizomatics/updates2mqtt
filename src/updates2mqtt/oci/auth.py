@@ -34,7 +34,7 @@ OAUTH_CLIENT_ID = "updates2mqtt-oci"
 
 # RFC 7230 tchar, for auth scheme and parameter names
 _TCHARS = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
-_SCHEME_RE = re.compile(rf"\s*,?\s*({_TCHARS})(?:\s+|\s*$)")
+_SCHEME_RE = re.compile(rf"\s*,?\s*({_TCHARS})(?:\s+|$|(?=,))")
 _PARAM_RE = re.compile(rf'\s*({_TCHARS})\s*=\s*("(?:[^"\\]|\\.)*"|[^,\s]*)\s*(?:,|$)')
 
 

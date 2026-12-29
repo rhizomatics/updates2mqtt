@@ -1,6 +1,5 @@
 import asyncio
 import json
-import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,10 +18,10 @@ from updates2mqtt.model import COMMAND_INSTALL, COMMAND_ROLLBACK, Discovery, Rel
 
 from .config import HomeAssistantConfig, MqttConfig, NodeConfig, PublishPolicy, TlsMode
 from .hass_formatter import hass_format_config, hass_format_state
+from .helpers import hass_topic_id
 
 log = structlog.get_logger()
 
-MQTT_NAME = r"[A-Za-z0-9_\-\.]+"
 AVAILABILITY_ONLINE = "online"  # Home Assistant default payload_available
 AVAILABILITY_OFFLINE = "offline"  # Home Assistant default payload_not_available
 OFFLINE_PUBLISH_TIMEOUT = 2.0
@@ -297,7 +296,11 @@ class MqttPublisher:
                 return
             discovery: Discovery | None = None
             if msg.topic.startswith(
-                f"{self.hass_cfg.discovery.prefix}/update/{self.node_cfg.name}_{provider.source_type}_"
+                (
+                    self.config_topic_prefix(provider.source_type),
+                    # before 1.23.2, also used for names Home Assistant doesn't accept, so left to be removed
+                    f"{self.hass_cfg.discovery.prefix}/update/{self.node_cfg.name}_{provider.source_type}_",
+                )
             ):
                 discovery = self.reverse_config_topic(msg.topic, provider.source_type)
             elif msg.topic.startswith(
@@ -628,53 +631,37 @@ class MqttPublisher:
         else:
             self.log.error("No event loop to handle message", topic=msg.topic)
 
+    def config_topic_prefix(self, source_type: str) -> str:
+        """What this node's discovery topics start with, and no other node's do"""
+        return f"{self.hass_cfg.discovery.prefix}/update/{hass_topic_id(self.node_cfg.name)}_{source_type}_"
+
     def config_topic(self, discovery: Discovery) -> str:
-        prefix = self.hass_cfg.discovery.prefix
-        return f"{prefix}/update/{self.node_cfg.name}_{discovery.source_type}_{discovery.name}/update/config"
+        return f"{self.config_topic_prefix(discovery.source_type)}{hass_topic_id(discovery.name)}/update/config"
 
     def reverse_config_topic(self, topic: str, source_type: str) -> Discovery | None:
-        match = re.fullmatch(
-            f"{self.hass_cfg.discovery.prefix}/update/{self.node_cfg.name}_{source_type}_({MQTT_NAME})/update/config",
-            topic,
-        )
-        if match and len(match.groups()) == 1:
-            discovery_name: str = match.group(1)
-            if (
-                source_type in self.providers_by_type
-                and discovery_name in self.providers_by_type[source_type].discoveries
-            ):
-                return self.providers_by_type[source_type].discoveries[discovery_name]
-
-        self.log.debug("MQTT CONFIG no match for %s", topic)
-        return None
+        return self.find_by_topic(topic, source_type, self.config_topic)
 
     def state_topic(self, discovery: Discovery) -> str:
-        return f"{self.cfg.topic_root}/{self.node_cfg.name}/{discovery.source_type}/{discovery.name}/state"
+        return f"{self.general_topic(discovery)}/state"
 
     def reverse_state_topic(self, topic: str, source_type: str) -> Discovery | None:
-        match = re.fullmatch(
-            f"{self.cfg.topic_root}/{self.node_cfg.name}/{source_type}/({MQTT_NAME})/state",
-            topic,
-        )
-        if match and len(match.groups()) == 1:
-            discovery_name: str = match.group(1)
-            if discovery_name in self.providers_by_type[source_type].discoveries:
-                return self.providers_by_type[source_type].discoveries[discovery_name]
-
-        self.log.debug("MQTT STATE no match for %s", topic)
-        return None
+        return self.find_by_topic(topic, source_type, self.state_topic)
 
     def general_topic(self, discovery: Discovery) -> str:
         return f"{self.cfg.topic_root}/{self.node_cfg.name}/{discovery.source_type}/{discovery.name}"
 
     def reverse_general_topic(self, topic: str, source_type: str) -> Discovery | None:
-        match = re.fullmatch(f"{self.cfg.topic_root}/{self.node_cfg.name}/{source_type}/({MQTT_NAME})", topic)
-        if match and len(match.groups()) == 1:
-            discovery_name: str = match.group(1)
-            if discovery_name in self.providers_by_type[source_type].discoveries:
-                return self.providers_by_type[source_type].discoveries[discovery_name]
+        return self.find_by_topic(topic, source_type, self.general_topic)
 
-        self.log.debug("MQTT ATTR no match for %s", topic)
+    def find_by_topic(self, topic: str, source_type: str, topic_of: Callable[[Discovery], str]) -> Discovery | None:
+        """The discovery published at a topic, by comparing topics, so any node name works"""
+        provider: ReleaseProvider | None = self.providers_by_type.get(source_type)
+        if provider is not None:
+            # a copy, as a scan or update on the event loop can add to it while cleaning on the MQTT thread
+            for discovery in list(provider.discoveries.values()):
+                if topic_of(discovery) == topic:
+                    return discovery
+        self.log.debug("MQTT no match for %s", topic)
         return None
 
     def command_topic(self, provider: ReleaseProvider) -> str:

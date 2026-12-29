@@ -1,3 +1,5 @@
+import pytest
+
 from updates2mqtt.config import VersionPolicy
 from updates2mqtt.integrations.docker import select_versions
 from updates2mqtt.integrations.docker_enrich import DockerImageInfo
@@ -112,6 +114,19 @@ def test_timestamp_update_available() -> None:
         "2024-01-20T14:00:00Z",
         "timestamp-0",
     )
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("2024-01-15T10:30:00Z", "2024-01-15T10:30:00.5Z"),
+        ("2024-01-15T10:30:00+02:00", "2024-01-15T09:30:00Z"),
+    ],
+)
+def test_timestamps_compared_as_times(before: str, after: str) -> None:
+    installed = DockerImageInfo("foo", image_digest="917fd52395a", created=before)
+    latest = DockerImageInfo("foo", image_digest="b5c7fd5f595a", created=after)
+    assert select_versions(VersionPolicy.TIMESTAMP, installed, latest) == (before, after, "timestamp-0")
 
 
 def test_timestamp_same_timestamp_different_digest_fallback() -> None:
