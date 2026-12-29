@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import os
 import platform
@@ -15,11 +16,13 @@ from typing import Any
 
 import structlog
 import structlog.dev
+from omegaconf import OmegaConf
+from omegaconf.errors import OmegaConfBaseException
 
 import updates2mqtt
 from updates2mqtt.model import Discovery, ReleaseProvider
 
-from .config import Config, PublishPolicy, UpdatePolicy, load_app_config
+from .config import Config, LogConfig, PublishPolicy, UpdatePolicy, load_app_config
 from .integrations.docker import DockerProvider
 from .integrations.incus import IncusProvider
 from .integrations.local_api import PlannedProvider
@@ -64,41 +67,7 @@ class App:
         self.cfg: Config = app_config
         self.self_bounce: Event = Event()
 
-        if not self.cfg.log.json or sys.stderr.isatty():
-            # Pretty printing when we run in a terminal session.
-            # Automatically prints pretty tracebacks when "rich" is installed
-            # Never with local variables, which can hold passwords, tokens and containers' environments
-            renderers: list[Any] = [
-                structlog.dev.ConsoleRenderer(
-                    colors=sys.stderr.isatty(),
-                    exception_formatter=(
-                        structlog.dev.RichTracebackFormatter(show_locals=False)
-                        if sys.stderr.isatty()
-                        else structlog.dev.plain_traceback
-                    ),
-                ),
-            ]
-        else:
-            renderers = [
-                structlog.processors.ExceptionRenderer(
-                    structlog.tracebacks.ExceptionDictTransformer(show_locals=False)
-                ),
-                structlog.processors.JSONRenderer(),
-            ]
-        structlog.configure(
-            cache_logger_on_first_use=True,
-            wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, str(self.cfg.log.level))),
-            processors=[
-                structlog.contextvars.merge_contextvars,
-                structlog.processors.add_log_level,
-                structlog.processors.StackInfoRenderer(),
-                structlog.dev.set_exc_info,
-                structlog.processors.TimeStamper(fmt="iso"),
-                *renderers,
-            ],
-        )
-
-        route_stdlib_logging(str(self.cfg.log.level), renderers)
+        configure_logging(self.cfg.log)
         log.debug("Logging initialized", level=self.cfg.log.level, json=self.cfg.log.json, tty=sys.stderr.isatty())
 
         self.publisher = MqttPublisher(self.cfg.mqtt, self.cfg.node, self.cfg.homeassistant)
@@ -386,6 +355,42 @@ class App:
             self.heartbeat_file_failed = True
 
 
+def configure_logging(cfg: LogConfig, final: bool = True) -> None:
+    """Set up structured and standard logging, `final` unless it will be set up again once the config is read"""
+    if not cfg.json or sys.stderr.isatty():
+        # Pretty printing when we run in a terminal session.
+        # Automatically prints pretty tracebacks when "rich" is installed
+        # Never with local variables, which can hold passwords, tokens and containers' environments
+        renderers: list[Any] = [
+            structlog.dev.ConsoleRenderer(
+                colors=sys.stderr.isatty(),
+                exception_formatter=(
+                    structlog.dev.RichTracebackFormatter(show_locals=False)
+                    if sys.stderr.isatty()
+                    else structlog.dev.plain_traceback
+                ),
+            ),
+        ]
+    else:
+        renderers = [
+            structlog.processors.ExceptionRenderer(structlog.tracebacks.ExceptionDictTransformer(show_locals=False)),
+            structlog.processors.JSONRenderer(),
+        ]
+    structlog.configure(
+        cache_logger_on_first_use=final,
+        wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, str(cfg.level))),
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.StackInfoRenderer(),
+            structlog.dev.set_exc_info,
+            structlog.processors.TimeStamper(fmt="iso"),
+            *renderers,
+        ],
+    )
+    route_stdlib_logging(str(cfg.level), renderers)
+
+
 def route_stdlib_logging(level: str, renderers: list[Any], logger_name: str = "updates2mqtt") -> None:
     """Render all stdlib logging the same way as structlog output, so every line has a level and timestamp
 
@@ -423,6 +428,9 @@ async def repeated_call(func: Callable[..., Awaitable[Any]], interval: int = 60,
 
 
 def run() -> None:
+    # as the env vars say until the config is read, so the first lines are in the same format as the rest
+    with contextlib.suppress(OmegaConfBaseException):  # a wrong value is reported when the config is loaded
+        configure_logging(OmegaConf.structured(LogConfig), final=False)
     log.info(f"Starting updates2mqtt v{updates2mqtt.version} on Python {platform.python_version()}")  # pyright: ignore[reportAttributeAccessIssue]
     app = App()
     exit_code: int = asyncio.run(app.main_loop(), debug=False)

@@ -1,5 +1,9 @@
 # What's New
 
+# Unreleased
+## ✨ Enhancements
+- New `U2M_LOG_JSON` env var logs a JSON object per line, for [sending the logs to a log server](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs), from the very first line. It could only be set by `log.json` in the config file before, which wasn't documented
+
 # 1.23.1
 ## ✨ Enhancements
 - New `U2M_HOLD_PASSIVE` and `U2M_COOLDOWN` env vars set `hold_passive` and `cooldown` for a whole node [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/), and are shown by `u2m-cli mqtt=check`

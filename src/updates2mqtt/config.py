@@ -412,8 +412,8 @@ class LogConfig:
 
     level: LogLevel = "${oc.decode:${oc.env:U2M_LOG_LEVEL,INFO}}"  # type: ignore[assignment] # pyright: ignore[reportAssignmentType] # ty: ignore[invalid-assignment]
     """Log level, from `U2M_LOG_LEVEL`"""
-    json: bool = False
-    """Use JSON structured logging for non-interactive running"""
+    json: bool = "${oc.decode:${oc.env:U2M_LOG_JSON,false}}"  # type: ignore[assignment] # pyright: ignore[reportAssignmentType] # ty: ignore[invalid-assignment]
+    """Log a JSON object per line, unless run in a terminal, from `U2M_LOG_JSON`"""
 
 
 @dataclass
@@ -475,6 +475,7 @@ KNOWN_U2M_ENV_VARS: frozenset[str] = frozenset(
         "U2M_COOLDOWN",
         "U2M_HEARTBEAT_FILE",
         "U2M_HOLD_PASSIVE",
+        "U2M_LOG_JSON",
         "U2M_LOG_LEVEL",
         "U2M_MAX_CONCURRENT_UPDATES",
         "U2M_REMOVE_OLD_IMAGE",

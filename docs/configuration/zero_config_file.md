@@ -15,6 +15,7 @@ The core configuration can be supplied by environment variables and container la
 | MQTT_PASS            | *NO DEFAULT* |
 | MQTT_VERSION         | 3.11         |
 | U2M_LOG_LEVEL        | INFO         |
+| U2M_LOG_JSON         | false, or true to log [a JSON object per line](../help/troubleshooting.md#json-logs) |
 | U2M_REMOVE_OLD_IMAGE | false        |
 | U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](supply_chain.md#update-cooldown) |
 | U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](supply_chain.md#offering-updates-during-a-cooldown), from v1.23.1 |
