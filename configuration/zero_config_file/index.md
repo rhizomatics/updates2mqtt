@@ -10,6 +10,7 @@ The core configuration can be supplied by environment variables and container la
 | MQTT_PASS            | *NO DEFAULT*                                                                                                                                                                  |
 | MQTT_VERSION         | 3.11                                                                                                                                                                          |
 | U2M_LOG_LEVEL        | INFO                                                                                                                                                                          |
+| U2M_LOG_JSON         | false, or true to log [a JSON object per line](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs)                                                       |
 | U2M_REMOVE_OLD_IMAGE | false                                                                                                                                                                         |
 | U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
 | U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.1 |

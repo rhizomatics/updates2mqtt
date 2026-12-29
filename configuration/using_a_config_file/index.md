@@ -78,4 +78,5 @@ docker:
 scan_interval: 10800 # sleep interval between scan runs, in seconds
 log:
   level: INFO
+  json: false # true for a JSON object per line, for a log server
 ```

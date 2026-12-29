@@ -190,10 +190,10 @@ Log level, from `U2M_LOG_LEVEL`
 ### json
 
 ```python
-json: bool = False
+json: bool = '${oc.decode:${oc.env:U2M_LOG_JSON,false}}'
 ```
 
-Use JSON structured logging for non-interactive running
+Log a JSON object per line, unless run in a terminal, from `U2M_LOG_JSON`
 
 ## LogLevel
 

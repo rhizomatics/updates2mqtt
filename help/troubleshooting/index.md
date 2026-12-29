@@ -35,6 +35,21 @@ log:
 
 When you have everything working, its best to change the log level back, so your container isn’t generating big logs.
 
+### JSON Logs
+
+To send the logs to a log server, such as OpenObserve, Loki or Elasticsearch, have each line logged as a JSON object, with its `event`, `level`, `timestamp` and details, such as `container`, as separate fields:
+
+docker-compose.yaml snippet
+
+```yaml
+    environment:
+      - U2M_LOG_JSON=true
+```
+
+`json: true` in the `log` section of `config.yaml` does the same, other than for the few lines logged before the file is read.
+
+It has no effect with a terminal attached, such as by `tty: true` in Compose. Docker splits lines over 16 KB, which a long error can be, and a part of one isn’t valid JSON, so set up the log server to keep lines it can’t read.
+
 ### Going Inside Container
 
 From the `docker-compose.yaml` directory, execute

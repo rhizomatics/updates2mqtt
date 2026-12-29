@@ -244,6 +244,12 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 
 # What’s New
 
+# Unreleased
+
+## ✨ Enhancements
+
+- New `U2M_LOG_JSON` env var logs a JSON object per line, for [sending the logs to a log server](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs), from the very first line. It could only be set by `log.json` in the config file before, which wasn’t documented
+
 # 1.23.1
 
 ## ✨ Enhancements
@@ -1381,6 +1387,7 @@ docker:
 scan_interval: 10800 # sleep interval between scan runs, in seconds
 log:
   level: INFO
+  json: false # true for a JSON object per line, for a log server
 ```
 
 # Without a Configuration File
@@ -1395,6 +1402,7 @@ The core configuration can be supplied by environment variables and container la
 | MQTT_PASS            | *NO DEFAULT*                                                                                                                                                                  |
 | MQTT_VERSION         | 3.11                                                                                                                                                                          |
 | U2M_LOG_LEVEL        | INFO                                                                                                                                                                          |
+| U2M_LOG_JSON         | false, or true to log [a JSON object per line](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs)                                                       |
 | U2M_REMOVE_OLD_IMAGE | false                                                                                                                                                                         |
 | U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
 | U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.1 |
@@ -3750,6 +3758,21 @@ log:
 
 When you have everything working, its best to change the log level back, so your container isn’t generating big logs.
 
+### JSON Logs
+
+To send the logs to a log server, such as OpenObserve, Loki or Elasticsearch, have each line logged as a JSON object, with its `event`, `level`, `timestamp` and details, such as `container`, as separate fields:
+
+docker-compose.yaml snippet
+
+```yaml
+    environment:
+      - U2M_LOG_JSON=true
+```
+
+`json: true` in the `log` section of `config.yaml` does the same, other than for the few lines logged before the file is read.
+
+It has no effect with a terminal attached, such as by `tty: true` in Compose. Docker splits lines over 16 KB, which a long error can be, and a part of one isn’t valid JSON, so set up the log server to keep lines it can’t read.
+
 ### Going Inside Container
 
 From the `docker-compose.yaml` directory, execute
@@ -4814,10 +4837,10 @@ Log level, from `U2M_LOG_LEVEL`
 ### json
 
 ```python
-json: bool = False
+json: bool = '${oc.decode:${oc.env:U2M_LOG_JSON,false}}'
 ```
 
-Use JSON structured logging for non-interactive running
+Log a JSON object per line, unless run in a terminal, from `U2M_LOG_JSON`
 
 ## LogLevel
 
