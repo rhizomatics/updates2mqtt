@@ -106,12 +106,12 @@ def provider(engine: Engine, tmp_path: Path, **cfg: Any) -> mut.DockerProvider:
     return uut
 
 
-def discovery(uut: mut.DockerProvider, **kwargs: Any) -> Discovery:
+def discovery(uut: mut.DockerProvider, name: str = "web", **kwargs: Any) -> Discovery:
     latest = DockerImageInfo("nginx:latest")
     latest.image_digest, latest.origin = NEW_DIGEST, "OCI_V2"
     d = Discovery(
         uut,
-        "web",
+        name,
         "s1",
         "node1",
         can_pull=True,
@@ -121,7 +121,7 @@ def discovery(uut: mut.DockerProvider, **kwargs: Any) -> Discovery:
         latest_detail=latest,
         **kwargs,
     )
-    uut.discoveries["web"] = d
+    uut.discoveries[d.name] = d
     return d
 
 
@@ -237,6 +237,23 @@ def test_rolled_back_image_logged_once(engine: Engine, tmp_path: Path) -> None:
         uut.log_hold("web", Hold(HoldReason.ROLLED_BACK, since=T0), latest, "2", logger)
     logger.info.assert_called_once()
     assert "rolled back" in logger.info.call_args.args[0]
+
+
+async def test_update_and_rollback_of_container_whose_name_was_cleaned(engine: Engine, tmp_path: Path) -> None:
+    def container(name: str) -> Mock:
+        if name != "my__app":
+            raise docker.errors.NotFound(f"No such container: {name}")
+        return Mock(attrs={"Image": engine.running})
+
+    engine.client.containers.get.side_effect = container
+    uut = provider(engine, tmp_path, remove_old_image=True)
+    d = discovery(uut, "my__app")
+    assert await uut.update(d)
+    assert engine.removed == [OLD]
+    assert uut.update_history.rollback_point("my__app", NEW) is not None
+    assert await uut.rollback(d)
+    assert engine.running == OLD
+    assert [entry["container"] for entry in audited(tmp_path)] == ["my__app", "my__app"]
 
 
 async def test_held_update_only_installed_by_command(engine: Engine, tmp_path: Path) -> None:

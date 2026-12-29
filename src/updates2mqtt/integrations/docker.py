@@ -33,7 +33,7 @@ from updates2mqtt.config import (
     UpdatePolicy,
     VersionPolicy,
 )
-from updates2mqtt.helpers import ProcessResult, Selection, Throttler, run_process, sanitize_name
+from updates2mqtt.helpers import ProcessResult, Selection, Throttler, run_process
 from updates2mqtt.integrations.docker_enrich import (
     CommonPackageEnricher,
     ContainerDistributionAPIVersionLookup,
@@ -46,6 +46,7 @@ from updates2mqtt.integrations.docker_enrich import (
     LocalContainerInfo,
     PackageEnricher,
     SourceReleaseEnricher,
+    untagged_ref,
 )
 from updates2mqtt.integrations.github_enrich import GithubReleaseEnricher
 from updates2mqtt.integrations.portainer import PortainerClient, is_portainer_image
@@ -147,14 +148,6 @@ def approved_digest(latest_info: DockerImageInfo | None) -> str | None:
     return digest if digest and digest.startswith("sha256:") else None
 
 
-def untagged_ref(image_ref: str) -> str:
-    """Strip any tag or digest from an image ref, allowing for a registry port, e.g. localhost:5000/app:1.0"""
-    ref: str = image_ref.split("@", 1)[0]
-    head, _, last = ref.rpartition("/")
-    name: str = last.split(":", 1)[0]
-    return f"{head}/{name}" if head else name
-
-
 # an image ref is literal, anything that looks like a pattern is refused rather than guessed at
 IMAGE_REF_PATTERN_CHARS = frozenset("*?[]{}()^$|+\\ ")
 
@@ -210,7 +203,7 @@ class ContainerCustomization:
             return
         env_pairs: list[str] = container.attrs.get("Config", {}).get("Env")
         if env_pairs:
-            c_env: dict[str, str] = dict(env.split("=", maxsplit=1) for env in env_pairs if "==" not in env)
+            c_env: dict[str, str] = dict(env.split("=", maxsplit=1) for env in env_pairs if "=" in env)
         else:
             c_env = {}
 
@@ -532,7 +525,7 @@ class DockerProvider(ReleaseProvider):
         else:
             logger.info("Updating - first this session")
         discovery.update_last_attempt = time.time()
-        old_image_id: str | None = self.container_image_id(discovery.name)
+        old_image_id: str | None = self.container_image_id(discovery.source_name)
         image_ref: str | None = getattr(discovery.current_detail, "ref", None)
         # now, as the image can lose its registry digest once the tag moves to the new one
         old_digest: str | None = self.registry_digest(old_image_id, image_ref) if old_image_id and image_ref else None
@@ -550,10 +543,10 @@ class DockerProvider(ReleaseProvider):
             # before waiting, as a self-update is about to stop this container
             self.record_update(discovery, old_image_id, old_digest, new_image_id)
         if restarted and old_image_id and new_image_id and new_image_id != old_image_id and not self.is_self_bouncing():
-            await self.wait_for_recreate(discovery.name, old_image_id)
+            await self.wait_for_recreate(discovery.source_name, old_image_id)
         if restarted and old_image_id:
             keep: dt.timedelta = discovery.cooldown.duration if discovery.cooldown else dt.timedelta(0)
-            await self.retire_image(discovery.name, old_image_id, keep)
+            await self.retire_image(discovery.source_name, old_image_id, keep)
         logger.info("Updated - recorded at %s", discovery.update_last_attempt)
         return restarted
 
@@ -579,7 +572,7 @@ class DockerProvider(ReleaseProvider):
             # rolling back is done by moving the tag, so can't change a container pinned to a digest
             return
         self.update_history.updated(
-            discovery.name,
+            discovery.source_name,
             RollbackPoint(
                 image_ref=installed_info.ref,
                 tag=installed_info.tag,
@@ -612,7 +605,7 @@ class DockerProvider(ReleaseProvider):
         cooldown: CooldownStatus | None = discovery.cooldown if point is None else None
         self.audit_log.record(
             node=discovery.node,
-            container=discovery.name,
+            container=discovery.source_name,
             action=action,
             trigger=str(trigger),
             result=result,
@@ -629,8 +622,8 @@ class DockerProvider(ReleaseProvider):
     async def rollback(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
         """Go back to the image the last update replaced, and don't install the newer one again automatically"""
         logger: Any = self.log.bind(container=discovery.name, action="rollback")
-        current_image_id: str | None = self.container_image_id(discovery.name)
-        point: RollbackPoint | None = self.update_history.rollback_point(discovery.name, current_image_id)
+        current_image_id: str | None = self.container_image_id(discovery.source_name)
+        point: RollbackPoint | None = self.update_history.rollback_point(discovery.source_name, current_image_id)
         if point is None or current_image_id is None:
             logger.warning("Nothing to roll back to, as the container isn't running an image from a recorded update")
             return False
@@ -643,18 +636,18 @@ class DockerProvider(ReleaseProvider):
                 return False
             if point.digest:
                 # first, so that however the rollback goes, the release isn't automatically installed again
-                self.update_history.reject(discovery.name, point.digest, point.version)
+                self.update_history.reject(discovery.source_name, point.digest, point.version)
             recreated = await self.restart(discovery)
             if recreated and not self.is_self_bouncing():
-                recreated = await self.wait_for_recreate(discovery.name, current_image_id)
+                recreated = await self.wait_for_recreate(discovery.source_name, current_image_id)
             elif not recreated:
                 # otherwise the next `docker compose up` would change the image without being asked
                 await asyncio.to_thread(self.tag_image, current_image_id, point, logger)
         finally:
             self.audit(COMMAND_ROLLBACK, discovery, trigger, recreated, current_image_id, restored_image_id, point)
         if recreated:
-            self.update_history.rolled_back(discovery.name)
-            await self.retire_image(discovery.name, current_image_id, dt.timedelta(seconds=point.keep_seconds))
+            self.update_history.rolled_back(discovery.source_name)
+            await self.retire_image(discovery.source_name, current_image_id, dt.timedelta(seconds=point.keep_seconds))
             logger.info("Rolled back")
         else:
             logger.warning("Rollback failed")
@@ -1271,7 +1264,7 @@ class DockerProvider(ReleaseProvider):
     async def rescan(self, discovery: Discovery) -> Discovery | None:
         logger: Any = self.log.bind(container=discovery.name, action="rescan")
         try:
-            c: Container = await asyncio.to_thread(self.client.containers.get, discovery.name)
+            c: Container = await asyncio.to_thread(self.client.containers.get, discovery.source_name)
             if c:
                 rediscovery: Discovery | None = await self.analyze_off_loop(
                     c, discovery.session, previous_discovery=discovery
@@ -1493,7 +1486,7 @@ class DockerProvider(ReleaseProvider):
                 logger,
                 enforce=hold_updates,
             )
-            name: str = sanitize_name(c.name)
+            name: str = c.name
             hold: Hold | None = None
             if hold_updates and not local_info.pinned_digest:
                 hold = self.check_hold(
@@ -1878,6 +1871,17 @@ def select_versions(
     matching_digest: bool = installed_digest_available and latest_digest_available and installed_digest == latest_digest
     changed_digest: bool = installed_digest_available and latest_digest_available and installed_digest != latest_digest
 
+    # as times, since the text can be in any timezone, and with or without fractions of a second
+    installed_created, latest_created = parse_timestamp(installed.created), parse_timestamp(latest.created)
+    consistent_timestamps: bool = (
+        installed_created is not None
+        and latest_created is not None
+        and (
+            (latest_created > installed_created and changed_digest)
+            or (latest_created == installed_created and matching_digest)
+        )
+    )
+
     if version_policy == VersionPolicy.DIGEST and installed_digest_available and latest_digest_available:
         return installed_digest, latest_digest, basis("digest")  # type: ignore[return-value]
     if (
@@ -1893,15 +1897,7 @@ def select_versions(
             basis("version-digest"),
         )
 
-    if (
-        version_policy == VersionPolicy.TIMESTAMP
-        and installed.created
-        and latest.created
-        and (
-            (latest.created > installed.created and changed_digest)
-            or (latest.created == installed.created and matching_digest)
-        )
-    ):
+    if version_policy == VersionPolicy.TIMESTAMP and installed.created and latest.created and consistent_timestamps:
         return installed.created, latest.created, basis("timestamp")
 
     #
@@ -1972,14 +1968,7 @@ def select_versions(
     # --------------------------------------
 
     phase = 4
-    if (
-        installed.created
-        and latest.created
-        and (
-            (latest.created > installed.created and changed_digest)
-            or (latest.created == installed.created and matching_digest)
-        )
-    ):
+    if installed.created and latest.created and consistent_timestamps:
         return installed.created, latest.created, basis("timestamp")
     if installed_digest_available and latest_digest_available:
         return installed_digest, latest_digest, basis("digest")  # type: ignore[return-value]

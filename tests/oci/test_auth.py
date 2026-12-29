@@ -61,6 +61,12 @@ def test_parse_multiple_challenges() -> None:
     assert challenges[1].service == "s"
 
 
+def test_parse_scheme_without_parameters_before_another() -> None:
+    challenges = parse_www_authenticate('Negotiate, NTLM , Basic realm="registry"')
+    assert [c.scheme for c in challenges] == ["negotiate", "ntlm", "basic"]
+    assert challenges[2].realm == "registry"
+
+
 def test_parse_case_insensitive() -> None:
     [challenge] = parse_www_authenticate('BEARER Realm="https://a/token"')
     assert challenge.scheme == "bearer"

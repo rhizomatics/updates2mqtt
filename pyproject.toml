@@ -68,6 +68,7 @@ dev = [
     "pytest-xdist",
     "pytest-mqtt>=0.6.0",
     "pytest-subprocess>=1.5.3",
+    "hypothesis>=6.150.0",
     "coverage",
     "icdiff",
     "deptry",
@@ -189,6 +190,7 @@ testpaths = [
 ]
 norecursedirs = [
     ".git",
+    ".hypothesis",
     "templates",
 ]
 

@@ -24,7 +24,12 @@ from updates2mqtt.config import (
     UpdatePolicy,
 )
 from updates2mqtt.integrations.docker import ContainerCustomization, DockerComposeCommand
-from updates2mqtt.integrations.docker_enrich import DockerImageInfo, DockerServiceDetails, LocalContainerInfo
+from updates2mqtt.integrations.docker_enrich import (
+    DockerImageInfo,
+    DockerServiceDetails,
+    LocalContainerInfo,
+    untagged_ref,
+)
 from updates2mqtt.model import Discovery, UpdateKind
 from updates2mqtt.pinned_releases import PinnedRelease
 
@@ -112,6 +117,13 @@ def test_container_customization_by_env_var() -> None:
     assert uut.picture is None
     assert uut.relnotes is None
     assert uut.ignore is True
+
+
+def test_container_customization_env_var_with_padded_base64() -> None:
+    env = ["UPD2MQTT_REGISTRY_TOKEN=c2VjcmV0MQ==", "UPD2MQTT_UPDATE=auto", "NO_VALUE"]
+    uut = ContainerCustomization(Container(attrs={"Config": {"Env": env}}))
+    assert uut.registry_token == "c2VjcmV0MQ=="
+    assert uut.update == UpdatePolicy.AUTO
 
 
 def test_container_customization_label_precedence() -> None:
@@ -279,6 +291,17 @@ async def test_rescan_returns_updated_discovery(mock_docker_client: DockerClient
         assert result.update_last_attempt == pytest.approx(1234567890.0)
         # Discovery should be stored in provider's discoveries dict
         assert "rescan-test-container" in uut.discoveries
+
+
+@pytest.mark.parametrize("name", ["my__app", "a-long-project-name-for-a-stack-" * 2 + "service-1"])
+async def test_rescan_finds_container_whose_name_was_cleaned(mock_docker_client: DockerClient, name: str) -> None:
+    mock_docker_client.containers.get.side_effect = docker.errors.NotFound("not found")  # type: ignore[attr-defined]
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(docker_config(discover_metadata={}), NodeConfig())
+        discovery = Discovery(uut, name, "test-session", "node001")
+        assert discovery.name != name
+        await uut.rescan(discovery)
+    mock_docker_client.containers.get.assert_called_once_with(name)  # type: ignore[attr-defined]
 
 
 async def test_rescan_returns_none_when_container_not_found(mock_docker_client: DockerClient) -> None:
@@ -954,7 +977,7 @@ def registry_info(ref: str, digest: str | None = DIGEST_LATEST, origin: str = "O
     ],
 )
 def test_untagged_ref(ref: str, expected: str) -> None:
-    assert mut.untagged_ref(ref) == expected
+    assert untagged_ref(ref) == expected
 
 
 def test_approved_digest_only_from_registry_lookups() -> None:

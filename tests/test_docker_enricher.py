@@ -82,6 +82,14 @@ def test_docker_image_info_with_tag() -> None:
     assert uut.untagged_ref == "test/unit"
 
 
+@pytest.mark.parametrize("suffix", ["", ":1.0", f"@sha256:{'a' * 64}", f":1.0@sha256:{'a' * 64}"])
+def test_package_matched_for_registry_with_port(suffix: str) -> None:
+    pkg = PackageUpdateInfo(DockerPackageUpdateInfo("nas:5000/org/app"), logo_url="https://example.com/logo.svg")
+    info = DockerImageInfo(f"nas:5000/org/app{suffix}")
+    assert info.untagged_ref == "nas:5000/org/app"
+    assert PackageEnricher(docker_config(), {"app": pkg}).enrich(info) is pkg
+
+
 def test_docker_image_info_with_digest_qualifier() -> None:
     uut = DockerImageInfo("test/unit@sha2030:58495945945")
     assert uut.index_name == "docker.io"

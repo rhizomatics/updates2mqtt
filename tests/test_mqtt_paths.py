@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import Callable, Iterator
 from typing import Any
 from unittest.mock import MagicMock, Mock, patch
@@ -18,9 +19,9 @@ from updates2mqtt.mqtt import LocalMessage, MqttPublisher
 NODE = "cleannode"
 
 
-def new_publisher() -> MqttPublisher:
+def new_publisher(node: str = NODE) -> MqttPublisher:
     node_config = OmegaConf.structured(NodeConfig)
-    node_config.name = NODE
+    node_config.name = node
     return MqttPublisher(OmegaConf.structured(MqttConfig), node_config, OmegaConf.structured(HomeAssistantConfig))
 
 
@@ -181,6 +182,60 @@ async def test_clean_survives_subscribe_failure(uut: MqttPublisher, mock_provide
     client.subscribe.side_effect = OSError("broker gone")
     await uut.clean_topics(mock_provider, wait_time=1, max_time=1)
     assert client.message_callback_remove.call_count == 2  # callbacks still removed
+
+
+HASS_TOPIC = re.compile(r"homeassistant/update/(?:[a-zA-Z0-9_-]+/)?[a-zA-Z0-9_-]+/config")  # as Home Assistant has it
+
+
+def test_config_topic_unchanged_where_home_assistant_accepts_it(mock_provider: ReleaseProvider) -> None:
+    topics = [
+        new_publisher().config_topic(discovery_of(mock_provider, name)) for name in ("web-1", "my_app", "my__app")
+    ]
+    prefix = f"homeassistant/update/{NODE}_unit_test_"
+    assert topics == [f"{prefix}web-1/update/config", f"{prefix}my_app/update/config", f"{prefix}my_app/update/config"]
+
+
+@pytest.mark.parametrize(
+    ("node", "name"), [(NODE, "my.app"), ("nas.lan", "web"), ("My NAS (1)", "web"), ("büro", "a.b")]
+)
+def test_config_topic_accepted_by_home_assistant(mock_provider: ReleaseProvider, node: str, name: str) -> None:
+    uut = new_publisher(node)
+    topic = uut.config_topic(discovery_of(mock_provider, name))
+    assert HASS_TOPIC.fullmatch(topic)
+    lookalike = new_publisher(re.sub(r"[^A-Za-z0-9_-]+", "_", node))
+    assert topic != lookalike.config_topic(discovery_of(mock_provider, name.replace(".", "_")))
+
+
+async def test_clean_moves_config_from_topic_home_assistant_rejects(
+    uut: MqttPublisher, mock_provider: ReleaseProvider
+) -> None:
+    dotted = discovery_of(mock_provider, "my.app")
+    mock_provider.discoveries["my.app"] = dotted
+    before = f"homeassistant/update/{NODE}_unit_test_my.app/update/config"
+    published = await run_clean(uut, mock_provider, [(before, b"{}"), (uut.config_topic(dotted), b"{}")])
+    assert published == {before: ""}
+
+
+async def test_clean_leaves_live_topics_of_node_with_punctuation(
+    uut: MqttPublisher, mock_provider: ReleaseProvider
+) -> None:
+    uut.node_cfg.name = "nas (1)"
+    live = mock_provider.discoveries["fooey"]
+    gone = discovery_of(mock_provider, "gone")
+    topics = [topic(d) for d in (live, gone) for topic in (uut.config_topic, uut.state_topic, uut.general_topic)]
+    published = await run_clean(uut, mock_provider, [(topic, b"{}") for topic in topics])
+    assert published == dict.fromkeys(topics[3:], "")
+
+
+async def test_clean_leaves_topics_of_node_with_similar_name(
+    uut: MqttPublisher, mock_provider: ReleaseProvider
+) -> None:
+    theirs = new_publisher("nas_1").config_topic(discovery_of(mock_provider, "web"))
+    ours = new_publisher("nas.1").config_topic(discovery_of(mock_provider, "web"))
+    uut.node_cfg.name = "nas.1"
+    assert await run_clean(uut, mock_provider, [(theirs, b"{}")]) == {}
+    uut.node_cfg.name = "nas_1"
+    assert await run_clean(uut, mock_provider, [(ours, b"{}")]) == {}
 
 
 def test_reverse_config_topic_unknown_provider(uut: MqttPublisher) -> None:

@@ -124,6 +124,14 @@ OCI_TAG_RE = r"[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}"
 OCI_IMAGE_LABEL_PREFIX = "org.opencontainers.image."
 
 
+def untagged_ref(image_ref: str) -> str:
+    """Strip any tag or digest from an image ref, allowing for a registry port, e.g. localhost:5000/app:1.0"""
+    ref: str = image_ref.split("@", 1)[0]
+    head, _, last = ref.rpartition("/")
+    name: str = last.split(":", 1)[0]
+    return f"{head}/{name}" if head else name
+
+
 class DockerImageInfo(DiscoveryArtefactDetail):
     """Normalize and shlep around the bits of an image def
 
@@ -158,7 +166,7 @@ class DockerImageInfo(DiscoveryArtefactDetail):
         self.tag: str | None = None
         self.pinned_digest: str | None = None
         # untagged ref using combined index and remote name used only for pattern matching common pkg info
-        self.untagged_ref: str | None = None  # index_name/remote_name used for pkg match
+        self.untagged_ref: str = untagged_ref(ref)  # index_name/remote_name used for pkg match
         self.tag_or_digest: str | None = None  # index_name/remote_name:**tag_or_digest**
         self.tags = tags
         self.attributes: dict[str, Any] = attributes or {}
@@ -184,13 +192,11 @@ class DockerImageInfo(DiscoveryArtefactDetail):
         ):
             # name:tag format
             self.name, self.tag_or_digest = remote_name.split(":", 1)
-            self.untagged_ref = ref.split(":", 1)[0]
             self.tag = self.tag_or_digest
 
         elif remote_name and "@" in remote_name:
             # name@digest format
             self.name, self.tag_or_digest = remote_name.split("@", 1)
-            self.untagged_ref = ref.split("@", 1)[0]
             self.pinned_digest = self.tag_or_digest
 
         if self.tag and "@" in self.tag:
@@ -200,7 +206,6 @@ class DockerImageInfo(DiscoveryArtefactDetail):
             self.pinned_digest = self.tag_or_digest
         if self.tag_or_digest is None:
             self.tag_or_digest = "latest"
-            self.untagged_ref = ref
             self.tag = self.tag_or_digest
 
         if self.repo_digest is None and len(self.repo_digests) == 1:
