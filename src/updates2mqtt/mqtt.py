@@ -301,7 +301,7 @@ class MqttPublisher:
             if msg.topic.startswith(
                 (
                     self.config_topic_prefix(provider.source_type),
-                    # before 1.23.2, also used for names Home Assistant doesn't accept, so left to be removed
+                    # before 1.23.1, also used for names Home Assistant doesn't accept, so left to be removed
                     f"{self.hass_cfg.discovery.prefix}/update/{self.node_cfg.name}_{provider.source_type}_",
                 )
             ):
