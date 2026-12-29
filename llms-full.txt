@@ -250,13 +250,15 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 
 - New `U2M_HOLD_PASSIVE` and `U2M_COOLDOWN` env vars set `hold_passive` and `cooldown` for a whole node [without a config file](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/), and are shown by `u2m-cli mqtt=check`
 - New `U2M_CHECK_SIGNATURES` env var to control signature checking instead of config file
-- Errors in the log now say which container, command, config file or topics they were about, and list the valid values for a setting that has a wrong one
+- If the MQTT broker can’t be reached at startup, the error lists the settings to check, and one for a wrong or unknown setting in the config file names the file
 - Registries that offer `Negotiate` or `NTLM` authentication ahead of `Basic` or `Bearer` in one header can now be logged in to
 
 ## 🐞 Bug Fixes
 
 - Updates2MQTT no longer stops, and restarts over and over without checking anything, when the image of a running container has been removed, such as by `docker compose build` without an `up` after it, or `docker rmi -f`. That container is skipped with a warning until it’s recreated, and the rest are checked as usual
 - A container removed just as a scan starts no longer stops Updates2MQTT
+- Containers that have been removed now go from MQTT and Home Assistant after the next scan, rather than staying until Updates2MQTT restarts. One that’s only stopped stays
+- An update that’s been found is no longer withdrawn while its registry can’t be reached, has a server error or is rate limiting. *Auto* updates wait until the registry answers again
 - Containers with a dot in their name, such as `my.app`, now show up in Home Assistant, as does every container on a node whose name has a dot, a space or other punctuation.
 - Home Assistant ignored their [discovery config topic](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#discovery-config-topic), so it’s changed for these names only, and the old one is removed after the first scan. Entities that already work keep the same topics and ids
 - Topics for a node with brackets or other punctuation in its name, such as `nas (1)`, are no longer removed after each scan
@@ -264,7 +266,7 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 - `UPD2MQTT_` env vars with `==` in the value, such as a `UPD2MQTT_REGISTRY_TOKEN` in padded base64, are no longer ignored
 - Icons and release notes for known packages are now found for images from a registry with a port, such as `nas:5000/org/app:1.0`
 - The `Timestamp` version policy now compares times correctly where they have different timezones or fractions of a second
-- `u2m-cli` now exits with status 1 when a command fails, such as a registry lookup, an image reference that can’t be parsed, or a container that isn’t found, so scripts can tell. Most of these exited with 0 before. It also suggests what to check, and warns about arguments it doesn’t recognise
+- `u2m-cli` now exits with status 1 when a command fails, such as a registry lookup, an image reference that can’t be parsed, a container that isn’t found, or `dump` with Docker not available, so scripts can tell. Most of these exited with 0 before. It also suggests what to check, and warns about arguments it doesn’t recognise
 
 ## 📚 Documentation
 
@@ -2965,6 +2967,8 @@ From v1.19.0:
 - `docker compose up` is run with `--pull never`, so a service with `pull_policy: always` can’t have Compose pull the tag again, and replace the image that was checked
 - If the last scan has no digest for the image, for example because the registry was rate limiting, an *Auto* update is skipped until a scan finds one. An update asked for from Home Assistant still pulls the tag, with a warning in the log
 
+From v1.23.1, an update already found stays on show if the registry then can’t be reached, has a server error or is rate limiting, until it answers again or Updates2MQTT restarts. An *Auto* update waits for that answer, and one asked for from Home Assistant pulls the digest found before.
+
 ## Release history
 
 Updates2MQTT records when it first saw each image digest, in `release_history.json` alongside `config.yaml` in the `conf` directory. It’s kept there because `conf` is always a mounted volume, so the history survives the Updates2MQTT container being recreated, including when it updates itself.
@@ -3544,6 +3548,8 @@ docker:
 They’re then ignored completely: not checked against registries, and not published to MQTT or Home Assistant. Anything already published for them is cleared at the next topic clean. Patterns are regular expressions matched anywhere in the name, so `^` anchors them to the start, and there are none by default. See [Silencing Containers](https://updates2mqtt.rhizomatics.org.uk/configuration/customizing_containers/#silencing-containers).
 
 For a one-off container, set the `updates2mqtt.ignore: true` label or `UPD2MQTT_IGNORE=true` env var on it instead. To keep a container on MQTT but out of Home Assistant, use `image_ref_select`.
+
+From v1.23.1, a container that’s been removed goes from MQTT and Home Assistant after the next scan. One that’s only stopped stays.
 
 If containers that are gone still show in Home Assistant as *Unavailable*, their MQTT config has been removed without Home Assistant being told. Delete them in Home Assistant under *Settings → Entities*.
 
@@ -4216,7 +4222,7 @@ Which topics are published for a component depends on its publish policy:
 | `MQTT`          | yes     | no    | no                                                     |
 | `Silent`        | no      | no    | no                                                     |
 
-Updates2MQTT reads back its own retained topics for the node, and clears some by publishing an empty retained message. On startup, that’s incomplete state messages, and `in_progress` flags left behind by an interrupted update. After each scan, it’s any for components it no longer finds.
+Updates2MQTT reads back its own retained topics for the node, and clears some by publishing an empty retained message. On startup, that’s incomplete state messages, and `in_progress` flags left behind by an interrupted update. After each scan, it’s any for components it has no result for since it started. From v1.23.1, that includes containers removed since then, and one that’s only stopped keeps its topics until Updates2MQTT restarts.
 
 ## General Topic
 
@@ -4232,7 +4238,7 @@ The full description of a component, independent of Home Assistant. Home Assista
 | `first_scan.timestamp` | ISO 8601 string         | When the component was first scanned since startup                                                                                                                                                                |
 | `last_scan.timestamp`  | ISO 8601 string         | When it was last scanned                                                                                                                                                                                          |
 | `last_scan.session`    | string                  | Id of the scan run                                                                                                                                                                                                |
-| `last_scan.throttled`  | boolean                 | Registry lookups were throttled, so the latest version may be stale                                                                                                                                               |
+| `last_scan.throttled`  | boolean                 | Registry lookups were throttled, so the latest version may be stale. From v1.23.1 it’s the one last found, if any since startup                                                                                   |
 | `scan_count`           | integer                 | Scans since startup                                                                                                                                                                                               |
 | `installed_version`    | string or null          | Version running now                                                                                                                                                                                               |
 | `latest_version`       | string or null          | Latest version available                                                                                                                                                                                          |

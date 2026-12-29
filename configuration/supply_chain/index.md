@@ -32,6 +32,8 @@ From v1.19.0:
 - `docker compose up` is run with `--pull never`, so a service with `pull_policy: always` can’t have Compose pull the tag again, and replace the image that was checked
 - If the last scan has no digest for the image, for example because the registry was rate limiting, an *Auto* update is skipped until a scan finds one. An update asked for from Home Assistant still pulls the tag, with a warning in the log
 
+From v1.23.1, an update already found stays on show if the registry then can’t be reached, has a server error or is rate limiting, until it answers again or Updates2MQTT restarts. An *Auto* update waits for that answer, and one asked for from Home Assistant pulls the digest found before.
+
 ## Release history
 
 Updates2MQTT records when it first saw each image digest, in `release_history.json` alongside `config.yaml` in the `conf` directory. It’s kept there because `conf` is always a mounted volume, so the history survives the Updates2MQTT container being recreated, including when it updates itself.
