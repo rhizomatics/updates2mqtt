@@ -46,7 +46,11 @@ class PublishPolicy(StrEnum):
 
 class CaseInsensitiveEnumMeta(EnumMeta):
     def __getitem__(self, name: str) -> Any:
-        return self._member_map_[name] if name in self._member_map_ else self._member_map_[name.upper()]
+        try:
+            return self._member_map_[name] if name in self._member_map_ else self._member_map_[name.upper()]
+        except KeyError as e:
+            e.add_note(f"Valid {self.__name__} values: {', '.join(self._member_map_)}")
+            raise
 
 
 class LogLevel(StrEnum):
@@ -536,9 +540,13 @@ def load_app_config(conf_file_path: Path, return_invalid: bool = False) -> Confi
     warn_unrecognised_env_vars()
     base_cfg: DictConfig = OmegaConf.structured(Config)
     if conf_file_path.exists():
-        file_cfg: Any = OmegaConf.load(conf_file_path)
-        warn_exposed_secrets(conf_file_path, file_cfg)
-        cfg: DictConfig = typing.cast("DictConfig", OmegaConf.merge(base_cfg, file_cfg))
+        try:
+            file_cfg: Any = OmegaConf.load(conf_file_path)
+            warn_exposed_secrets(conf_file_path, file_cfg)
+            cfg: DictConfig = typing.cast("DictConfig", OmegaConf.merge(base_cfg, file_cfg))
+        except Exception as e:
+            e.add_note(f"Config file: {conf_file_path}")
+            raise
     elif is_autogen_config():
         if not conf_file_path.parent.exists():
             try:
@@ -572,6 +580,10 @@ def load_app_config(conf_file_path: Path, return_invalid: bool = False) -> Confi
         log.error("Configuration error %s", e, path=conf_file_path.as_posix())
         if return_invalid and cfg is not None:
             return typing.cast("Config", cfg)
+        e.add_note(
+            f"Config file: {conf_file_path}; set missing or invalid values there or via "
+            "environment variables (MQTT_USER, MQTT_PASS)"
+        )
         raise
     except InterpolationResolutionError as e:
         # an env var that isn't set, with no default, or one of `???` as in config files generated before 1.22.0

@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from omegaconf import OmegaConf
+from omegaconf.errors import ValidationError
 
 from updates2mqtt.config import LogLevel, MqttConfig, RegistryAPI, RegistryConfig, VersionPolicy, load_app_config
 
@@ -213,6 +214,17 @@ def test_generated_config_is_owner_only(tmp_path: Path, monkeypatch: pytest.Monk
     load_app_config(conf_path, return_invalid=True)
     assert conf_path.exists()
     assert conf_path.stat().st_mode & 0o077 == 0
+
+
+def test_load_app_config_merge_error_has_file_note(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("U2M_AUTOGEN_CONFIG", "0")
+    conf_path = tmp_path / "config.yaml"
+    conf_path.write_text("mqtt:\n  port: not_an_int\n")
+
+    with pytest.raises(ValidationError) as exc:
+        load_app_config(conf_path)
+
+    assert any(str(conf_path) in n for n in exc.value.__notes__)
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import ssl
+import sys
 import threading
 import time
 from unittest import mock
@@ -1090,3 +1091,39 @@ def test_check_subscription_waits_for_broker(mock_mqtt_client: Mock) -> None:
 def test_check_subscription_times_out(mock_mqtt_client: Mock) -> None:
     uut = _started(mock_mqtt_client)
     assert uut.check_subscription("updates2mqtt/subnode/docker", timeout=0.2) == "pending"
+
+
+def test_start_connection_failure_adds_settings_note(mock_mqtt_client: Mock, node_cfg: NodeConfig) -> None:
+    mock_mqtt_client.connect.side_effect = OSError("connection refused")
+    uut = MqttPublisher(OmegaConf.structured(MqttConfig), node_cfg, HomeAssistantConfig())
+
+    with (
+        patch.object(paho.mqtt.client.Client, "__new__", lambda *_args, **_kwargs: mock_mqtt_client),
+        patch("asyncio.get_event_loop"),
+        pytest.raises(OSError) as exc,
+    ):
+        uut.start()
+
+    assert any("mqtt.host, mqtt.port, mqtt.user, mqtt.password and mqtt.tls_mode" in n for n in exc.value.__notes__)
+
+
+async def test_execute_command_adds_command_note(mock_provider: Mock) -> None:
+    uut = MqttPublisher(OmegaConf.structured(MqttConfig), NodeConfig(), HomeAssistantConfig())
+    mock_provider.source_type = "unit_test"
+    mock_provider.command = mock.AsyncMock(side_effect=RuntimeError("command failed"))
+    seen: list[BaseException] = []
+
+    def record_exception(*_args: object, **_kwargs: object) -> None:
+        exc = sys.exc_info()[1]
+        assert exc is not None
+        seen.append(exc)
+
+    logger = Mock()
+    logger.bind.return_value = logger
+    logger.exception.side_effect = record_exception
+    uut.log = logger
+
+    await uut.execute_command(mock_provider, "thing-1", "install", Mock(), Mock())
+
+    assert len(seen) == 1
+    assert any("install" in n and "thing-1" in n and "unit_test" in n for n in seen[0].__notes__)

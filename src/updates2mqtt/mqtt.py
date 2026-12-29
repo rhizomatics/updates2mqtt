@@ -144,7 +144,9 @@ class MqttPublisher:
             logger.debug("MQTT Publisher loop started", host=self.cfg.host, port=self.cfg.port)
         except Exception as e:
             logger.error("Failed to connect to broker", host=self.cfg.host, port=self.cfg.port, error=str(e))
-            raise OSError(f"Connection Failure to {self.cfg.host}:{self.cfg.port} as {self.cfg.user} -- {e}") from e
+            err = OSError(f"Connection Failure to {self.cfg.host}:{self.cfg.port} as {self.cfg.user} -- {e}")
+            err.add_note("Check mqtt.host, mqtt.port, mqtt.user, mqtt.password and mqtt.tls_mode")
+            raise err from e
 
     def stop(self) -> None:
         self.stopping.set()
@@ -272,7 +274,8 @@ class MqttPublisher:
                 f"Cleaned - discovered:{results['discovered']}, matched:{results['matched']}, cleaned:{results['cleaned']}, "
                 f"ignored:{results['ignored']}"
             )
-        except Exception:
+        except Exception as e:
+            e.add_note(f"Topic filters: {', '.join(filters)}")
             logger.exception("Cleaning topics of stale entries failed")
         finally:
             for topic_filter in filters:
@@ -466,7 +469,8 @@ class MqttPublisher:
                 if in_progress_key in self.commands_in_progress:
                     self.commands_in_progress.discard(in_progress_key)
             logger.info("Execution ended")
-        except Exception:
+        except Exception as e:
+            e.add_note(f"Command {command} for {comp_name} ({provider.source_type}), trigger {trigger}")
             logger.exception("Execution failed")
 
     def local_message(self, discovery: Discovery, command: str) -> None:
