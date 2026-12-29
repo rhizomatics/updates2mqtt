@@ -9,7 +9,7 @@ from pytest_httpx import HTTPXMock
 
 from tests.lib_test import docker_config
 from tests.oci.fake_registry import REGISTRY, FakeRegistry
-from updates2mqtt.config import MetadataSourceConfig, RegistryConfig
+from updates2mqtt.config import MetadataSourceConfig, PinnedReleases, RegistryConfig
 from updates2mqtt.helpers import Throttler
 from updates2mqtt.integrations.docker_enrich import (
     HOTIO_SITE_TREE_URL,
@@ -20,6 +20,8 @@ from updates2mqtt.integrations.docker_enrich import (
     HotioPackageEnricher,
     cherrypick_annotations,
 )
+from updates2mqtt.oci import AuthenticationError, RateLimitedError, TransportError
+from updates2mqtt.oci.errors import DigestMismatchError, NotFoundError, RegistryError
 
 
 def test_condense_digest_tolerates_garbage() -> None:
@@ -113,3 +115,46 @@ def test_docker_client_lookup_gives_up_on_client_error() -> None:
     uut = DockerClientVersionLookup(client, Throttler(), RegistryConfig())
     result = uut.lookup(DockerImageInfo("nginx:latest"), retries=3)
     assert result.error is not None
+
+
+@pytest.mark.parametrize(
+    ("error", "unreachable"),
+    [
+        (TransportError("connection refused"), True),
+        (RegistryError("bad gateway", 502), True),
+        (RegistryError("bad request", 400), False),
+        (NotFoundError("no such tag", 404), False),
+        (AuthenticationError("denied", 401), False),
+        (DigestMismatchError("tampered"), False),
+    ],
+    ids=lambda v: type(v).__name__ if isinstance(v, Exception) else None,
+)
+def test_known_release_is_kept_only_if_registry_gives_no_answer(error: Exception, unreachable: bool) -> None:
+    uut = ContainerDistributionAPIVersionLookup(Throttler(), RegistryConfig(), transport=Mock())
+    uut.client = Mock()
+    uut.client.resolve.side_effect = error
+    uut.client.list_tags.side_effect = error
+    local = DockerImageInfo("ghcr.io/vendor/app:1.2.3")
+    known = DockerImageInfo("ghcr.io/vendor/app:1.2.4")
+
+    result = uut.lookup(local)
+    assert result.error == str(error)
+    assert result.unchecked is unreachable
+    assert uut.newer_release(local, PinnedReleases.PATCH, known=known) is (known if unreachable else None)
+
+    # the tags may be answered from the cache, and then the release not found
+    uut.client.list_tags.side_effect = None
+    uut.client.list_tags.return_value = ["1.2.3", "1.2.4"]
+    assert uut.newer_release(local, PinnedReleases.PATCH, known=known) is (known if unreachable else None)
+
+
+def test_known_release_is_kept_while_rate_limited() -> None:
+    uut = ContainerDistributionAPIVersionLookup(Throttler(), RegistryConfig(), transport=Mock())
+    uut.client = Mock()
+    uut.client.list_tags.side_effect = RateLimitedError("slow down", retry_after=60)
+    known = DockerImageInfo("ghcr.io/vendor/app:1.2.4")
+    for _ in ("limited", "still waiting"):
+        assert (
+            uut.newer_release(DockerImageInfo("ghcr.io/vendor/app:1.2.3"), PinnedReleases.PATCH, known=known) is known
+        )
+    uut.client.list_tags.assert_called_once()

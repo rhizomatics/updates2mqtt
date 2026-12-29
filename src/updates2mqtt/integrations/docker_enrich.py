@@ -39,6 +39,7 @@ from updates2mqtt.oci import (
     RateLimitedError,
     Reference,
     RegistryClient,
+    RegistryError,
     ResolvedImage,
     Transport,
     TransportError,
@@ -172,6 +173,8 @@ class DockerImageInfo(DiscoveryArtefactDetail):
         self.attributes: dict[str, Any] = attributes or {}
         self.annotations: dict[str, Any] = annotations or {}
         self.throttled: bool = False
+        # the registry couldn't be reached, or had an error of its own, so there's no telling what the tag points to
+        self.unreachable: bool = False
         # a registry image without an index, whose one platform isn't the local one
         self.platform_mismatch: bool = False
         self.origin: str | None = None
@@ -300,6 +303,11 @@ class DockerImageInfo(DiscoveryArtefactDetail):
         self.annotations = {k: v for k, v in self.annotations.items() if not k.startswith(OCI_IMAGE_LABEL_PREFIX)}
         self.custom = cherrypick_annotations(self, None)
         self.version = cast("str|None", self.custom.get("image_version"))
+
+    @property
+    def unchecked(self) -> bool:
+        """The registry gave no answer, as opposed to one that there's nothing there, or that can't be trusted"""
+        return self.throttled or self.unreachable
 
     def reuse(self) -> DockerImageInfo:
         cloned = DockerImageInfo(
@@ -763,6 +771,13 @@ class SourceReleaseEnricher:
         return detail
 
 
+def is_unreachable(e: OCIError) -> bool:
+    """No answer from the registry, rather than one that says the image isn't there, or isn't allowed"""
+    if isinstance(e, RegistryError):
+        return e.status_code is not None and e.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+    return isinstance(e, TransportError)
+
+
 class VersionLookup:
     def __init__(self) -> None:
         self.log: Any = structlog.get_logger().bind(integration="docker", tool="version_lookup")
@@ -930,6 +945,7 @@ class ContainerDistributionAPIVersionLookup(VersionLookup):
         except OCIError as e:
             self.log.warning("Failed to fetch %s from registry: %s", local_image_info.ref, e)
             result.error = str(e)
+            result.unreachable = is_unreachable(e)
             return result
 
         top: Manifest | None = image.top
@@ -977,33 +993,36 @@ class ContainerDistributionAPIVersionLookup(VersionLookup):
         level: PinnedReleases,
         token: str | None = None,
         minimal: bool = False,
+        known: DockerImageInfo | None = None,
     ) -> DockerImageInfo | None:
         """The newest release after the version the image is pinned to, from the registry's tags, see issue #229
 
-        Only a tag with an image for the local platform counts, so a release still being built is passed over
+        If the registry can't be asked, that's still `known`, the one found last time. Only a tag with an image for the local platform counts, so a release still being built is passed over
         """
         current: VersionTag | None = local_image_info.pinned_version
         index_name: str | None = local_image_info.index_name
         if current is None or level == PinnedReleases.OFF or not local_image_info.name or not index_name:
             return None
         if self.throttler.check_throttle(index_name):
-            return None
+            return known
         try:
             tags: list[str] = self.client.list_tags(
                 Reference(registry=index_name, repository=local_image_info.name), page_size=TAG_PAGE_SIZE, token=token
             )
         except RateLimitedError as e:
             self.throttle(index_name, e)
-            return None
+            return known
         except (OCIError, InvalidReferenceError) as e:
             self.log.warning("Unable to list tags of %s for newer releases: %s", local_image_info.ref, e)
-            return None
+            return known if is_unreachable(e) else None
         candidate: VersionTag | None = newer_release(current, tags, level)
         if candidate is None:
             self.log.debug("No newer %s release than %s for %s", level, current.tag, local_image_info.ref)
             return None
         result: DockerImageInfo = self.lookup(local_image_info, token=token, minimal=minimal, tag=candidate.tag)
-        if result.throttled or result.error or result.image_digest is None or result.platform_mismatch:
+        if result.unchecked:
+            return known
+        if result.error or result.image_digest is None or result.platform_mismatch:
             self.log.debug("Newer release %s of %s not usable on this platform", candidate.tag, local_image_info.ref)
             return None
         # release notes are found by version, and most images have no version label
@@ -1122,6 +1141,7 @@ class DockerClientVersionLookup(VersionLookup):
                     result.attributes = reg_data.attrs
                     result.annotations = reg_data.attrs.get("Config", {}).get("Labels") or {}
                     result.error = None
+                    result.unreachable = False
 
             except docker.errors.APIError as e:
                 if e.status_code == HTTPStatus.TOO_MANY_REQUESTS:
@@ -1135,6 +1155,8 @@ class DockerClientVersionLookup(VersionLookup):
                     result.throttled = True
                     return result
                 result.error = str(e)
+                # the daemon passes on a registry it can't reach as a server error of its own
+                result.unreachable = e.is_server_error()
                 retries_left -= 1
                 if retries_left == 0 or e.is_client_error():
                     self.log.warning("Failed to fetch registry data: [%s] %s", e.errno, e.explanation)

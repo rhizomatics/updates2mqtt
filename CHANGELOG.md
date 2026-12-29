@@ -9,6 +9,8 @@
 ## 🐞 Bug Fixes
 - Updates2MQTT no longer stops, and restarts over and over without checking anything, when the image of a running container has been removed, such as by `docker compose build` without an `up` after it, or `docker rmi -f`. That container is skipped with a warning until it's recreated, and the rest are checked as usual
 - A container removed just as a scan starts no longer stops Updates2MQTT
+- Containers that have been removed now go from MQTT and Home Assistant after the next scan, rather than staying until Updates2MQTT restarts. One that's only stopped stays
+- An update that's been found is no longer withdrawn while its registry can't be reached, has a server error or is rate limiting. *Auto* updates wait until the registry answers again
 - Containers with a dot in their name, such as `my.app`, now show up in Home Assistant, as does every container on a node whose name has a dot, a space or other punctuation.
   -  Home Assistant ignored their [discovery config topic](https://updates2mqtt.rhizomatics.org.uk/developer/interface_reference/#discovery-config-topic), so it's changed for these names only, and the old one is removed after the first scan. Entities that already work keep the same topics and ids
 - Topics for a node with brackets or other punctuation in its name, such as `nas (1)`, are no longer removed after each scan

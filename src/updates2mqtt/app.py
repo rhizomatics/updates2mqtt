@@ -255,6 +255,8 @@ class App:
             ):
                 # logged as info by the provider, once for each new image
                 dlog.debug("Auto update held", **discovery.hold.as_dict())
+            elif discovery.update_policy == UpdatePolicy.AUTO and discovery.unchecked:
+                dlog.debug("Auto update waiting for the registry to be available")
             elif (
                 discovery.update_policy == UpdatePolicy.AUTO
                 and discovery.can_update

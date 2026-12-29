@@ -56,6 +56,9 @@ anywhere in the name, so `^` anchors them to the start, and there are none by de
 For a one-off container, set the `updates2mqtt.ignore: true` label or `UPD2MQTT_IGNORE=true` env var on it instead.
 To keep a container on MQTT but out of Home Assistant, use `image_ref_select`.
 
+From v1.23.1, a container that's been removed goes from MQTT and Home Assistant after the next scan. One that's only
+stopped stays.
+
 If containers that are gone still show in Home Assistant as *Unavailable*, their MQTT config has been removed
 without Home Assistant being told. Delete them in Home Assistant under *Settings → Entities*.
 

@@ -52,6 +52,10 @@ From v1.19.0:
   an *Auto* update is skipped until a scan finds one. An update asked for from Home Assistant still
   pulls the tag, with a warning in the log
 
+From v1.23.1, an update already found stays on show if the registry then can't be reached, has a server error or is
+rate limiting, until it answers again or Updates2MQTT restarts. An *Auto* update waits for that answer, and one asked
+for from Home Assistant pulls the digest found before.
+
 ## Release history
 
 Updates2MQTT records when it first saw each image digest, in `release_history.json` alongside
