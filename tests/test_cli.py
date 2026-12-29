@@ -5,9 +5,20 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from omegaconf import DictConfig, OmegaConf
+from omegaconf.errors import ValidationError
 
 from tests.oci.fake_registry import REGISTRY, FakeRegistry
-from updates2mqtt.cli import dump, dump_url, main
+from updates2mqtt.cli import (
+    CLIError,
+    dump,
+    dump_url,
+    load_config_section,
+    load_docker_config,
+    load_mqtt_config,
+    main,
+    report_settings,
+)
+from updates2mqtt.config import RegistryAPI
 from updates2mqtt.model import Discovery
 from updates2mqtt.oci import StaticCredentials
 from updates2mqtt.oci import media_types as mt
@@ -98,28 +109,36 @@ def test_dump_url_referrers(mock_print_json: Mock, fake_registry: FakeRegistry) 
 
 
 @patch("updates2mqtt.cli.print_json")
-def test_dump_url_blob_without_digest_returns_early(mock_print_json: Mock, fake_registry: FakeRegistry) -> None:
-    dump_url("blob", f"{REGISTRY}/{REPO}:latest", _conf())
+def test_dump_url_blob_without_digest_fails(mock_print_json: Mock, fake_registry: FakeRegistry) -> None:
+    with pytest.raises(CLIError, match="No digest found") as exc:
+        dump_url("blob", f"{REGISTRY}/{REPO}:latest", _conf())
+    assert any("name@sha256" in n for n in exc.value.__notes__)
     mock_print_json.assert_not_called()
     assert fake_registry.requests == []
 
 
 @patch("updates2mqtt.cli.print_json")
 def test_dump_url_unknown_type(mock_print_json: Mock, fake_registry: FakeRegistry) -> None:
-    dump_url("unknown_type", f"{REGISTRY}/{REPO}:latest", _conf())
+    with pytest.raises(CLIError, match="Unsupported registry document type") as exc:
+        dump_url("unknown_type", f"{REGISTRY}/{REPO}:latest", _conf())
+    assert any("blob, manifest, tags, referrers" in n for n in exc.value.__notes__)
     mock_print_json.assert_not_called()
     assert fake_registry.requests == []
 
 
 @patch("updates2mqtt.cli.print_json")
 def test_dump_url_invalid_ref(mock_print_json: Mock, fake_registry: FakeRegistry) -> None:
-    dump_url("tags", "Not A Ref", _conf())
+    with pytest.raises(CLIError, match="Unable to parse image reference") as exc:
+        dump_url("tags", "Not A Ref", _conf())
+    assert any("registry/repository:tag" in n for n in exc.value.__notes__)
     mock_print_json.assert_not_called()
 
 
 @patch("updates2mqtt.cli.print_json")
 def test_dump_url_error_response_skips_print(mock_print_json: Mock, fake_registry: FakeRegistry) -> None:
-    dump_url("manifest", f"{REGISTRY}/{REPO}:missing", _conf())
+    with pytest.raises(CLIError, match="404") as exc:
+        dump_url("manifest", f"{REGISTRY}/{REPO}:missing", _conf())
+    assert any("manifest=" in n for n in exc.value.__notes__)
     mock_print_json.assert_not_called()
 
 
@@ -180,21 +199,19 @@ async def test_dump_json_single_container_none_result(mock_dp: Mock) -> None:
     mock_scanner.rescan = AsyncMock(return_value=None)
     mock_dp.return_value = mock_scanner
 
-    # Should not raise when rescan returns None
     with patch("updates2mqtt.cli.print_json") as mock_pj:
-        await dump("json", _conf(container="missing"))
-        data = json.loads(mock_pj.call_args[0][0])
-        assert data == []
+        with pytest.raises(CLIError, match="No discovery for container missing"):
+            await dump("json", _conf(container="missing"))
+        mock_pj.assert_not_called()
 
 
 @pytest.mark.asyncio
 @patch("updates2mqtt.cli.docker_provider")
-async def test_dump_unknown_format_logs_warning(mock_dp: Mock) -> None:
-    _, disc = _make_discovery()
-    mock_dp.return_value = _make_scanner(disc)
-
-    # Should not raise — just logs a warning
-    await dump("xml", _conf())
+async def test_dump_unknown_format_fails(mock_dp: Mock) -> None:
+    with pytest.raises(CLIError, match="Unsupported dump format") as exc:
+        await dump("xml", _conf())
+    assert any("csv, json" in n for n in exc.value.__notes__)
+    mock_dp.assert_not_called()
 
 
 # === main dispatching ===
@@ -278,7 +295,9 @@ def test_main_default_no_discovery_result(mock_oc: Mock, mock_dp: Mock) -> None:
     mock_scanner.rescan = AsyncMock(return_value=None)
     mock_dp.return_value = mock_scanner
 
-    main()  # should not raise when rescan returns None
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 1
 
 
 @patch("updates2mqtt.cli.docker_provider")
@@ -547,3 +566,112 @@ def test_check_mqtt_refused_command_topic(mock_pub_cls: Mock, monkeypatch: pytes
     assert check_mqtt(_conf(config=str(conf_file))) is False
     mock_pub_cls.return_value.check_subscription.assert_called_once_with("updates2mqtt/dockernuc/docker")
     mock_pub_cls.return_value.stop.assert_called_once()
+
+
+# === fault barriers and input validation ===
+
+
+@patch("updates2mqtt.cli.log")
+@patch("updates2mqtt.cli.OmegaConf")
+def test_main_invalid_api_reports_valid_values(mock_oc: Mock, mock_log: Mock) -> None:
+    mock_oc.from_cli.return_value = OmegaConf.create({"dump": "json", "api": "bogus"})
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 1
+    logged = " ".join(str(c) for c in mock_log.mock_calls)
+    assert "Invalid api value 'bogus'" in logged
+    assert "OCI_V2, OCI_V2_MINIMAL, DOCKER_CLIENT, DISABLED" in logged
+
+
+@patch("updates2mqtt.cli.log")
+@patch("updates2mqtt.cli.OmegaConf")
+def test_main_rejects_only_unrecognised_cli_keys(mock_oc: Mock, mock_log: Mock) -> None:
+    mock_oc.from_cli.return_value = OmegaConf.create({"unknown_arg": "frigate"})
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 1
+    assert any("unknown_arg" in str(c) for c in mock_log.warning.call_args_list)
+    assert any("Supported arguments:" in str(c) for c in mock_log.error.call_args_list)
+
+
+@patch("updates2mqtt.cli.log")
+@patch("updates2mqtt.cli.OmegaConf")
+def test_main_warns_on_unrecognised_key_alongside_command(mock_oc: Mock, mock_log: Mock) -> None:
+    mock_oc.from_cli.return_value = OmegaConf.create({"help": True, "unknown_arg": "frigate"})
+
+    main()
+
+    assert any("unknown_arg" in str(c) for c in mock_log.warning.call_args_list)
+    assert not mock_log.error.called
+
+
+@patch("updates2mqtt.cli.run_command")
+@patch("updates2mqtt.cli.OmegaConf")
+def test_main_adds_command_note_to_unexpected_error(mock_oc: Mock, mock_run: Mock) -> None:
+    mock_oc.from_cli.return_value = OmegaConf.create(
+        {"mqtt": "check", "config": "/tmp/opencode/cfg.yaml", "github_token": "s3cret"}
+    )
+    mock_run.side_effect = RuntimeError("boom")
+
+    with pytest.raises(RuntimeError) as exc:
+        main()
+
+    assert any("u2m-cli command: mqtt, config=/tmp/opencode/cfg.yaml" in n for n in exc.value.__notes__)
+    assert not any("s3cret" in n for n in exc.value.__notes__)
+
+
+@patch("updates2mqtt.cli.OmegaConf")
+def test_main_bad_cli_syntax_has_note(mock_oc: Mock) -> None:
+    mock_oc.from_cli.side_effect = ValueError("bad dotlist")
+
+    with pytest.raises(ValueError) as exc:
+        main()
+
+    assert any("key=value arguments" in n for n in exc.value.__notes__)
+
+
+def test_load_config_section_bad_yaml_has_file_note(tmp_path: Any) -> None:
+    conf_file = tmp_path / "bad.yaml"
+    conf_file.write_text("mqtt:\n  user: [unclosed\n")
+
+    with pytest.raises(Exception) as exc:
+        load_config_section(conf_file, "mqtt")
+
+    assert any(str(conf_file) in n for n in exc.value.__notes__)
+
+
+def test_load_mqtt_config_bad_type_has_file_note(tmp_path: Any) -> None:
+    conf_file = tmp_path / "config.yaml"
+    conf_file.write_text("mqtt:\n  port: not_an_int\n")
+
+    with pytest.raises(ValidationError) as exc:
+        load_mqtt_config(conf_file)
+
+    assert any(str(conf_file) in n for n in exc.value.__notes__)
+    assert any("MQTT_*" in n for n in exc.value.__notes__)
+
+
+def test_load_docker_config_bad_type_has_file_note(tmp_path: Any) -> None:
+    conf_file = tmp_path / "config.yaml"
+    conf_file.write_text("docker:\n  cooldown: [1, 2]\n")
+
+    with pytest.raises(ValidationError) as exc:
+        load_docker_config(conf_file)
+
+    assert any(str(conf_file) in n for n in exc.value.__notes__)
+
+
+@patch("updates2mqtt.cli.log")
+def test_report_settings_invalid_cert_reqs(mock_log: Mock) -> None:
+    assert report_settings(OmegaConf.create({"cert_reqs": 99})) is False
+    assert any("not a valid ssl.VerifyMode value" in str(c) for c in mock_log.error.call_args_list)
+
+
+def test_case_insensitive_enum_invalid_value_has_note() -> None:
+    with pytest.raises(KeyError) as exc:
+        RegistryAPI["bogus"]
+
+    assert any("OCI_V2" in n and "DISABLED" in n for n in exc.value.__notes__)

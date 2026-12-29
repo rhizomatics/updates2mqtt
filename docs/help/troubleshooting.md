@@ -282,6 +282,10 @@ Use the *container* hash, or a container name if one has been given ( easy to fi
 
 There's no need to install Updates2MQTT to use the manifest and blob fetching ability. 
 
+Every `u2m-cli` command exits with status 0 on success and 1 on failure: invalid `key=value` arguments, unreadable
+or invalid config, a failed registry lookup, or a container with no discovery all report the reason (and any hints for
+fixing it) and exit 1. Unrecognised arguments are warned about.
+
 ```bash
 uvx --from updates2mqtt u2m-cli manifest=ghcr.io/blakeblackshear/frigate:stable
 ```
