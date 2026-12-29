@@ -1,9 +1,10 @@
+import itertools
 import time
 from collections.abc import Generator
 from pathlib import Path
 from threading import Event
 from typing import cast
-from unittest.mock import ANY, Mock, patch
+from unittest.mock import ANY, Mock, PropertyMock, patch
 
 import docker.errors
 import pytest
@@ -1698,3 +1699,49 @@ def test_case_newer_release_tag_not_looked_for_unless_opted_in(mock_docker_clien
     )
     tag_lookup.assert_not_called()
     assert result.update_kind == UpdateKind.NONE
+
+
+@pytest.mark.parametrize("found_first", [0, 1, 3], ids=["already gone", "gone in customizing", "gone in analysis"])
+async def test_scan_carries_on_past_a_container_whose_image_is_gone(
+    mock_docker_client: DockerClient, found_first: int
+) -> None:
+    """Docker looks the image up each time it's asked for, and it can go at any point, e.g. on `docker compose build`"""
+    gone = docker.errors.ImageNotFound("No such image")
+    rebuilt = build_mock_container("local/rebuilt", name="rebuilt")
+    type(rebuilt).image = PropertyMock(  # type: ignore[method-assign]
+        side_effect=itertools.chain([rebuilt.image] * found_first, itertools.repeat(gone))
+    )
+    mock_docker_client.containers.list.return_value.insert(0, rebuilt)  # type: ignore[attr-defined]
+    others = len(mock_docker_client.containers.list.return_value) - 1  # type: ignore[attr-defined]
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(
+            docker_config(discover_metadata={}, registry=RegistryConfig(api=RegistryAPI.DISABLED)), NodeConfig()
+        )
+        results = [d async for d in uut.scan("test", shuffle=False)]
+    assert len(results) == others
+    assert "rebuilt" not in uut.discoveries
+
+
+async def test_container_whose_image_is_gone_keeps_its_last_result(mock_docker_client: DockerClient) -> None:
+    container = build_mock_container("vendor/app:1.0", name="app")
+    mock_docker_client.containers.list.return_value = [container]  # type: ignore[attr-defined]
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(
+            docker_config(discover_metadata={}, registry=RegistryConfig(api=RegistryAPI.DISABLED)), NodeConfig()
+        )
+        assert [d.name async for d in uut.scan("first")] == ["app"]
+        gone = docker.errors.ImageNotFound("No such image")
+        type(container).image = PropertyMock(side_effect=gone)  # type: ignore[method-assign]
+        assert [d async for d in uut.scan("second")] == []
+    # so its topics aren't cleaned away
+    assert "app" in uut.discoveries
+
+
+async def test_scan_ignores_containers_removed_as_they_are_listed(mock_docker_client: DockerClient) -> None:
+    with patch("docker.from_env", return_value=mock_docker_client):
+        uut = mut.DockerProvider(
+            docker_config(discover_metadata={}, registry=RegistryConfig(api=RegistryAPI.DISABLED)), NodeConfig()
+        )
+        _ = [d async for d in uut.scan("test")]
+    # otherwise the Docker library raises NotFound for the whole list
+    assert mock_docker_client.containers.list.call_args.kwargs == {"ignore_removed": True}  # type: ignore[attr-defined]
