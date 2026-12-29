@@ -1304,6 +1304,15 @@ class DockerProvider(ReleaseProvider):
             return None
 
         image_ref: str | None = (c.attrs.get("Config") or {}).get("Image")
+        try:
+            _ = c.image  # looked up in Docker each time
+        except docker.errors.ImageNotFound:
+            # without it, there's no telling which labels and env vars came from the image, so can't be trusted
+            logger.warning(
+                "Container skipped, as its image has been removed or rebuilt. Recreate the container to check it again",
+                image=image_ref,
+            )
+            return None
         customization: ContainerCustomization = ContainerCustomization(
             c, trust_image=is_trusted_image(image_ref, self.trusted_images)
         )
@@ -1317,9 +1326,9 @@ class DockerProvider(ReleaseProvider):
 
         local_info: DockerImageInfo
         service_info: DockerServiceDetails
-        local_info, service_info = self.local_info_builder.build_image_info(c)
 
         try:
+            local_info, service_info = self.local_info_builder.build_image_info(c)
             service_info.git_repo_path = customization.git_repo_path
             if (
                 service_info.git_repo_path
@@ -1621,7 +1630,7 @@ class DockerProvider(ReleaseProvider):
             logger.info("Skipping scan, Docker unavailable", diagnosis=self.diagnosis)
             return
         try:
-            targets: list[Container] = await asyncio.to_thread(self.client.containers.list)
+            targets: list[Container] = await asyncio.to_thread(self.client.containers.list, ignore_removed=True)
         except docker.errors.APIError:
             raise
         except (docker.errors.DockerException, OSError) as e:
