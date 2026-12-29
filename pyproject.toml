@@ -104,7 +104,7 @@ module-root = "src"
 module-name = "updates2mqtt"
 
 [tool.bandit]
-exclude_dirs = ["tests", "docgen"]  # docgen: commit-time tooling, not shipped
+exclude_dirs = ["tests", "e2e", "docgen"]  # docgen: commit-time tooling, not shipped
 skips=["B404", #import subprocess
 ]
 

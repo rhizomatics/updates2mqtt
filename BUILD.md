@@ -54,6 +54,22 @@ it are kept in the `u2m-test-dind-cache` volume, which makes later runs faster.
 The integration fixtures set `DOCKER_CONFIG` for the whole session, so unit tests that read Docker client settings
 from the environment must clear them first.
 
+### End-to-end Check
+
+[e2e/](e2e/) runs the image as the docs say, by the quick start and by compose, against a real broker, registry and Docker:
+containers added, removed and updated, a broker and a registry that go away, wrong settings, and updating itself.
+
+```bash
+e2e/run.sh                  # an image built from this checkout
+VERSION=1.23.0 e2e/run.sh   # a published release
+```
+
+It uses the local Docker engine directly, and leaves its containers behind, so run it on a throwaway machine.
+
+It runs on pull requests that change the code, and by hand for a published release from **Actions → End-to-end check**. It
+only reports: a failure doesn't block a merge or a release. When behaviour is changed on purpose, change the check in the
+same pull request. What it expects comes from the docs, not from what the code happens to do.
+
 ## Release
 
 ```bash
