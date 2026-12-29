@@ -1,5 +1,6 @@
 # python
 import asyncio
+import json
 import logging
 import os
 import re
@@ -9,7 +10,7 @@ import sys
 import time
 from collections.abc import AsyncGenerator
 from pathlib import Path
-from unittest.mock import ANY, Mock, PropertyMock, call, patch
+from unittest.mock import ANY, AsyncMock, Mock, PropertyMock, call, patch
 
 import pytest
 
@@ -390,6 +391,48 @@ def test_app_json_logging_when_not_a_terminal(
         assert any(isinstance(p, structlog.processors.JSONRenderer) for p in processors)
     finally:
         structlog.reset_defaults()
+
+
+def test_json_env_var_applies_from_the_first_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path, mock_publisher_class: type
+) -> None:
+    import structlog
+
+    # new loggers, as other tests leave these ones cached with their own settings
+    monkeypatch.setattr("updates2mqtt.app.log", structlog.get_logger())
+    monkeypatch.setattr("updates2mqtt.config.log", structlog.get_logger())
+    monkeypatch.setenv("U2M_LOG_JSON", "true")
+    monkeypatch.setenv("MQTT_USER", "u")
+    monkeypatch.setenv("MQTT_PASS", "p")
+    monkeypatch.setenv("UPDATES2MQTT_TYPO", "1")  # warned of while the config is read
+    config = tmp_path / "config.yaml"
+    config.write_text("docker: {enabled: false}")
+    monkeypatch.setattr("updates2mqtt.app.CONF_FILE", config)
+    monkeypatch.setattr("updates2mqtt.app.MqttPublisher", mock_publisher_class)
+    monkeypatch.setattr("updates2mqtt.app.App.main_loop", AsyncMock(return_value=0))
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: False)
+    try:
+        with pytest.raises(SystemExit):
+            run()
+        lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+        assert lines[0]["event"].startswith("Starting updates2mqtt")
+        assert any(line.get("env_var") == "UPDATES2MQTT_TYPO" for line in lines)
+        assert lines[-1]["event"] == "App configured"
+    finally:
+        structlog.reset_defaults()
+
+
+def test_wrong_json_env_var_is_reported_when_the_config_is_loaded(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from omegaconf.errors import OmegaConfBaseException
+
+    monkeypatch.setenv("U2M_LOG_JSON", "perhaps")
+    monkeypatch.setenv("MQTT_USER", "u")
+    monkeypatch.setenv("MQTT_PASS", "p")
+    monkeypatch.setattr("updates2mqtt.app.CONF_FILE", tmp_path / "config.yaml")
+    with pytest.raises(OmegaConfBaseException, match="perhaps"):
+        run()
 
 
 @pytest.mark.parametrize(("json_log", "tty"), [(True, False), (False, False), (False, True)])
