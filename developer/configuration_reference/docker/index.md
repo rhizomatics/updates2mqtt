@@ -49,9 +49,7 @@ Directories that local build git repos have to be inside, e.g. `["/home/containe
 ### trust_image_settings
 
 ```python
-trust_image_settings: list[str] = field(
-    default_factory=list
-)
+trust_image_settings: list[str] = field(default_factory=list)
 ```
 
 Images trusted to supply any setting through their own labels or env, e.g. ones you build yourself. Plain image refs only, as written in the compose file, with or without a tag, e.g. `["ghcr.io/me/myapp"]`. Wildcards and patterns are refused
@@ -59,9 +57,7 @@ Images trusted to supply any setting through their own labels or env, e.g. ones 
 ### remove_old_image
 
 ```python
-remove_old_image: bool = (
-    "${oc.env:U2M_REMOVE_OLD_IMAGE,false}"
-)
+remove_old_image: bool = '${oc.env:U2M_REMOVE_OLD_IMAGE,false}'
 ```
 
 Remove the previous image once a container has run the new one for as long as its cooldown, so an update can be rolled back, or straight away if it has none, from `U2M_REMOVE_OLD_IMAGE`
@@ -77,9 +73,7 @@ compose_version: str = 'v2'
 ### max_concurrent_updates
 
 ```python
-max_concurrent_updates: int = (
-    "${oc.env:U2M_MAX_CONCURRENT_UPDATES,3}"
-)
+max_concurrent_updates: int = '${oc.env:U2M_MAX_CONCURRENT_UPDATES,3}'
 ```
 
 Updates run in parallel up to this limit, further ones queue for a free slot, from `U2M_MAX_CONCURRENT_UPDATES`
@@ -87,7 +81,7 @@ Updates run in parallel up to this limit, further ones queue for a free slot, fr
 ### default_entity_picture_url
 
 ```python
-default_entity_picture_url: str = "https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png"
+default_entity_picture_url: str = 'https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png'
 ```
 
 Picture for update entities with no package logo
@@ -103,14 +97,7 @@ Icon to show when browsing entities in Home Assistant
 ### discover_metadata
 
 ```python
-discover_metadata: dict[str, MetadataSourceConfig] = field(
-    default_factory=lambda: {
-        "linuxserver.io": MetadataSourceConfig(
-            enabled=True
-        ),
-        "hotio.dev": MetadataSourceConfig(enabled=True),
-    }
-)
+discover_metadata: dict[str, MetadataSourceConfig] = field(default_factory=lambda: {'linuxserver.io': MetadataSourceConfig(enabled=True), 'hotio.dev': MetadataSourceConfig(enabled=True)})
 ```
 
 Online catalogues of image metadata, keyed by name
@@ -118,9 +105,7 @@ Online catalogues of image metadata, keyed by name
 ### registry
 
 ```python
-registry: RegistryConfig = field(
-    default_factory=lambda: RegistryConfig()
-)
+registry: RegistryConfig = field(default_factory=lambda: RegistryConfig())
 ```
 
 Registry client and caching
@@ -136,9 +121,7 @@ Seconds to back off a registry API after it throttles
 ### image_ref_select
 
 ```python
-image_ref_select: Selector = field(
-    default_factory=lambda: Selector()
-)
+image_ref_select: Selector = field(default_factory=lambda: Selector())
 ```
 
 Image refs to publish
@@ -146,9 +129,7 @@ Image refs to publish
 ### version_select
 
 ```python
-version_select: Selector = field(
-    default_factory=lambda: Selector()
-)
+version_select: Selector = field(default_factory=lambda: Selector())
 ```
 
 Latest versions to publish
@@ -164,9 +145,7 @@ Default version policy for all containers
 ### registry_select
 
 ```python
-registry_select: Selector = field(
-    default_factory=lambda: Selector()
-)
+registry_select: Selector = field(default_factory=lambda: Selector())
 ```
 
 Registries, by index name, to look up latest versions in
@@ -174,9 +153,7 @@ Registries, by index name, to look up latest versions in
 ### container_select
 
 ```python
-container_select: Selector = field(
-    default_factory=lambda: Selector()
-)
+container_select: Selector = field(default_factory=lambda: Selector())
 ```
 
 Container names to ignore completely, e.g. exclude `["^lab_", "^beta_"]`, as regular expressions
@@ -184,9 +161,7 @@ Container names to ignore completely, e.g. exclude `["^lab_", "^beta_"]`, as reg
 ### portainer
 
 ```python
-portainer: PortainerConfig = field(
-    default_factory=lambda: PortainerConfig()
-)
+portainer: PortainerConfig = field(default_factory=lambda: PortainerConfig())
 ```
 
 Portainer API access, for stacks managed by Portainer
@@ -210,9 +185,7 @@ Don’t offer updates in Home Assistant for containers on the `Passive` policy u
 ### check_signatures
 
 ```python
-check_signatures: bool = (
-    "${oc.env:U2M_CHECK_SIGNATURES,false}"
-)
+check_signatures: bool = '${oc.env:U2M_CHECK_SIGNATURES,false}'
 ```
 
 Look for Sigstore signatures of installed and new images in their registry, report who signed them, and warn if that changes, see RFC 0002. Nothing is held back by it. Outside of Docker, needs `updates2mqtt[signatures]`. From `U2M_CHECK_SIGNATURES`

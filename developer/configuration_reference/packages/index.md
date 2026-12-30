@@ -9,9 +9,7 @@ Metadata for a package, an entry in `packages`, or in the built-in common packag
 ### docker
 
 ```python
-docker: DockerPackageUpdateInfo | None = field(
-    default_factory=DockerPackageUpdateInfo
-)
+docker: DockerPackageUpdateInfo | None = field(default_factory=DockerPackageUpdateInfo)
 ```
 
 Images that belong to this package
@@ -69,9 +67,7 @@ Built-in package metadata, the format of `common_packages.yaml`
 ### common_packages
 
 ```python
-common_packages: dict[str, PackageUpdateInfo] = field(
-    default_factory=dict
-)
+common_packages: dict[str, PackageUpdateInfo] = field(default_factory=dict)
 ```
 
 Package metadata, keyed by package name

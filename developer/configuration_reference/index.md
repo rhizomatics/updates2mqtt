@@ -37,9 +37,7 @@ MQTT broker connection
 ### homeassistant
 
 ```python
-homeassistant: HomeAssistantConfig = field(
-    default_factory=HomeAssistantConfig
-)
+homeassistant: HomeAssistantConfig = field(default_factory=HomeAssistantConfig)
 ```
 
 Home Assistant integration
@@ -87,9 +85,7 @@ Seconds between scans
 ### packages
 
 ```python
-packages: dict[str, PackageUpdateInfo] = field(
-    default_factory=dict
-)
+packages: dict[str, PackageUpdateInfo] = field(default_factory=dict)
 ```
 
 Package metadata, keyed by package name, adding to or overriding the common packages
@@ -103,12 +99,7 @@ This Updates2MQTT instance, the `node` block
 ### name
 
 ```python
-name: str = field(
-    default_factory=lambda: os.getenv(
-        "NODE_NAME",
-        os.uname().nodename.replace(".local", ""),
-    )
-)
+name: str = field(default_factory=lambda: os.getenv('NODE_NAME', os.uname().nodename.replace('.local', '')))
 ```
 
 Unique name for this instance, used in topics and entity ids, from `NODE_NAME` or the host name
@@ -124,9 +115,7 @@ Path to the git executable, used for local builds
 ### healthcheck
 
 ```python
-healthcheck: HealthCheckConfig = field(
-    default_factory=HealthCheckConfig
-)
+healthcheck: HealthCheckConfig = field(default_factory=HealthCheckConfig)
 ```
 
 Heartbeat settings
@@ -154,7 +143,7 @@ Interval in seconds to publish heartbeat message, 0 to disable
 ### topic_template
 
 ```python
-topic_template: str = "healthcheck/{node_name}/updates2mqtt"
+topic_template: str = 'healthcheck/{node_name}/updates2mqtt'
 ```
 
 Heartbeat topic, with `{node_name}` replaced by the node name
@@ -162,11 +151,7 @@ Heartbeat topic, with `{node_name}` replaced by the node name
 ### heartbeat_file
 
 ```python
-heartbeat_file: str = field(
-    default_factory=lambda: (
-        f"${{oc.env:U2M_HEARTBEAT_FILE,{default_heartbeat_file()}}}"
-    )
-)
+heartbeat_file: str = field(default_factory=lambda: f'${{oc.env:U2M_HEARTBEAT_FILE,{default_heartbeat_file()}}}')
 ```
 
 Local file for the container healthcheck, holding when the app last ran its heartbeat, and when the broker last acknowledged one, so no separate MQTT connection is needed to check it; empty to not write one. `U2M_HEARTBEAT_FILE` sets it for both the app and `healthcheck.sh`, which can’t read this config file
@@ -180,9 +165,7 @@ Logging, the `log` block
 ### level
 
 ```python
-level: LogLevel = (
-    "${oc.decode:${oc.env:U2M_LOG_LEVEL,INFO}}"
-)
+level: LogLevel = '${oc.decode:${oc.env:U2M_LOG_LEVEL,INFO}}'
 ```
 
 Log level, from `U2M_LOG_LEVEL`

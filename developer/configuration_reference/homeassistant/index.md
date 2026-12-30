@@ -9,9 +9,7 @@ Home Assistant integration, the `homeassistant` block
 ### discovery
 
 ```python
-discovery: HomeAssistantDiscoveryConfig = field(
-    default_factory=HomeAssistantDiscoveryConfig
-)
+discovery: HomeAssistantDiscoveryConfig = field(default_factory=HomeAssistantDiscoveryConfig)
 ```
 
 MQTT discovery settings

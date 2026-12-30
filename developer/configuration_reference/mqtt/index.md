@@ -113,9 +113,7 @@ Client private key file for mutual TLS, from `MQTT_CLIENT_KEY`
 ### client_key_password
 
 ```python
-client_key_password: str | None = (
-    "${oc.env:MQTT_CLIENT_KEY_PASS,''}"
-)
+client_key_password: str | None = "${oc.env:MQTT_CLIENT_KEY_PASS,''}"
 ```
 
 Password for the client private key, from `MQTT_CLIENT_KEY_PASS`
@@ -123,9 +121,7 @@ Password for the client private key, from `MQTT_CLIENT_KEY_PASS`
 ### cert_reqs
 
 ```python
-cert_reqs: VerifyMode = (
-    "${oc.env:MQTT_CERT_REQUIRED,CERT_REQUIRED}"
-)
+cert_reqs: VerifyMode = '${oc.env:MQTT_CERT_REQUIRED,CERT_REQUIRED}'
 ```
 
 Broker certificate verification, `CERT_REQUIRED`, `CERT_OPTIONAL` or `CERT_NONE`, from `MQTT_CERT_REQUIRED`
