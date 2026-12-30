@@ -59,7 +59,7 @@ signatures = ["sigstore>=4.6.0,<5"]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.16.0",
+    # ruff, ty, codespell and prek come from mise.toml, not here
     "pytest>=9.0.0",
     "pytest-mock>=3.15.0",
     "pytest-asyncio>=1.2.0",
@@ -74,7 +74,6 @@ dev = [
     "deptry",
     "sigstore>=4.6.0,<5", # the signatures extra, so type checks and tests have it after a plain `uv sync`
     "genbadge[all]",
-    "codespell",
     "mypy",
     "types-docker>=7.2.0.20260827,<8.0.0.0",
     "types-pyyaml>=6.0.12.20260906,<7.0.0.0"

@@ -29,55 +29,52 @@ repos:
         name: Check shell scripts are executable
   - repo: local
     hooks:
-      # isolate from ~/.config/uv/uv.toml so user settings don't leak into uv.lock and break CI --locked
+      # uv from mise.toml, as for ruff and ty below; isolated from ~/.config/uv/uv.toml so user settings don't
+      # leak into uv.lock and break CI --locked
       - id: uv-lock
         name: uv-lock
         entry: env XDG_CONFIG_HOME=/nonexistent uv lock
-        language: python
-        additional_dependencies: ["uv==0.13.1"]
+        language: system
         files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
         pass_filenames: false
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.8
+  # ruff, ty and codespell from mise.toml, and mypy and uv from the project's locks, rather than versions of
+  # their own, so they follow the same release cooldowns, and run as in CI (hq policies/project_standards.md)
+  - repo: local
     hooks:
-     # Run the linter.
       - id: ruff-check
-        args: [ --fix ]
-      # Run the formatter.
+        name: ruff check
+        entry: ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       - id: ruff-format
-  - repo: https://github.com/codespell-project/codespell
-    rev: v2.4.3
-    hooks:
+        name: ruff format
+        entry: ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       - id: codespell
-
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.5.0
-    hooks:
+        name: codespell
+        # settings in [tool.codespell] in pyproject.toml, as for CI
+        entry: codespell
+        language: system
+        types: [text]
+      # strictness comes from [tool.mypy] in pyproject.toml.
+      # The project's own environment, so mypy sees the packages in uv.lock, rather than a list of its own
       - id: mypy
-        # strictness comes from [tool.mypy] in pyproject.toml
-        args:
-          - --pretty
-          - --namespace-packages
-          - --show-error-codes
-          - --show-error-context
-          - --follow-untyped-imports
-        additional_dependencies:
-          - structlog
-          - pytest
-          - pytest-httpx
-          - pytest-subprocess
-          - hypothesis
-          - paho-mqtt
-          - types-PyYAML
-          - omegaconf
-          - types-docker
-          - hishel[httpx]<2
-          - usingversion
-          - tzlocal
-          - rich
-          - niquests
-          - sigstore
- 
+        name: mypy
+        entry: uv run --frozen mypy --pretty --namespace-packages --show-error-codes --show-error-context --follow-untyped-imports
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ty
+        name: ty check
+        # the project, with its pyproject.toml settings, as in CI
+        entry: ty check
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
+
   - repo: https://github.com/PyCQA/bandit
     rev: '1.9.4'
     hooks:
@@ -93,11 +90,6 @@ repos:
         entry: arbitre --profile correctness
         language: system
         files: ^\.github/workflows/
-
-  - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.5.0
-    hooks:
-      - id: ty
 
   #- repo: https://github.com/osprey-oss/deptry.git
   #  rev: 0c39226d761685125c5ff71ca81282d6751c9540
