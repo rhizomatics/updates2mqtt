@@ -1,12 +1,17 @@
 [settings]
+# tools are locked in mise.lock, as Python dependencies are in uv.lock, so hooks and CI run the versions
+# used here (policies/project_standards.md in rhizomatics/hq)
+lockfile = true
 # Cooldown for tool upgrades (policies/project_standards.md in rhizomatics/hq)
 minimum_release_age = "7d"
 
 [tools]
 "github:jdx/arbitre" = "latest"
+"pypi:codespell" = "latest"
 "pypi:homeassistant-repl" = "latest"
 
 prek = "latest"
+python = "3.14"
 ruff = { version = "latest", minimum_release_age = "2d" }
 shellcheck = "latest"
 ty = { version = "latest", minimum_release_age = "2d" }

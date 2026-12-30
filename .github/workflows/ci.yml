@@ -37,11 +37,6 @@ jobs:
         python-version: ${{ matrix.python-version }}
     - name: Install dependencies
       run: uv sync --locked --all-extras --dev
-    - name: Ruff
-      run: uv run ruff check
-    - name: ty
-      # keep in step with ty-pre-commit rev in .pre-commit-config.yaml
-      run: uvx --exclude-newer-package ty=false ty@1.0.0 check
     - name: Test with pytest
       run: uv run pytest tests
     - name: Build a binary wheel and a source tarball
@@ -55,6 +50,47 @@ jobs:
           cov.xml
           junit/test-results.xml
           htmlcov/
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-slim
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    # mise.toml and mise.lock are the one source of the tools - ruff, ty, codespell, prek, uv and Python
+    - name: Install tools
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      # the versions in mise.lock, as used locally, rather than whatever is latest today
+      env:
+        MISE_LOCKED: 1
+    - name: Ruff lint
+      run: ruff check --output-format=github
+    - name: Ruff format
+      run: ruff format --check --diff
+    - name: Codespell
+      run: codespell
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-slim
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    # mise.toml and mise.lock are the one source of the tools - ruff, ty, codespell, prek, uv and Python
+    - name: Install tools
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      # the versions in mise.lock, as used locally, rather than whatever is latest today
+      env:
+        MISE_LOCKED: 1
+    - name: Install dependencies
+      run: uv sync --locked --all-extras --dev
+    # as the hook runs it, on every Python file
+    - name: mypy
+      run: uv run mypy --pretty --namespace-packages --show-error-codes --show-error-context --follow-untyped-imports src tests docgen docs_hooks e2e
+    - name: ty
+      run: ty check
 
   image:
     name: Docker image smoke test

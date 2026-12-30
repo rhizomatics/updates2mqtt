@@ -5,7 +5,7 @@ from typing import Any
 
 from updates2mqtt.config import NodeConfig, PublishPolicy, UpdatePolicy
 from updates2mqtt.integrations.docker_enrich import DockerImageInfo
-from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider
+from updates2mqtt.model import Discovery, ReleaseDetail, ReleaseProvider, UpdateTrigger
 
 
 def test_discovery_stringifies(mock_provider: ReleaseProvider) -> None:
@@ -140,7 +140,7 @@ def test_discovery_str_is_valid_json(mock_provider: ReleaseProvider) -> None:
 def test_release_provider_stop(node_cfg: NodeConfig) -> None:
     # Create a real ReleaseProvider to test stop()
     class TestProvider(ReleaseProvider):
-        async def update(self, discovery: Discovery) -> bool:
+        async def update(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
             return False
 
         async def rescan(self, discovery: Discovery) -> Discovery | None:
@@ -155,6 +155,7 @@ def test_release_provider_stop(node_cfg: NodeConfig) -> None:
             command: str,
             on_update_start: object,
             on_update_end: object,
+            trigger: UpdateTrigger = UpdateTrigger.COMMAND,
         ) -> bool:
             return False
 
@@ -169,7 +170,7 @@ def test_release_provider_stop(node_cfg: NodeConfig) -> None:
 
 def test_release_provider_str(node_cfg: NodeConfig) -> None:
     class TestProvider(ReleaseProvider):
-        async def update(self, discovery: Discovery) -> bool:
+        async def update(self, discovery: Discovery, trigger: UpdateTrigger = UpdateTrigger.COMMAND) -> bool:
             return False
 
         async def rescan(self, discovery: Discovery) -> Discovery | None:
@@ -184,6 +185,7 @@ def test_release_provider_str(node_cfg: NodeConfig) -> None:
             command: str,
             on_update_start: object,
             on_update_end: object,
+            trigger: UpdateTrigger = UpdateTrigger.COMMAND,
         ) -> bool:
             return False
 
