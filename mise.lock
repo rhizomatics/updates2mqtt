@@ -103,10 +103,10 @@ specifiers = ["latest"]
 uv = { path = ".mise/locks/pypi-codespell/2.4.3", digest = "sha256:bce61c4342caa6dea1566df011f188593e4f81ea9c832ba930845fa6cfd1769f" }
 
 [[tools."pypi:homeassistant-repl"]]
-version = "1.5.1"
+version = "1.7.0"
 backend = "pypi:homeassistant-repl"
 specifiers = ["latest"]
-uv = { path = ".mise/locks/pypi-homeassistant-repl/1.5.1", digest = "sha256:616a721ee733d64a7aca4586ca4fe7001a0e0f99ce873dddb06e870cf1e75f2a" }
+uv = { path = ".mise/locks/pypi-homeassistant-repl/1.7.0", digest = "sha256:6b852ed588a764f201d933073fa6c96da5ec0dfa570b0a7846dcd89bf834a9af" }
 
 [[tools.python]]
 version = "3.14.11"
