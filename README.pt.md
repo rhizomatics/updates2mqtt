@@ -19,22 +19,22 @@
 
 Deixe o Home Assistant informá-lo sobre novas atualizações de imagens Docker para os seus containers.
 
-![Exemplo de página de atualização do Home Assistant](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Exemplo de notas de versão do Home Assistant](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
+![Exemplo de página de atualização do Home Assistant](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Exemplo de notas de versão do Home Assistant](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
 
 Leia as notas de versão e, opcionalmente, clique em *Atualizar* para acionar um Docker *pull* (ou opcionalmente *build*) e *atualização*.
 
-![Exemplo de diálogo de atualização do Home Assistant](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Exemplo de diálogo de atualização do Home Assistant](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## Descrição
 
 O Updates2MQTT verifica periodicamente a disponibilidade de novas versões dos componentes e publica as informações sobre novas versões via MQTT. O descobrimento automático do HomeAssistant é suportado, de modo que todas as atualizações podem ser vistas no mesmo lugar que os próprios componentes e add-ins do Home Assistant.
 
-Atualmente, apenas containers Docker são suportados, seja por meio de uma verificação de registro de imagens (usando as APIs Docker v1 ou a API OCI v2) ou um repositório git para o código-fonte (consulte [Builds Locais](local_builds.md)), com tratamento específico para Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay e LinuxServer Registry, com comportamento adaptativo para a maioria dos outros. O design é modular, portanto outras fontes de atualização podem ser adicionadas, pelo menos para notificação. Além do Docker Compose, os stacks do **Portainer** também são suportados para reconstrução/reinicialização de containers, consulte [Portainer](configuration/portainer.md). O suporte ao **apt** em sistemas baseados em Debian pode vir a seguir.
+Atualmente, apenas containers Docker são suportados, seja por meio de uma verificação de registro de imagens (usando as APIs Docker v1 ou a API OCI v2) ou um repositório git para o código-fonte (consulte [Builds Locais](https://updates2mqtt.rhizomatics.org.uk/local_builds/)), com tratamento específico para Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay e LinuxServer Registry, com comportamento adaptativo para a maioria dos outros. O design é modular, portanto outras fontes de atualização podem ser adicionadas, pelo menos para notificação. Além do Docker Compose, os stacks do **Portainer** também são suportados para reconstrução/reinicialização de containers, consulte [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/). O suporte ao **apt** em sistemas baseados em Debian pode vir a seguir.
 
-Os componentes também podem ser atualizados, automaticamente ou acionados via MQTT, por exemplo, clicando no botão *Instalar* no diálogo de atualização do HomeAssistant. Ícones e notas de versão podem ser especificados para uma melhor experiência no HA. Consulte [Integração com o Home Assistant](home_assistant.md) para detalhes.
+Os componentes também podem ser atualizados, automaticamente ou acionados via MQTT, por exemplo, clicando no botão *Instalar* no diálogo de atualização do HomeAssistant. Ícones e notas de versão podem ser especificados para uma melhor experiência no HA. Consulte [Integração com o Home Assistant](https://updates2mqtt.rhizomatics.org.uk/home_assistant/) para detalhes.
 
-Para começar, leia as páginas [Instalação](installation.md) e [Configuração](configuration/index.md).
+Para começar, leia as páginas [Instalação](https://updates2mqtt.rhizomatics.org.uk/installation/) e [Configuração](https://updates2mqtt.rhizomatics.org.uk/configuration/).
 
 Para um teste rápido, experimente:
 
@@ -56,7 +56,7 @@ Atualmente, apenas containers Docker são suportados, embora outros estejam plan
 
 | Ecossistema | Suporte       | Comentários                                                                                                          |
 |-------------|---------------|----------------------------------------------------------------------------------------------------------------------|
-| Docker      | Scan, Fetch   | Fetch é ``docker pull``, ou ``git pull`` e ``docker compose build`` para builds locais. Suporte a reinicialização para containers do ``docker compose`` e de stacks do [Portainer](configuration/portainer.md). |
+| Docker      | Scan, Fetch   | Fetch é ``docker pull``, ou ``git pull`` e ``docker compose build`` para builds locais. Suporte a reinicialização para containers do ``docker compose`` e de stacks do [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/). |
 
 Depois que um container é recriado com a nova imagem, a imagem antiga pode ser removida opcionalmente para economizar espaço em disco, definindo `remove_old_image: true` na seção `docker` do arquivo de configuração, ou a variável de ambiente `U2M_REMOVE_OLD_IMAGE=true`. Imagens ainda usadas por outro container, em execução ou parado, são mantidas.
 
