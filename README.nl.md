@@ -19,22 +19,22 @@
 
 Laat Home Assistant u informeren over nieuwe updates voor Docker-images van uw containers.
 
-![Voorbeeld Home Assistant updatepagina](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Voorbeeld Home Assistant release-opmerkingen](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
+![Voorbeeld Home Assistant updatepagina](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Voorbeeld Home Assistant release-opmerkingen](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
 
 Lees de release-opmerkingen en klik optioneel op *Bijwerken* om een Docker *pull* (of optioneel *build*) en *update* te starten.
 
-![Voorbeeld Home Assistant updatevenster](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Voorbeeld Home Assistant updatevenster](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## Beschrijving
 
 Updates2MQTT controleert periodiek of er nieuwe versies van componenten beschikbaar zijn en publiceert nieuwe versie-informatie naar MQTT. HomeAssistant automatische detectie wordt ondersteund, zodat alle updates op dezelfde plek te zien zijn als Home Assistants eigen componenten en add-ins.
 
-Momenteel worden alleen Docker-containers ondersteund, via een image registry controle (met v1 Docker API's of de OCI v2 API), of een git-repo als bron (zie [Lokale Builds](local_builds.md)), met specifieke verwerking voor Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay en LinuxServer Registry, met adaptief gedrag voor de meeste anderen. Het ontwerp is modulair, zodat andere updatebronnen kunnen worden toegevoegd, in ieder geval voor meldingen. Naast Docker Compose worden ook **Portainer**-stacks ondersteund voor het opnieuw bouwen/herstarten van containers, zie [Portainer](configuration/portainer.md). Ondersteuning voor **apt** op Debian-gebaseerde systemen kan volgen.
+Momenteel worden alleen Docker-containers ondersteund, via een image registry controle (met v1 Docker API's of de OCI v2 API), of een git-repo als bron (zie [Lokale Builds](https://updates2mqtt.rhizomatics.org.uk/local_builds/)), met specifieke verwerking voor Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay en LinuxServer Registry, met adaptief gedrag voor de meeste anderen. Het ontwerp is modulair, zodat andere updatebronnen kunnen worden toegevoegd, in ieder geval voor meldingen. Naast Docker Compose worden ook **Portainer**-stacks ondersteund voor het opnieuw bouwen/herstarten van containers, zie [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/). Ondersteuning voor **apt** op Debian-gebaseerde systemen kan volgen.
 
-Componenten kunnen ook worden bijgewerkt, automatisch of getriggerd via MQTT, bijvoorbeeld door op de knop *Installeren* in het HomeAssistant-updatevenster te klikken. Pictogrammen en release-opmerkingen kunnen worden opgegeven voor een betere HA-ervaring. Zie [Home Assistant Integratie](home_assistant.md) voor details.
+Componenten kunnen ook worden bijgewerkt, automatisch of getriggerd via MQTT, bijvoorbeeld door op de knop *Installeren* in het HomeAssistant-updatevenster te klikken. Pictogrammen en release-opmerkingen kunnen worden opgegeven voor een betere HA-ervaring. Zie [Home Assistant Integratie](https://updates2mqtt.rhizomatics.org.uk/home_assistant/) voor details.
 
-Lees de pagina's [Installatie](installation.md) en [Configuratie](configuration/index.md) om aan de slag te gaan.
+Lees de pagina's [Installatie](https://updates2mqtt.rhizomatics.org.uk/installation/) en [Configuratie](https://updates2mqtt.rhizomatics.org.uk/configuration/) om aan de slag te gaan.
 
 Probeer dit voor een snelle proefrit:
 
@@ -56,7 +56,7 @@ Momenteel worden alleen Docker-containers ondersteund, hoewel andere gepland zij
 
 | Ecosysteem | Ondersteuning | Opmerkingen                                                                                                        |
 |------------|---------------|--------------------------------------------------------------------------------------------------------------------|
-| Docker     | Scan, Fetch   | Fetch is ``docker pull``, of ``git pull`` en ``docker compose build`` voor lokale builds. Herstart-ondersteuning voor ``docker compose``- en [Portainer](configuration/portainer.md)-stack-containers. |
+| Docker     | Scan, Fetch   | Fetch is ``docker pull``, of ``git pull`` en ``docker compose build`` voor lokale builds. Herstart-ondersteuning voor ``docker compose``- en [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/)-stack-containers. |
 
 Nadat een container opnieuw is aangemaakt met zijn nieuwe image, kan het oude image optioneel worden verwijderd om schijfruimte te besparen, door `remove_old_image: true` in te stellen in de `docker`-sectie van het configuratiebestand, of de omgevingsvariabele `U2M_REMOVE_OLD_IMAGE=true`. Images die nog door een andere container worden gebruikt, actief of gestopt, blijven behouden.
 

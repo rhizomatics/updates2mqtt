@@ -19,22 +19,22 @@
 
 Home Assistantがコンテナ用Dockerイメージの新しいアップデートを通知します。
 
-![Home Assistantアップデートページの例](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Home Assistantリリースノートの例](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
+![Home Assistantアップデートページの例](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Home Assistantリリースノートの例](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
 
 リリースノートを読み、必要に応じて*アップデート*をクリックしてDockerの*pull*（または*build*）と*更新*を実行します。
 
-![Home Assistantアップデートダイアログの例](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Home Assistantアップデートダイアログの例](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## 説明
 
 Updates2MQTTは定期的にコンポーネントの新バージョンをチェックし、新しいバージョン情報をMQTTに公開します。HomeAssistantの自動検出がサポートされているため、すべてのアップデートをHome Assistant自身のコンポーネントやアドインと同じ場所で確認できます。
 
-現在はDockerコンテナのみがサポートされており、イメージレジストリチェック（v1 Docker APIまたはOCI v2 APIを使用）またはソース用gitリポジトリ（[ローカルビルド](local_builds.md)参照）を通じて確認できます。Docker、Github Container Registry、Gitlab、Codeberg、Microsoft Container Registry、Quay、LinuxServer Registryに対する特定の処理と、その他のほとんどに対する適応的な動作をサポートしています。設計はモジュラーであるため、少なくとも通知については他の更新ソースを追加できます。Docker Composeに加えて、**Portainer**スタックのコンテナ再ビルド/再起動もサポートしています（[Portainer](configuration/portainer.md)参照）。Debianベースシステム向けの**apt**サポートが今後追加される可能性があります。
+現在はDockerコンテナのみがサポートされており、イメージレジストリチェック（v1 Docker APIまたはOCI v2 APIを使用）またはソース用gitリポジトリ（[ローカルビルド](https://updates2mqtt.rhizomatics.org.uk/local_builds/)参照）を通じて確認できます。Docker、Github Container Registry、Gitlab、Codeberg、Microsoft Container Registry、Quay、LinuxServer Registryに対する特定の処理と、その他のほとんどに対する適応的な動作をサポートしています。設計はモジュラーであるため、少なくとも通知については他の更新ソースを追加できます。Docker Composeに加えて、**Portainer**スタックのコンテナ再ビルド/再起動もサポートしています（[Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/)参照）。Debianベースシステム向けの**apt**サポートが今後追加される可能性があります。
 
-コンポーネントは自動的に、またはMQTT経由でトリガーされてアップデートすることもできます。例えば、HomeAssistantのアップデートダイアログで*インストール*ボタンを押すことで実行できます。より良いHAエクスペリエンスのためにアイコンとリリースノートを指定できます。詳細は[Home Assistantインテグレーション](home_assistant.md)を参照してください。
+コンポーネントは自動的に、またはMQTT経由でトリガーされてアップデートすることもできます。例えば、HomeAssistantのアップデートダイアログで*インストール*ボタンを押すことで実行できます。より良いHAエクスペリエンスのためにアイコンとリリースノートを指定できます。詳細は[Home Assistantインテグレーション](https://updates2mqtt.rhizomatics.org.uk/home_assistant/)を参照してください。
 
-始めるには、[インストール](installation.md)と[設定](configuration/index.md)のページをお読みください。
+始めるには、[インストール](https://updates2mqtt.rhizomatics.org.uk/installation/)と[設定](https://updates2mqtt.rhizomatics.org.uk/configuration/)のページをお読みください。
 
 クイックスタートには以下をお試しください：
 
@@ -56,7 +56,7 @@ export MQTT_HOST=192.168.1.1;export MQTT_USER=user1;export MQTT_PASS=user1;uv ru
 
 | エコシステム | サポート      | コメント                                                                                                   |
 |-------------|---------------|------------------------------------------------------------------------------------------------------------|
-| Docker      | Scan, Fetch   | Fetchは``docker pull``、またはローカルビルドの場合は``git pull``と``docker compose build``。再起動サポートは``docker compose``および[Portainer](configuration/portainer.md)スタックのコンテナ。              |
+| Docker      | Scan, Fetch   | Fetchは``docker pull``、またはローカルビルドの場合は``git pull``と``docker compose build``。再起動サポートは``docker compose``および[Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/)スタックのコンテナ。              |
 
 コンテナが新しいイメージで再作成された後、ディスク容量を節約するために古いイメージをオプションで削除できます。設定ファイルの`docker`セクションで`remove_old_image: true`を設定するか、環境変数`U2M_REMOVE_OLD_IMAGE=true`を設定してください。実行中・停止中を問わず、他のコンテナがまだ使用しているイメージは削除されません。
 

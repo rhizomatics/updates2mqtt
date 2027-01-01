@@ -19,22 +19,22 @@
 
 Home Assistant को आपके कंटेनरों के लिए Docker इमेज के नए अपडेट के बारे में सूचित करने दें।
 
-![Home Assistant अपडेट पृष्ठ का उदाहरण](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Home Assistant रिलीज़ नोट्स का उदाहरण](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
+![Home Assistant अपडेट पृष्ठ का उदाहरण](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Home Assistant रिलीज़ नोट्स का उदाहरण](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300}
 
 रिलीज़ नोट्स पढ़ें, और वैकल्पिक रूप से Docker *pull* (या वैकल्पिक रूप से *build*) और *अपडेट* ट्रिगर करने के लिए *अपडेट* पर क्लिक करें।
 
-![Home Assistant अपडेट डायलॉग का उदाहरण](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Home Assistant अपडेट डायलॉग का उदाहरण](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## विवरण
 
 Updates2MQTT समय-समय पर उपलब्ध घटकों के नए संस्करणों की जांच करता है, और नई संस्करण जानकारी MQTT पर प्रकाशित करता है। HomeAssistant ऑटो डिस्कवरी समर्थित है, इसलिए सभी अपडेट Home Assistant के अपने घटकों और ऐड-इन्स के समान स्थान पर देखे जा सकते हैं।
 
-वर्तमान में केवल Docker कंटेनर समर्थित हैं, या तो इमेज रजिस्ट्री जांच (v1 Docker APIs या OCI v2 API का उपयोग करके), या स्रोत के लिए एक git रेपो (देखें [स्थानीय बिल्ड](local_builds.md)) के माध्यम से, Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay और LinuxServer Registry के लिए विशिष्ट हैंडलिंग के साथ, अधिकांश अन्य के लिए अनुकूली व्यवहार के साथ। डिज़ाइन मॉड्यूलर है, इसलिए अन्य अपडेट स्रोत जोड़े जा सकते हैं, कम से कम अधिसूचना के लिए। Docker Compose के साथ-साथ, कंटेनर पुनर्निर्माण/पुनरारंभ के लिए **Portainer** स्टैक भी समर्थित हैं, देखें [Portainer](configuration/portainer.md)। Debian आधारित सिस्टम पर **apt** का समर्थन आगे आ सकता है।
+वर्तमान में केवल Docker कंटेनर समर्थित हैं, या तो इमेज रजिस्ट्री जांच (v1 Docker APIs या OCI v2 API का उपयोग करके), या स्रोत के लिए एक git रेपो (देखें [स्थानीय बिल्ड](https://updates2mqtt.rhizomatics.org.uk/local_builds/)) के माध्यम से, Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay और LinuxServer Registry के लिए विशिष्ट हैंडलिंग के साथ, अधिकांश अन्य के लिए अनुकूली व्यवहार के साथ। डिज़ाइन मॉड्यूलर है, इसलिए अन्य अपडेट स्रोत जोड़े जा सकते हैं, कम से कम अधिसूचना के लिए। Docker Compose के साथ-साथ, कंटेनर पुनर्निर्माण/पुनरारंभ के लिए **Portainer** स्टैक भी समर्थित हैं, देखें [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/)। Debian आधारित सिस्टम पर **apt** का समर्थन आगे आ सकता है।
 
-घटकों को भी अपडेट किया जा सकता है, या तो स्वचालित रूप से या MQTT के माध्यम से ट्रिगर किया जाकर, उदाहरण के लिए HomeAssistant अपडेट डायलॉग में *इंस्टॉल* बटन दबाकर। बेहतर HA अनुभव के लिए आइकन और रिलीज़ नोट्स निर्दिष्ट किए जा सकते हैं। विवरण के लिए [Home Assistant एकीकरण](home_assistant.md) देखें।
+घटकों को भी अपडेट किया जा सकता है, या तो स्वचालित रूप से या MQTT के माध्यम से ट्रिगर किया जाकर, उदाहरण के लिए HomeAssistant अपडेट डायलॉग में *इंस्टॉल* बटन दबाकर। बेहतर HA अनुभव के लिए आइकन और रिलीज़ नोट्स निर्दिष्ट किए जा सकते हैं। विवरण के लिए [Home Assistant एकीकरण](https://updates2mqtt.rhizomatics.org.uk/home_assistant/) देखें।
 
-शुरू करने के लिए, [इंस्टॉलेशन](installation.md) और [कॉन्फ़िगरेशन](configuration/index.md) पृष्ठ पढ़ें।
+शुरू करने के लिए, [इंस्टॉलेशन](https://updates2mqtt.rhizomatics.org.uk/installation/) और [कॉन्फ़िगरेशन](https://updates2mqtt.rhizomatics.org.uk/configuration/) पृष्ठ पढ़ें।
 
 त्वरित परीक्षण के लिए, यह आज़माएं:
 
@@ -56,7 +56,7 @@ export MQTT_HOST=192.168.1.1;export MQTT_USER=user1;export MQTT_PASS=user1;uv ru
 
 | इकोसिस्टम | समर्थन        | टिप्पणियां                                                                                                         |
 |-----------|---------------|--------------------------------------------------------------------------------------------------------------------|
-| Docker    | Scan, Fetch   | Fetch ``docker pull`` है, या स्थानीय बिल्ड के लिए ``git pull`` और ``docker compose build``। ``docker compose`` और [Portainer](configuration/portainer.md) स्टैक कंटेनरों के लिए पुनरारंभ समर्थन।            |
+| Docker    | Scan, Fetch   | Fetch ``docker pull`` है, या स्थानीय बिल्ड के लिए ``git pull`` और ``docker compose build``। ``docker compose`` और [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/) स्टैक कंटेनरों के लिए पुनरारंभ समर्थन।            |
 
 जब कोई कंटेनर अपनी नई इमेज के साथ फिर से बना दिया जाता है, तो डिस्क स्थान बचाने के लिए पुरानी इमेज को वैकल्पिक रूप से हटाया जा सकता है। इसके लिए कॉन्फ़िग फ़ाइल के `docker` सेक्शन में `remove_old_image: true` सेट करें, या `U2M_REMOVE_OLD_IMAGE=true` env var। जो इमेज अभी भी किसी अन्य कंटेनर द्वारा उपयोग में हैं, चाहे वह चल रहा हो या रुका हुआ, उन्हें नहीं हटाया जाता।
 

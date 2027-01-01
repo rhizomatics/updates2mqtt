@@ -7,25 +7,25 @@
 
 Let Home Assistant tell you about new updates to Docker images for your self-hosted containers.
 
-![Example Home Assistant update page](docs/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Example Home Assistant Release Notes](docs/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300} 
+![Example Home Assistant update page](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_detail.png "Home Assistant Updates")![Example Home Assistant Release Notes](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_release_notes.png "Home Assistant Release Notes"){width=300} 
 
 Read the release notes, and optionally click *Update* to trigger a Docker *pull* (or optionally *build*) and *update*.
 
-![Example Home Assistant update dialog](docs/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
+![Example Home Assistant update dialog](https://updates2mqtt.rhizomatics.org.uk/assets/screenshots/ha_update_dialog.png "Home Assistant Updates"){width=480}
 
 
 ## Description
 
 Updates2MQTT perioidically checks for new versions of components being available, and publishes new version info to MQTT. HomeAssistant auto discovery is supported, so all updates can be seen in the same place as Home Assistant's own components and add-ins. Its also useful without Home Assistant, for any other service that can use MQTT ( which could even be a simple shell script using `mosquitto_sub`).
 
-Currently only Docker containers are supported, either via an image registry check (using either v1 Docker APIs or the OCI v2 API), or a git repo for source (see [Local Builds](local_builds.md)), with specific handling for Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay and LinuxServer Registry, with adaptive behaviour to cope with most
+Currently only Docker containers are supported, either via an image registry check (using either v1 Docker APIs or the OCI v2 API), or a git repo for source (see [Local Builds](https://updates2mqtt.rhizomatics.org.uk/local_builds/)), with specific handling for Docker, Github Container Registry, Gitlab, Codeberg, Microsoft Container Registry, Quay and LinuxServer Registry, with adaptive behaviour to cope with most
 others.  
 
-The design is modular, so other update sources can be added, at least for notification. **Portainer** stacks are supported for container rebuild/restart as well as Docker Compose, see [Portainer](configuration/portainer.md), as is Podman, though not yet rootless. Support for **apt** on Debian based systems may follow.
+The design is modular, so other update sources can be added, at least for notification. **Portainer** stacks are supported for container rebuild/restart as well as Docker Compose, see [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/), as is Podman, though not yet rootless. Support for **apt** on Debian based systems may follow.
 
-Components can also be updated, either automatically or triggered via MQTT, for example by hitting the *Install* button in the HomeAssistant update dialog. Icons and release notes can be specified for a better HA experience. See [Home Assistant Integration](home_assistant.md) for details.
+Components can also be updated, either automatically or triggered via MQTT, for example by hitting the *Install* button in the HomeAssistant update dialog. Icons and release notes can be specified for a better HA experience. See [Home Assistant Integration](https://updates2mqtt.rhizomatics.org.uk/home_assistant/) for details.
 
-To get started, read the [Installation](installation.md) and [Configuration](configuration/index.md) pages.
+To get started, read the [Installation](https://updates2mqtt.rhizomatics.org.uk/installation/) and [Configuration](https://updates2mqtt.rhizomatics.org.uk/configuration/) pages.
 
 AI agents can use the [documentation index](https://updates2mqtt.rhizomatics.org.uk/llms.txt) to find relevant pages, or fetch the [complete Markdown documentation](https://updates2mqtt.rhizomatics.org.uk/llms-full.txt).
 
@@ -50,7 +50,7 @@ Presently only Docker containers are supported, although others are planned, pro
 
 | Ecosystem | Support     | Comments                                                                                           |
 |-----------|-------------|----------------------------------------------------------------------------------------------------|
-| Docker    | Scan. Fetch | Fetch is ``docker pull``, or ``git pull`` and ``docker compose build`` for local builds. Restart support for ``docker compose`` and [Portainer](configuration/portainer.md) stack containers. |
+| Docker    | Scan. Fetch | Fetch is ``docker pull``, or ``git pull`` and ``docker compose build`` for local builds. Restart support for ``docker compose`` and [Portainer](https://updates2mqtt.rhizomatics.org.uk/configuration/portainer/) stack containers. |
   
 Once a container has been recreated with its new image, the old image can optionally be removed, to save disk space, by setting `remove_old_image: true` in the `docker` section of the config file, or the `U2M_REMOVE_OLD_IMAGE=true` env var. It's kept for the container's update cooldown first, 3 days by default, so that the update can be rolled back. Images still used by another container, running or stopped, are left alone.
 
@@ -60,7 +60,7 @@ A heartbeat JSON payload is optionally published periodically to a configurable 
 
 ## Availability
 
-Updates2MQTT publishes `online` or `offline` to a retained `updates2mqtt/{node_name}/availability` topic, with `offline` also set as its MQTT last will, and points every Home Assistant update entity at it. While Updates2MQTT is down, including while it updates its own container, its entities show as *unavailable* in Home Assistant rather than keeping stale versions. See [Home Assistant Integration](home_assistant.md#availability).
+Updates2MQTT publishes `online` or `offline` to a retained `updates2mqtt/{node_name}/availability` topic, with `offline` also set as its MQTT last will, and points every Home Assistant update entity at it. While Updates2MQTT is down, including while it updates its own container, its entities show as *unavailable* in Home Assistant rather than keeping stale versions. See [Home Assistant Integration](https://updates2mqtt.rhizomatics.org.uk/home_assistant/#availability).
 
 ## Healthcheck
 
