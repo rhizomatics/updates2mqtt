@@ -14,9 +14,19 @@ The core configuration can be supplied by environment variables and container la
 | MQTT_USER            | *NO DEFAULT* |
 | MQTT_PASS            | *NO DEFAULT* |
 | MQTT_VERSION         | 3.11         |
+| MQTT_TRANSPORT       | tcp, or `websockets` or `unix` |
+| MQTT_TLS_MODE        | off, or `on`, or `insecure` to skip checking the broker's certificate, see [MQTT TLS](security.md#mqtt-tls) |
+| MQTT_CA_CERTS        | *NONE*, CA certificate bundle file to verify the broker |
+| MQTT_CLIENT_CERT     | *NONE*, client certificate file for mutual TLS |
+| MQTT_CLIENT_KEY      | *NONE*, client private key file for mutual TLS |
+| MQTT_CLIENT_KEY_PASS | *NONE*, password for the client private key |
+| MQTT_CERT_REQUIRED   | CERT_REQUIRED, or `CERT_OPTIONAL` or `CERT_NONE` |
+| NODE_NAME            | the host name, used in topics and entity ids |
 | U2M_LOG_LEVEL        | INFO         |
 | U2M_LOG_JSON         | false, or true to log [a JSON object per line](../help/troubleshooting.md#json-logs) |
 | U2M_REMOVE_OLD_IMAGE | false        |
+| U2M_MAX_CONCURRENT_UPDATES | 3, see [Parallel Updates](../installation.md#parallel-updates) |
+| U2M_AUTOGEN_CONFIG   | generate `config.yaml` unless `MQTT_USER` and `MQTT_PASS` are set; `1` always, `0` never |
 | U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](supply_chain.md#update-cooldown) |
 | U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](supply_chain.md#offering-updates-during-a-cooldown), from v1.23.1 |
 | U2M_CHECK_SIGNATURES | false, or true to report [who signed each image](supply_chain.md#image-signatures), from v1.23.1 |

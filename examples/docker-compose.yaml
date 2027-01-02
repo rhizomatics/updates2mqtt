@@ -7,7 +7,6 @@ services:
       # - ./cache:/app/.cache. # Optionally move cache out of container so it survives container down/up
       - /var/run/docker.sock:/var/run/docker.sock # Access to Docker daemon for container updates
       - /my/container/home:/my/container/home # Optional, map all root paths for docker compose directories
-      - ./logs/healthcheck.log:/var/log/healthcheck.log
     restart: always
     security_opt:
       - no-new-privileges:true # nothing in the container needs to gain privileges through setuid binaries

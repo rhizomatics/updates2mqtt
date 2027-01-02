@@ -96,7 +96,7 @@ restarter:
 
 ### 自动更新
 
-如果 Docker 容器应立即更新，无需任何确认或触发（例如来自 HomeAssistant 更新对话框），则在目标容器中将环境变量 `UPD2MQTT_UPDATE` 设置为 `Auto`（默认为 `Passive`）。如果希望在不发布到 MQTT 且不让 Home Assistant 看见的情况下更新，则使用 `Silent`。
+如果 Docker 容器应立即更新，无需任何确认或触发（例如来自 HomeAssistant 更新对话框），则在目标容器中将环境变量 `UPD2MQTT_UPDATE` 设置为 `Auto`（默认为 `Passive`）。更新会在其[冷却期](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)（默认 3 天）过后安装。
 
 ```yaml title="示例 Compose 片段"
 restarter:

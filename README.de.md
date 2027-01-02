@@ -96,7 +96,7 @@ Dies geschieht durch Hinzufügen von Umgebungsvariablen oder Docker-Labels zu de
 
 ### Automatische Updates
 
-Wenn Docker-Container sofort aktualisiert werden sollen, ohne Bestätigung oder Auslöser, z.B. aus dem HomeAssistant-Aktualisierungsdialog, dann setzen Sie die Umgebungsvariable `UPD2MQTT_UPDATE` im Ziel-Container auf `Auto` (Standard ist `Passive`). Wenn Sie ohne MQTT-Veröffentlichung und ohne Sichtbarkeit für Home Assistant aktualisieren möchten, verwenden Sie `Silent`.
+Wenn Docker-Container sofort aktualisiert werden sollen, ohne Bestätigung oder Auslöser, z.B. aus dem HomeAssistant-Aktualisierungsdialog, dann setzen Sie die Umgebungsvariable `UPD2MQTT_UPDATE` im Ziel-Container auf `Auto` (Standard ist `Passive`). Updates werden installiert, sobald ihre [Update-Wartezeit](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) abgelaufen ist, standardmäßig 3 Tage.
 
 ```yaml title="Beispiel Compose-Ausschnitt"
 restarter:
