@@ -128,7 +128,7 @@ Broker certificate verification, `CERT_REQUIRED`, `CERT_OPTIONAL` or `CERT_NONE`
 
 ## TlsMode
 
-MQTT broker TLS, matched case insensitively
+MQTT broker TLS, matched case insensitively, with `true` the same as `ON` and `false` as `OFF`
 
 ### ON
 

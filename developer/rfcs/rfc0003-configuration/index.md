@@ -249,6 +249,10 @@ This is the part that makes the migration safe for existing installs.
    - Every existing name, e.g. `MQTT_HOST`, `MQTT_PASS` or `U2M_LOG_LEVEL`, becomes an `AliasChoices` entry next to the new `U2M_SECTION__KEY` name.
    - Precedence: when both are set, the new name wins.
    - Add a test with one row per legacy name.
+1. **Booleans for choices.**
+   - YAML reads a bare `on` or `off` as a boolean, so a choice named `ON` or `OFF` also accepts `true` or `false`, in the config file, env vars and container labels. The names stay as they are, since existing files use them quoted.
+   - `SwitchableEnum` in `config.py` does this, and any new choice with an `ON` or `OFF` must extend it. A boolean with no matching name is an error, as for `pinned_releases: on`, never a guess.
+   - `convert_switches()` is only there because OmegaConf refuses booleans for enums. Check whether Pydantic passes them to the enum before dropping it.
 1. **Placeholder detection.** Keep it: an `mqtt.user` that is missing or empty gives the same “place holders” outcome.
 1. **Auto-generated config.**
    - Stop writing resolved defaults and the hostname into the generated file.

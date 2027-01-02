@@ -250,10 +250,16 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 
 - New `U2M_LOG_JSON` env var logs a JSON object per line, for [sending the logs to a log server](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs), from the very first line. It could only be set by `log.json` in the config file before, which wasn’t documented
 
+## 🐞 Bug Fixes
+
+- `tls_mode: on`, `tls_mode: off` and `pinned_releases: off` now work in the config file without quotes. YAML reads a bare `on` or `off` as a boolean, which stopped Updates2MQTT from starting. `true` and `false` are accepted too, including in the `MQTT_TLS_MODE` env var, and `false` in the `updates2mqtt.pinned_releases` label. Quoted values work as before, and `pinned_releases: on` is still refused, as it needs a level
+- `updates2mqtt.ignore: on` now ignores the container, rather than being taken as false, and `updates2mqtt.hold_passive` accepts `on` and `off`, as do their env vars
+- `cooldown: off` now means no cooldown, the same as `0`, in the config file, `U2M_COOLDOWN` and container labels. In the config file it had that effect but logged a warning, and for a container it was refused, and the default cooldown used
+
 ## 📚 Documentation
 
 - Links and images in the README and its translations now work on GitHub and PyPI as well as on the docs site
-- The *Using a Config File* and *MQTT TLS* examples now load: `git_path` and `force_command_topic` are named correctly, and `off` and `on` are quoted so YAML doesn’t read them as booleans. The README no longer offers a `Silent` update policy, which doesn’t exist, and *Without a Config File* lists the MQTT TLS and other missing env vars
+- The *Using a Config File* and *MQTT TLS* examples now load: `git_path` and `force_command_topic` are named correctly, and `off` and `on` are quoted, as v1.23.1 and before need. The README no longer offers a `Silent` update policy, which doesn’t exist, and *Without a Config File* lists the MQTT TLS and other missing env vars
 
 # 1.23.1
 
@@ -1361,7 +1367,7 @@ docker:
   cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, or set U2M_COOLDOWN, see Supply Chain Protection
   hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning, or set U2M_HOLD_PASSIVE
   check_signatures: false # if true, reports who signed each image, and warns if that changes, or set U2M_CHECK_SIGNATURES, see Supply Chain Protection
-  pinned_releases: "off" # newer releases to show for containers pinned to a version, off, patch, minor or major, quoted as YAML reads a bare off as false
+  pinned_releases: "off" # newer releases to show for containers pinned to a version, off, patch, minor or major, with quotes around off needed in v1.23.1 and before
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog
   device_icon: mdi:docker # Material Design Icon to use when browsing entities in Home Assistant
@@ -1488,7 +1494,7 @@ If the chosen option isn’t available, they’ll all fail back to `auto`. A dia
 
 A container run from a version tag, such as `ghcr.io/blakeblackshear/frigate:0.18.3`, only ever gets rebuilds of `0.18.3`, since that’s all the tag points to. From v1.21.0, Updates2MQTT can look through the registry’s tags for a newer release, `0.18.4` say, and show it in Home Assistant. This works for containers pinned to a digest as well, `frigate:0.18.3@sha256:...`, and for a bare digest where the image has a version label. It’s off by default, and set by `pinned_releases` in the `docker` section of the config, for the level of change to look for:
 
-- `OFF` - don’t look for newer releases
+- `OFF` - don’t look for newer releases, the same as `false`. There’s no `ON` or `true`, as the level has to be chosen
 - `PATCH` - only releases with the same major and minor version, `0.18.4` for `0.18.3`
 - `MINOR` - releases with the same major version, `0.19.0` for `0.18.3`
 - `MAJOR` - any newer release, `1.0.0` for `0.18.3`
@@ -1633,6 +1639,8 @@ Alternatively, use Docker labels
 | `updates2mqtt.cooldown`        | `UPD2MQTT_COOLDOWN`        |
 | `updates2mqtt.hold_passive`    | `UPD2MQTT_HOLD_PASSIVE`    |
 | `updates2mqtt.pinned_releases` | `UPD2MQTT_PINNED_RELEASES` |
+
+Settings that are true or false take `true`, `yes` or `1`, and `false`, `no` or `0`. Releases after v1.23.1 also take `on` and `off`.
 
 Labels take precedence over env vars where both are set. In the list form of compose `labels`, don’t put quotes around the value, since `- updates2mqtt.name="Mosquitto"` makes the quotes part of the name; use the map form shown here, or `- updates2mqtt.name=Mosquitto`.
 
@@ -2940,7 +2948,7 @@ See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configurat
 
 ## MQTT TLS
 
-`tls_mode` defaults to `off`, and can be switched to `on` or to `insecure` for testing with mismatched hostnames.
+`tls_mode` defaults to `off`, and can be switched to `on` or to `insecure` for testing with mismatched hostnames. `true` is the same as `on`, and `false` the same as `off`, since that’s how YAML reads them without quotes. In v1.23.1 and before, only quoted `"on"` and `"off"` are accepted.
 
 Encrypt MQTT broker communication with TLS to wrap socket communication and optionally verify client and/or server identity.
 
@@ -2950,7 +2958,7 @@ This can be used in basic non-auth mode, (using default public certificate autho
 mqtt:
   host: localhost
   port: 8883 # the usual port for MQTT over TLS
-  tls_mode: "on" # quoted, as YAML reads a bare on or ON as true
+  tls_mode: "on" # the quotes are needed in v1.23.1 and before
   ca_certs: ssl/ca_cert.crt
   client_cert: ssl/client_cert.pem
   client_key: ssl/client_key.pem
@@ -3022,7 +3030,7 @@ An update is held until its cooldown ends. Home Assistant isn’t offered it unt
 
 Changed in v1.22.0
 
-Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.1, for all containers or only the ones that need it.
+Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.1, for all containers or only the ones that need it. `off` does the same as `0` in releases after v1.23.1.
 
 This includes Updates2MQTT’s own container. Local builds have no cooldown.
 
@@ -5056,7 +5064,7 @@ Broker certificate verification, `CERT_REQUIRED`, `CERT_OPTIONAL` or `CERT_NONE`
 
 ## TlsMode
 
-MQTT broker TLS, matched case insensitively
+MQTT broker TLS, matched case insensitively, with `true` the same as `ON` and `false` as `OFF`
 
 ### ON
 
@@ -6400,6 +6408,10 @@ This is the part that makes the migration safe for existing installs.
    - Every existing name, e.g. `MQTT_HOST`, `MQTT_PASS` or `U2M_LOG_LEVEL`, becomes an `AliasChoices` entry next to the new `U2M_SECTION__KEY` name.
    - Precedence: when both are set, the new name wins.
    - Add a test with one row per legacy name.
+1. **Booleans for choices.**
+   - YAML reads a bare `on` or `off` as a boolean, so a choice named `ON` or `OFF` also accepts `true` or `false`, in the config file, env vars and container labels. The names stay as they are, since existing files use them quoted.
+   - `SwitchableEnum` in `config.py` does this, and any new choice with an `ON` or `OFF` must extend it. A boolean with no matching name is an error, as for `pinned_releases: on`, never a guess.
+   - `convert_switches()` is only there because OmegaConf refuses booleans for enums. Check whether Pydantic passes them to the enum before dropping it.
 1. **Placeholder detection.** Keep it: an `mqtt.user` that is missing or empty gives the same “place holders” outcome.
 1. **Auto-generated config.**
    - Stop writing resolved defaults and the hostname into the generated file.

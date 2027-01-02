@@ -47,7 +47,7 @@ docker:
   cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, or set U2M_COOLDOWN, see Supply Chain Protection
   hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning, or set U2M_HOLD_PASSIVE
   check_signatures: false # if true, reports who signed each image, and warns if that changes, or set U2M_CHECK_SIGNATURES, see Supply Chain Protection
-  pinned_releases: "off" # newer releases to show for containers pinned to a version, off, patch, minor or major, quoted as YAML reads a bare off as false
+  pinned_releases: "off" # newer releases to show for containers pinned to a version, off, patch, minor or major, with quotes around off needed in v1.23.1 and before
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog
   device_icon: mdi:docker # Material Design Icon to use when browsing entities in Home Assistant

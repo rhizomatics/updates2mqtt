@@ -48,7 +48,7 @@ If the chosen option isn’t available, they’ll all fail back to `auto`. A dia
 
 A container run from a version tag, such as `ghcr.io/blakeblackshear/frigate:0.18.3`, only ever gets rebuilds of `0.18.3`, since that’s all the tag points to. From v1.21.0, Updates2MQTT can look through the registry’s tags for a newer release, `0.18.4` say, and show it in Home Assistant. This works for containers pinned to a digest as well, `frigate:0.18.3@sha256:...`, and for a bare digest where the image has a version label. It’s off by default, and set by `pinned_releases` in the `docker` section of the config, for the level of change to look for:
 
-- `OFF` - don’t look for newer releases
+- `OFF` - don’t look for newer releases, the same as `false`. There’s no `ON` or `true`, as the level has to be chosen
 - `PATCH` - only releases with the same major and minor version, `0.18.4` for `0.18.3`
 - `MINOR` - releases with the same major version, `0.19.0` for `0.18.3`
 - `MAJOR` - any newer release, `1.0.0` for `0.18.3`
@@ -193,6 +193,8 @@ Alternatively, use Docker labels
 | `updates2mqtt.cooldown`        | `UPD2MQTT_COOLDOWN`        |
 | `updates2mqtt.hold_passive`    | `UPD2MQTT_HOLD_PASSIVE`    |
 | `updates2mqtt.pinned_releases` | `UPD2MQTT_PINNED_RELEASES` |
+
+Settings that are true or false take `true`, `yes` or `1`, and `false`, `no` or `0`. Releases after v1.23.1 also take `on` and `off`.
 
 Labels take precedence over env vars where both are set. In the list form of compose `labels`, don’t put quotes around the value, since `- updates2mqtt.name="Mosquitto"` makes the quotes part of the name; use the map form shown here, or `- updates2mqtt.name=Mosquitto`.
 
