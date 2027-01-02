@@ -1,6 +1,6 @@
 # What's New
 
-# Unreleased
+# 1.23.2
 ## ✨ Enhancements
 - New `U2M_LOG_JSON` env var logs a JSON object per line, for [sending the logs to a log server](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs), from the very first line. It could only be set by `log.json` in the config file before, which wasn't documented
 ## 🐞 Bug Fixes

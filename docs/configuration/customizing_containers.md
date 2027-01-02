@@ -214,7 +214,7 @@ Alternatively, use Docker labels
 | `updates2mqtt.hold_passive`    | `UPD2MQTT_HOLD_PASSIVE`    |
 | `updates2mqtt.pinned_releases` | `UPD2MQTT_PINNED_RELEASES` |
 
-Settings that are true or false take `true`, `yes` or `1`, and `false`, `no` or `0`. Releases after v1.23.1 also take `on` and `off`.
+Settings that are true or false take `true`, `yes` or `1`, and `false`, `no` or `0`. From v1.23.2, they also take `on` and `off`.
 
 Labels take precedence over env vars where both are set. In the list form of compose `labels`, don't put quotes around the value, since `- updates2mqtt.name="Mosquitto"` makes the quotes part of the name; use the map form shown here, or `- updates2mqtt.name=Mosquitto`.
 
