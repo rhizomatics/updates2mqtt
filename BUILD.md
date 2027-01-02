@@ -72,11 +72,26 @@ same pull request. What it expects comes from the docs, not from what the code h
 
 ## Release
 
+Set the version, with the `uv` that [mise](https://mise.jdx.dev/) installs from `mise.lock`:
+
 ```bash
-XDG_CONFIG_HOME=/dev/null uv version 1.X.Y
+mise exec -- env XDG_CONFIG_HOME=/dev/null uv version 1.X.Y
 ```
 
 `XDG_CONFIG_HOME=/dev/null` hides the user-level `~/.config/uv/uv.toml`, whose settings would otherwise be written
 into `uv.lock` and fail CI's `--locked` sync, while keeping the project's own `[tool.uv]` settings, including its
 `exclude-newer` cooldown. Don't use `UV_NO_CONFIG=1` or `--no-config`: they drop the project's settings too, so the
 lock is resolved without the cooldown.
+
+It has to come after `mise exec --`. Set before it, or before a plain `uv` that's a mise shim, it hides mise's own
+config as well, and mise stops with `Config files in ~/.config/mise/... are not trusted`.
+
+Head the version's notes in `CHANGELOG.md` with `# 1.X.Y`, and merge both by pull request. Then tag `main`, which starts
+the release to GitHub, PyPI and the Docker registry:
+
+```bash
+git tag v1.X.Y && git push origin v1.X.Y
+```
+
+See [Release workflows](https://hq.rhizomatics.org.uk/policies/release_workflows/) for what the tag runs, and what to do
+if it fails.
