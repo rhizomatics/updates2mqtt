@@ -249,6 +249,8 @@ switched off, a warning is logged at startup. It applies to the default `OCI_V2`
 ## MQTT TLS
 
 `tls_mode` defaults to `off`, and can be switched to `on` or to `insecure` for testing with mismatched hostnames.
+`true` is the same as `on`, and `false` the same as `off`, since that's how YAML reads them without quotes. In v1.23.1 and
+before, only quoted `"on"` and `"off"` are accepted.
 
 Encrypt MQTT broker communication with TLS to wrap socket communication and optionally verify client and/or server identity.
 
@@ -258,7 +260,7 @@ This can be used in basic non-auth mode, (using default public certificate autho
 mqtt:
   host: localhost
   port: 8883 # the usual port for MQTT over TLS
-  tls_mode: "on" # quoted, as YAML reads a bare on or ON as true
+  tls_mode: "on" # the quotes are needed in v1.23.1 and before
   ca_certs: ssl/ca_cert.crt
   client_cert: ssl/client_cert.pem
   client_key: ssl/client_key.pem

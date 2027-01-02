@@ -101,7 +101,7 @@ new image. What the next scan does after that depends on the container's update 
 
     Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto*
     ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.1, for all containers or only
-    the ones that need it.
+    the ones that need it. `off` does the same as `0` in releases after v1.23.1.
 
 This includes Updates2MQTT's own container. Local builds have no cooldown.
 

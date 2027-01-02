@@ -24,6 +24,7 @@ from typing import Any
 
 import structlog
 
+from updates2mqtt.config import FALSE_WORDS
 from updates2mqtt.helpers import write_json_atomic
 
 log: Any = structlog.get_logger()
@@ -53,9 +54,15 @@ def is_versioned_tag(tag: str | None) -> bool:
 
 
 def parse_duration(value: str | float | None) -> dt.timedelta | None:
-    """Parse `72h`, `3d`, `1w`, `90m` or `0`, with a plain number taken as hours; None if invalid"""
+    """Parse `72h`, `3d`, `1w`, `90m` or `0`, with a plain number taken as hours; None if invalid
+
+    `off`, and `false` as YAML reads a bare `off`, are the same as `0`. `on` and `true` are invalid, as they don't say
+    how long.
+    """
     if value is None:
         return None
+    if str(value).strip().upper() in FALSE_WORDS:
+        return dt.timedelta(0)
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):

@@ -1507,16 +1507,33 @@ def test_classify_update_local_build_and_pinned_release() -> None:
     assert mut.classify_update(DockerImageInfo("app:1.2.3"), advised, False) == UpdateKind.NONE
 
 
-@pytest.mark.parametrize(("value", "expected"), [("minor", PinnedReleases.MINOR), ("OFF", PinnedReleases.OFF)])
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("minor", PinnedReleases.MINOR), ("OFF", PinnedReleases.OFF), ("false", PinnedReleases.OFF)],
+)
 def test_customization_pinned_releases(value: str, expected: PinnedReleases) -> None:
     container = build_mock_container("app:1.2.3")
     container.labels["updates2mqtt.pinned_releases"] = value
     assert ContainerCustomization(container).pinned_releases == expected
 
 
-def test_customization_invalid_pinned_releases_ignored() -> None:
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("on", True), ("On", True), ("true", True), ("yes", True), ("1", True), ("off", False), ("false", False)],
+)
+def test_customization_boolean_settings(value: str, expected: bool) -> None:
     container = build_mock_container("app:1.2.3")
-    container.attrs["Config"]["Env"].append("UPD2MQTT_PINNED_RELEASES=sometimes")
+    container.labels["updates2mqtt.ignore"] = value
+    container.labels["updates2mqtt.hold_passive"] = value
+    customization = ContainerCustomization(container)
+    assert customization.ignore is expected
+    assert customization.hold_passive is expected
+
+
+@pytest.mark.parametrize("value", ["sometimes", "true", "on"])
+def test_customization_invalid_pinned_releases_ignored(value: str) -> None:
+    container = build_mock_container("app:1.2.3")
+    container.attrs["Config"]["Env"].append(f"UPD2MQTT_PINNED_RELEASES={value}")
     assert ContainerCustomization(container).pinned_releases is None
 
 

@@ -21,8 +21,10 @@ import structlog
 from docker.models.containers import Container
 
 from updates2mqtt.config import (
+    FALSE_WORDS,
     SEMVER_RE,
     SOURCE_PLATFORM_GITHUB,
+    TRUE_WORDS,
     UNKNOWN_VERSION,
     VERSION_RE,
     DockerConfig,
@@ -252,14 +254,14 @@ class ContainerCustomization:
                     break
                 if v is not None:
                     if isinstance(getattr(self, attr), bool):
-                        setattr(self, attr, v.upper() in ("TRUE", "YES", "1"))
+                        setattr(self, attr, v.upper() in TRUE_WORDS)
                     elif attr == "version_policy":
                         # defaults to None, so the type can't be inferred from the current value
                         setattr(self, attr, VersionPolicy[v.upper()])
                     elif attr == "pinned_releases":
-                        if str(v).upper() in PinnedReleases.__members__:
-                            setattr(self, attr, PinnedReleases[str(v).upper()])
-                        else:
+                        try:
+                            setattr(self, attr, PinnedReleases(str(v)))
+                        except ValueError:
                             self.warn_once(
                                 container,
                                 f"invalid:{attr}",
@@ -268,8 +270,8 @@ class ContainerCustomization:
                             )
                     elif attr == "hold_passive":
                         # defaults to None, and a mistake mustn't be taken as false, which would drop the protection
-                        if str(v).upper() in ("TRUE", "YES", "1", "FALSE", "NO", "0"):
-                            setattr(self, attr, str(v).upper() in ("TRUE", "YES", "1"))
+                        if str(v).upper() in TRUE_WORDS | FALSE_WORDS:
+                            setattr(self, attr, str(v).upper() in TRUE_WORDS)
                         else:
                             self.warn_once(
                                 container, f"invalid:{attr}", "Ignoring container setting, expected true or false", attr

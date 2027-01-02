@@ -2,7 +2,7 @@ import os
 import ssl
 import tempfile
 import typing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, is_dataclass
 from enum import EnumMeta, StrEnum, auto
 from pathlib import Path
 from typing import Any
@@ -53,6 +53,27 @@ class CaseInsensitiveEnumMeta(EnumMeta):
             raise
 
 
+# spellings of a boolean, as YAML 1.1, env vars and container labels give them
+TRUE_WORDS: frozenset[str] = frozenset(("TRUE", "YES", "ON", "1"))
+FALSE_WORDS: frozenset[str] = frozenset(("FALSE", "NO", "OFF", "0"))
+
+
+class SwitchableEnum(StrEnum, metaclass=CaseInsensitiveEnumMeta):
+    """Choices that include `ON` or `OFF`, which YAML reads as booleans unless quoted
+
+    A boolean selects the `ON` or `OFF` member, and is invalid if there isn't one. Matched case insensitively.
+    """
+
+    @classmethod
+    def _missing_(cls, value: object) -> typing.Self | None:
+        word: str = str(value).upper()
+        if word in TRUE_WORDS:
+            word = "ON"
+        elif word in FALSE_WORDS:
+            word = "OFF"
+        return cls.__members__.get(word)
+
+
 class LogLevel(StrEnum):
     DEBUG = "DEBUG"
     INFO = "INFO"
@@ -99,8 +120,8 @@ class RegistryConfig:
     Image signatures are separate, see `check_signatures`"""
 
 
-class TlsMode(StrEnum, metaclass=CaseInsensitiveEnumMeta):
-    """MQTT broker TLS, matched case insensitively"""
+class TlsMode(SwitchableEnum):
+    """MQTT broker TLS, matched case insensitively, with `true` the same as `ON` and `false` as `OFF`"""
 
     ON = auto()
     """TLS with certificate verification"""
@@ -191,8 +212,9 @@ class VersionPolicy(StrEnum):
     """Image creation time"""
 
 
-class PinnedReleases(StrEnum, metaclass=CaseInsensitiveEnumMeta):
-    """Newer releases to advise for a container pinned to a version, matched case insensitively"""
+class PinnedReleases(SwitchableEnum):
+    """Newer releases to advise for a container pinned to a version, matched case insensitively, with `false` the same
+    as `OFF`. There's no `ON`, so `true` is invalid, as it doesn't say which releases to look for"""
 
     OFF = "OFF"
     """Don't look for newer releases"""
@@ -537,6 +559,27 @@ def warn_exposed_secrets(conf_file_path: Path, file_cfg: Any) -> None:
         log.debug("Unable to check config file permissions: %s", e)
 
 
+def convert_switches(file_cfg: Any, schema: type) -> None:
+    """Replace booleans in a loaded config file with the `ON` or `OFF` they were written as
+
+    OmegaConf refuses a boolean for an enum without consulting the enum. One with no matching member is left for it to
+    report, with the setting's full name and the valid choices.
+    """
+    if not OmegaConf.is_dict(file_cfg):
+        return
+    for name, hint in typing.get_type_hints(schema).items():
+        if name not in file_cfg or OmegaConf.is_interpolation(file_cfg, name) or OmegaConf.is_missing(file_cfg, name):
+            continue
+        value: Any = file_cfg[name]
+        if is_dataclass(hint):
+            convert_switches(value, typing.cast("type", hint))
+        elif isinstance(value, bool) and isinstance(hint, type) and issubclass(hint, SwitchableEnum):
+            try:
+                file_cfg[name] = hint(str(value))
+            except ValueError:
+                log.debug("No choice for %s matches %s", name, value)
+
+
 def load_app_config(conf_file_path: Path, return_invalid: bool = False) -> Config | None:
     warn_unrecognised_env_vars()
     base_cfg: DictConfig = OmegaConf.structured(Config)
@@ -544,6 +587,7 @@ def load_app_config(conf_file_path: Path, return_invalid: bool = False) -> Confi
         try:
             file_cfg: Any = OmegaConf.load(conf_file_path)
             warn_exposed_secrets(conf_file_path, file_cfg)
+            convert_switches(file_cfg, Config)
             cfg: DictConfig = typing.cast("DictConfig", OmegaConf.merge(base_cfg, file_cfg))
         except Exception as e:
             e.add_note(f"Config file: {conf_file_path}")
