@@ -189,6 +189,8 @@ def test_generated_config_without_user(tmp_path: Path) -> None:
         ({"MQTT_USER": "u2macct", "MQTT_PASS": "toosecret123!", "U2M_AUTOGEN_CONFIG": "1"}, True),
         ({"MQTT_USER": "u2macct", "MQTT_PASS": "toosecret123!", "U2M_AUTOGEN_CONFIG": "true"}, True),
         ({"U2M_AUTOGEN_CONFIG": "0"}, False),
+        ({"U2M_AUTOGEN_CONFIG": "off"}, False),
+        ({"U2M_AUTOGEN_CONFIG": "False"}, False),
     ],
 )
 def test_autogen_config(env: dict[str, str], generated: bool) -> None:

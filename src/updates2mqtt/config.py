@@ -484,7 +484,7 @@ def is_env_complete_config() -> bool:
 def is_autogen_config() -> bool:
     env_var: str | None = os.environ.get("U2M_AUTOGEN_CONFIG")
     if env_var:
-        return env_var.lower() not in ("no", "0", "false")
+        return env_var.upper() not in FALSE_WORDS
     # Explicit setting absent, so only generate a config file if env vars don't fully describe the config
     return not is_env_complete_config()
 
