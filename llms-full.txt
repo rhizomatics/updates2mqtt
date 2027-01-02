@@ -244,7 +244,7 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 
 # What’s New
 
-# Unreleased
+# 1.23.2
 
 ## ✨ Enhancements
 
@@ -1641,7 +1641,7 @@ Alternatively, use Docker labels
 | `updates2mqtt.hold_passive`    | `UPD2MQTT_HOLD_PASSIVE`    |
 | `updates2mqtt.pinned_releases` | `UPD2MQTT_PINNED_RELEASES` |
 
-Settings that are true or false take `true`, `yes` or `1`, and `false`, `no` or `0`. Releases after v1.23.1 also take `on` and `off`.
+Settings that are true or false take `true`, `yes` or `1`, and `false`, `no` or `0`. From v1.23.2, they also take `on` and `off`.
 
 Labels take precedence over env vars where both are set. In the list form of compose `labels`, don’t put quotes around the value, since `- updates2mqtt.name="Mosquitto"` makes the quotes part of the name; use the map form shown here, or `- updates2mqtt.name=Mosquitto`.
 
@@ -3031,7 +3031,7 @@ An update is held until its cooldown ends. Home Assistant isn’t offered it unt
 
 Changed in v1.22.0
 
-Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.1, for all containers or only the ones that need it. `off` does the same as `0` in releases after v1.23.1.
+Before v1.22.0 the cooldown was only reported. Updates were offered in Home Assistant, and *Auto* ones installed, straight away. To go back to that, set `cooldown: 0`, or `U2M_COOLDOWN=0` from v1.23.1, for all containers or only the ones that need it. From v1.23.2, `off` does the same as `0`.
 
 This includes Updates2MQTT’s own container. Local builds have no cooldown.
 

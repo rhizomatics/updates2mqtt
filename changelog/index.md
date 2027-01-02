@@ -1,6 +1,6 @@
 # What’s New
 
-# Unreleased
+# 1.23.2
 
 ## ✨ Enhancements
 
