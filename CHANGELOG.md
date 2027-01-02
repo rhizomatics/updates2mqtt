@@ -7,6 +7,7 @@
 - `tls_mode: on`, `tls_mode: off` and `pinned_releases: off` now work in the config file without quotes. YAML reads a bare `on` or `off` as a boolean, which stopped Updates2MQTT from starting. `true` and `false` are accepted too, including in the `MQTT_TLS_MODE` env var, and `false` in the `updates2mqtt.pinned_releases` label. Quoted values work as before, and `pinned_releases: on` is still refused, as it needs a level
 - `updates2mqtt.ignore: on` now ignores the container, rather than being taken as false, and `updates2mqtt.hold_passive` accepts `on` and `off`, as do their env vars
 - `cooldown: off` now means no cooldown, the same as `0`, in the config file, `U2M_COOLDOWN` and container labels. In the config file it had that effect but logged a warning, and for a container it was refused, and the default cooldown used
+- `U2M_AUTOGEN_CONFIG=off` now stops a config file being generated, rather than being taken as on
 ## 📚 Documentation
 - Links and images in the README and its translations now work on GitHub and PyPI as well as on the docs site
 - The *Using a Config File* and *MQTT TLS* examples now load: `git_path` and `force_command_topic` are named correctly, and `off` and `on` are quoted, as v1.23.1 and before need. The README no longer offers a `Silent` update policy, which doesn't exist, and *Without a Config File* lists the MQTT TLS and other missing env vars
