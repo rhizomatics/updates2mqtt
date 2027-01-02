@@ -17,6 +17,7 @@ from rich.console import Console
 
 from updates2mqtt.app import CONF_FILE
 from updates2mqtt.config import (
+    Config,
     DockerConfig,
     GitHubConfig,
     HomeAssistantConfig,
@@ -25,6 +26,7 @@ from updates2mqtt.config import (
     RegistryAPI,
     RegistryConfig,
     TlsMode,
+    convert_switches,
 )
 from updates2mqtt.integrations.docker import DockerProvider, DockerUnavailableError
 from updates2mqtt.model import Discovery
@@ -281,6 +283,7 @@ def load_config_section(conf_file_path: Path, *keys: str) -> DictConfig | None:
         return None
     try:
         section: typing.Any = OmegaConf.load(conf_file_path)
+        convert_switches(section, Config)
     except Exception as e:
         e.add_note(f"Config file: {conf_file_path}")
         raise

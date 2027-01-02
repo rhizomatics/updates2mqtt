@@ -248,12 +248,16 @@ This is the part that makes the migration safe for existing installs.
     - Every existing name, e.g. `MQTT_HOST`, `MQTT_PASS` or `U2M_LOG_LEVEL`, becomes an `AliasChoices` entry next to the new `U2M_SECTION__KEY` name.
     - Precedence: when both are set, the new name wins.
     - Add a test with one row per legacy name.
-3. **Placeholder detection.** Keep it: an `mqtt.user` that is missing or empty gives the same "place holders" outcome.
-4. **Auto-generated config.**
+3. **Booleans for choices.**
+    - YAML reads a bare `on` or `off` as a boolean, so a choice named `ON` or `OFF` also accepts `true` or `false`, in the config file, env vars and container labels. The names stay as they are, since existing files use them quoted.
+    - `SwitchableEnum` in `config.py` does this, and any new choice with an `ON` or `OFF` must extend it. A boolean with no matching name is an error, as for `pinned_releases: on`, never a guess.
+    - `convert_switches()` is only there because OmegaConf refuses booleans for enums. Check whether Pydantic passes them to the enum before dropping it.
+4. **Placeholder detection.** Keep it: an `mqtt.user` that is missing or empty gives the same "place holders" outcome.
+5. **Auto-generated config.**
     - Stop writing resolved defaults and the hostname into the generated file.
     - Write a commented template instead, or a file holding only what's needed.
     - Existing generated files keep working through point 1.
-5. **No rewriting of user files.** We can't assume write access (G6). A `u2m-cli config=migrate` command can print a cleaned-up file for users to copy if they want one.
+6. **No rewriting of user files.** We can't assume write access (G6). A `u2m-cli config=migrate` command can print a cleaned-up file for users to copy if they want one.
 
 ### Work
 

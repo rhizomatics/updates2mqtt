@@ -470,6 +470,17 @@ def test_check_mqtt_uses_config_file(mock_pub_cls: Mock, monkeypatch: pytest.Mon
     assert (cfg.host, cfg.port) == ("from-file", 1884)
 
 
+def test_config_sections_accept_yaml_booleans(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    from updates2mqtt.cli import load_docker_config, load_mqtt_config
+
+    _mqtt_env(monkeypatch, MQTT_USER="u2m")
+    conf_file = tmp_path / "config.yaml"
+    conf_file.write_text("mqtt:\n  tls_mode: on\ndocker:\n  pinned_releases: off\n")
+
+    assert load_mqtt_config(conf_file).tls_mode == "on"
+    assert load_docker_config(conf_file).pinned_releases == "OFF"
+
+
 @patch("updates2mqtt.cli.MqttPublisher")
 def test_check_mqtt_rejected_credentials(mock_pub_cls: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     from updates2mqtt.cli import check_mqtt
