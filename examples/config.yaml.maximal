@@ -52,6 +52,7 @@ docker:
       enabled: true
       cache_ttl: 604800
   image_ref_select:
+    # once include is set, only matching images are published, so this publishes only *special-dev images
     include:
     - .*special-dev
     exclude:

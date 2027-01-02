@@ -5,6 +5,7 @@
 - New `U2M_LOG_JSON` env var logs a JSON object per line, for [sending the logs to a log server](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs), from the very first line. It could only be set by `log.json` in the config file before, which wasn't documented
 ## 📚 Documentation
 - Links and images in the README and its translations now work on GitHub and PyPI as well as on the docs site
+- The *Using a Config File* and *MQTT TLS* examples now load: `git_path` and `force_command_topic` are named correctly, and `off` and `on` are quoted so YAML doesn't read them as booleans. The README no longer offers a `Silent` update policy, which doesn't exist, and *Without a Config File* lists the MQTT TLS and other missing env vars
 
 # 1.23.1
 ## ✨ Enhancements

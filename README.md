@@ -92,9 +92,8 @@ file, or as `environment` options inside `docker-compose.yaml`.
 
 ### Automated updates
 
-If Docker containers should be immediately updated, without any confirmation
-or trigger, *e.g.* from the HomeAssistant update dialog, then set an environment variable `UPD2MQTT_UPDATE` in the target container to `Auto` ( it defaults to `Passive`).  If you want it to update without publishing to MQTT and being
-visible to Home Assistant, then use `Silent`.
+If Docker containers should be updated automatically, without any confirmation
+or trigger, *e.g.* from the HomeAssistant update dialog, then set an environment variable `UPD2MQTT_UPDATE` in the target container to `Auto` ( it defaults to `Passive`).  Updates are installed once their [update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) has passed, 3 days by default.
 
 ```yaml title="Example Compose Snippet"
 restarter:

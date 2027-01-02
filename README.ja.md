@@ -96,7 +96,7 @@ restarter:
 
 ### 自動アップデート
 
-Dockerコンテナを確認やトリガーなしに即座にアップデートする場合（例：HomeAssistantのアップデートダイアログから）、対象コンテナの環境変数`UPD2MQTT_UPDATE`を`Auto`に設定します（デフォルトは`Passive`）。MQTTへの公開やHome Assistantへの表示なしにアップデートする場合は`Silent`を使用します。
+Dockerコンテナを確認やトリガーなしに即座にアップデートする場合（例：HomeAssistantのアップデートダイアログから）、対象コンテナの環境変数`UPD2MQTT_UPDATE`を`Auto`に設定します（デフォルトは`Passive`）。アップデートは[待機期間](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)（デフォルトは3日）が過ぎてからインストールされます。
 
 ```yaml title="Composeスニペットの例"
 restarter:

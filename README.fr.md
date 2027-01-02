@@ -96,7 +96,7 @@ Cela se fait en ajoutant des variables d'environnement ou des labels Docker aux 
 
 ### Mises à Jour Automatiques
 
-Si les conteneurs Docker doivent être immédiatement mis à jour, sans confirmation ni déclencheur, par exemple depuis le dialogue de mise à jour de HomeAssistant, définissez la variable d'environnement `UPD2MQTT_UPDATE` dans le conteneur cible sur `Auto` (la valeur par défaut est `Passive`). Si vous souhaitez une mise à jour sans publication sur MQTT et sans visibilité pour Home Assistant, utilisez `Silent`.
+Si les conteneurs Docker doivent être immédiatement mis à jour, sans confirmation ni déclencheur, par exemple depuis le dialogue de mise à jour de HomeAssistant, définissez la variable d'environnement `UPD2MQTT_UPDATE` dans le conteneur cible sur `Auto` (la valeur par défaut est `Passive`). Les mises à jour sont installées une fois leur [délai d'attente](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) écoulé, 3 jours par défaut.
 
 ```yaml title="Extrait Compose Exemple"
 restarter:

@@ -96,7 +96,7 @@ Dit gebeurt door omgevingsvariabelen of Docker-labels aan de containers toe te v
 
 ### Geautomatiseerde Updates
 
-Als Docker-containers onmiddellijk moeten worden bijgewerkt zonder bevestiging of trigger, bijv. vanuit het HomeAssistant-updatevenster, stel dan de omgevingsvariabele `UPD2MQTT_UPDATE` in de doelcontainer in op `Auto` (standaard is `Passive`). Als u wilt bijwerken zonder publicatie naar MQTT en zichtbaarheid voor Home Assistant, gebruik dan `Silent`.
+Als Docker-containers onmiddellijk moeten worden bijgewerkt zonder bevestiging of trigger, bijv. vanuit het HomeAssistant-updatevenster, stel dan de omgevingsvariabele `UPD2MQTT_UPDATE` in de doelcontainer in op `Auto` (standaard is `Passive`). Updates worden geïnstalleerd zodra hun [wachttijd](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) voorbij is, standaard 3 dagen.
 
 ```yaml title="Voorbeeld Compose Fragment"
 restarter:
