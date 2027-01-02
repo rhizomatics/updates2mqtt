@@ -89,7 +89,7 @@ These happen by adding environment variables or docker labels to the containers,
 
 ### Automated updates
 
-If Docker containers should be immediately updated, without any confirmation or trigger, *e.g.* from the HomeAssistant update dialog, then set an environment variable `UPD2MQTT_UPDATE` in the target container to `Auto` ( it defaults to `Passive`). If you want it to update without publishing to MQTT and being visible to Home Assistant, then use `Silent`.
+If Docker containers should be updated automatically, without any confirmation or trigger, *e.g.* from the HomeAssistant update dialog, then set an environment variable `UPD2MQTT_UPDATE` in the target container to `Auto` ( it defaults to `Passive`). Updates are installed once their [update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown) has passed, 3 days by default.
 
 Example Compose Snippet
 
@@ -148,13 +148,13 @@ This component relies on several open source packages:
 
 Updates2MQTT prefers to be run inside a Docker container, though can run standalone, for example scripted via cron or systemd.
 
-The only mandatory configuration is the MQTT broker host, user name and password, which can be set by environment variables, or the config file. The node name will be taken from the operating system if there’s no config file. See [Configuration](https://updates2mqtt.rhizomatics.org.uk/configuration/index.md) for details.
+The only mandatory configuration is the MQTT broker user name and password, plus the broker host unless it’s `localhost`, which can be set by environment variables, or the config file. The node name will be taken from the operating system if there’s no config file. See [Configuration](https://updates2mqtt.rhizomatics.org.uk/configuration/index.md) for details.
 
 To check that it’s working, have a look at [Verifying it Works on Home Assistant](https://updates2mqtt.rhizomatics.org.uk/home_assistant/#verifying-it-works).
 
 ### Docker
 
-See `examples` directory for a working `docker-compose.yaml`.
+See the example [docker-compose.yaml](https://updates2mqtt.rhizomatics.org.uk/configuration/examples/docker_compose/index.md) and [.env](https://updates2mqtt.rhizomatics.org.uk/configuration/examples/env/index.md) for a working setup.
 
 If you want to update and restart containers, then the file system paths to the location of the directory where the docker compose file lives must be available in the Updates2MQTT container.
 
@@ -253,6 +253,7 @@ Updates2MQTT works on rootful Podman hosts, in beta, through Podman’s Docker c
 ## 📚 Documentation
 
 - Links and images in the README and its translations now work on GitHub and PyPI as well as on the docs site
+- The *Using a Config File* and *MQTT TLS* examples now load: `git_path` and `force_command_topic` are named correctly, and `off` and `on` are quoted so YAML doesn’t read them as booleans. The README no longer offers a `Silent` update policy, which doesn’t exist, and *Without a Config File* lists the MQTT TLS and other missing env vars
 
 # 1.23.1
 
@@ -1326,7 +1327,7 @@ config.yaml snippet
 ```yaml
 node:
   name: docker-host-1 # Unique name for this instance, used to name MQTT entities. Defaults to O/S hostname
-  git_repo_path: /usr/bin/git # Path to git inside container, needed only if non-default and using local docker builds
+  git_path: /usr/bin/git # Path to git inside container, needed only if non-default and using local docker builds
   healthcheck:
     enabled: true
     interval: 300 # publish a heartbeat every 5 minutes
@@ -1335,7 +1336,7 @@ node:
 mqtt:
   host: ${oc.env:MQTT_HOST}
   user: ${oc.env:MQTT_USER}
-  password: ${oc.env:MQTT_PASS}$ # Use an environment variable for secrets
+  password: ${oc.env:MQTT_PASS} # Use an environment variable for secrets
   port: ${oc.env:MQTT_PORT}
   topic_root: updates2mqtt
   protocol: 3.11 # Can be changed to 5 if your broker supports it
@@ -1347,7 +1348,7 @@ homeassistant:
   device_creation: true # create a Home Assistant device and associate it with each update entity
   area: "Server Room" # suggest an area for Home Assistant to give to the Device
   extra_attributes: true # use `json_attributes_topic` feature in Home Assistant to source state attributes from discover
-  force_command_creation: # create a command topic even if there's no support for automated update
+  force_command_topic: false # create a command topic even if there's no support for automated update
 docker:
   enabled: true
   allow_pull: true # if true, will do a `docker pull` if an update is available
@@ -1360,7 +1361,7 @@ docker:
   cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, or set U2M_COOLDOWN, see Supply Chain Protection
   hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning, or set U2M_HOLD_PASSIVE
   check_signatures: false # if true, reports who signed each image, and warns if that changes, or set U2M_CHECK_SIGNATURES, see Supply Chain Protection
-  pinned_releases: off # newer releases to show for containers pinned to a version, off, patch, minor or major
+  pinned_releases: "off" # newer releases to show for containers pinned to a version, off, patch, minor or major, quoted as YAML reads a bare off as false
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog
   device_icon: mdi:docker # Material Design Icon to use when browsing entities in Home Assistant
@@ -1374,6 +1375,7 @@ docker:
       enabled: true
       cache_ttl: 604800
   image_ref_select: # limit the containers which will be published to Home Assistant
+    # once include is set, only images matching it are published, so this publishes only *special-dev images
     include:
     - .*special-dev
     exclude:
@@ -1383,7 +1385,8 @@ docker:
     exclude:
     - ^lab_
     - ^beta_
-  version_select:  # limit the containers which will be published to Home Assistant
+  version_select:  # limit the versions which will be published to Home Assistant
+     # as for image_ref_select, once include is set, only matching versions are published
      exclude:
      -  .*-beta.*
      include: 
@@ -1398,24 +1401,34 @@ log:
 
 The core configuration can be supplied by environment variables and container labels, everything else will default, either to fixed values built into Updates2MQTT, or in the case of the node name, taken from the operating system.
 
-| Env Var              | Default                                                                                                                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MQTT_HOST            | localhost                                                                                                                                                                     |
-| MQTT_PORT            | 1883                                                                                                                                                                          |
-| MQTT_USER            | *NO DEFAULT*                                                                                                                                                                  |
-| MQTT_PASS            | *NO DEFAULT*                                                                                                                                                                  |
-| MQTT_VERSION         | 3.11                                                                                                                                                                          |
-| U2M_LOG_LEVEL        | INFO                                                                                                                                                                          |
-| U2M_LOG_JSON         | false, or true to log [a JSON object per line](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs)                                                       |
-| U2M_REMOVE_OLD_IMAGE | false                                                                                                                                                                         |
-| U2M_COOLDOWN         | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
-| U2M_HOLD_PASSIVE     | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.1 |
-| U2M_CHECK_SIGNATURES | false, or true to report [who signed each image](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures), from v1.23.1                          |
-| U2M_HEARTBEAT_FILE   | `updates2mqtt.heartbeat` in the temp dir, see [Health Check](https://updates2mqtt.rhizomatics.org.uk/installation/#health-check)                                              |
-| PORTAINER_URL        | *NONE*                                                                                                                                                                        |
-| PORTAINER_API_KEY    | *NONE*                                                                                                                                                                        |
-| PORTAINER_CA_CERTS   | *NONE*                                                                                                                                                                        |
-| PORTAINER_VERIFY_SSL | true                                                                                                                                                                          |
+| Env Var                    | Default                                                                                                                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MQTT_HOST                  | localhost                                                                                                                                                                     |
+| MQTT_PORT                  | 1883                                                                                                                                                                          |
+| MQTT_USER                  | *NO DEFAULT*                                                                                                                                                                  |
+| MQTT_PASS                  | *NO DEFAULT*                                                                                                                                                                  |
+| MQTT_VERSION               | 3.11                                                                                                                                                                          |
+| MQTT_TRANSPORT             | tcp, or `websockets` or `unix`                                                                                                                                                |
+| MQTT_TLS_MODE              | off, or `on`, or `insecure` to skip checking the broker’s certificate, see [MQTT TLS](https://updates2mqtt.rhizomatics.org.uk/configuration/security/#mqtt-tls)               |
+| MQTT_CA_CERTS              | *NONE*, CA certificate bundle file to verify the broker                                                                                                                       |
+| MQTT_CLIENT_CERT           | *NONE*, client certificate file for mutual TLS                                                                                                                                |
+| MQTT_CLIENT_KEY            | *NONE*, client private key file for mutual TLS                                                                                                                                |
+| MQTT_CLIENT_KEY_PASS       | *NONE*, password for the client private key                                                                                                                                   |
+| MQTT_CERT_REQUIRED         | CERT_REQUIRED, or `CERT_OPTIONAL` or `CERT_NONE`                                                                                                                              |
+| NODE_NAME                  | the host name, used in topics and entity ids                                                                                                                                  |
+| U2M_LOG_LEVEL              | INFO                                                                                                                                                                          |
+| U2M_LOG_JSON               | false, or true to log [a JSON object per line](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#json-logs)                                                       |
+| U2M_REMOVE_OLD_IMAGE       | false                                                                                                                                                                         |
+| U2M_MAX_CONCURRENT_UPDATES | 3, see [Parallel Updates](https://updates2mqtt.rhizomatics.org.uk/installation/#parallel-updates)                                                                             |
+| U2M_AUTOGEN_CONFIG         | generate `config.yaml` unless `MQTT_USER` and `MQTT_PASS` are set; `1` always, `0` never                                                                                      |
+| U2M_COOLDOWN               | 3d, how long updates wait, or 0 for no wait, from v1.23.1. See [Update cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#update-cooldown)         |
+| U2M_HOLD_PASSIVE           | true, or false to [offer updates during their cooldown](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#offering-updates-during-a-cooldown), from v1.23.1 |
+| U2M_CHECK_SIGNATURES       | false, or true to report [who signed each image](https://updates2mqtt.rhizomatics.org.uk/configuration/supply_chain/#image-signatures), from v1.23.1                          |
+| U2M_HEARTBEAT_FILE         | `updates2mqtt.heartbeat` in the temp dir, see [Health Check](https://updates2mqtt.rhizomatics.org.uk/installation/#health-check)                                              |
+| PORTAINER_URL              | *NONE*                                                                                                                                                                        |
+| PORTAINER_API_KEY          | *NONE*                                                                                                                                                                        |
+| PORTAINER_CA_CERTS         | *NONE*                                                                                                                                                                        |
+| PORTAINER_VERIFY_SSL       | true                                                                                                                                                                          |
 
 Startup will fail if `MQTT_USER` and `MQTT_PASS` are not defined some how. Run `u2m-cli mqtt=check` inside the container to see which settings are picked up from the environment, see [Troubleshooting](https://updates2mqtt.rhizomatics.org.uk/help/troubleshooting/#checking-mqtt-and-update-settings).
 
@@ -2929,20 +2942,22 @@ See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configurat
 
 `tls_mode` defaults to `off`, and can be switched to `on` or to `insecure` for testing with mismatched hostnames.
 
-Encrypt MQTT broker communication with TLS to wrap socket communication and optionally verify client and.or server identity.
+Encrypt MQTT broker communication with TLS to wrap socket communication and optionally verify client and/or server identity.
 
 This can be used in basic non-auth mode, (using default public certificate authorities, or local ones located at `ca_certs` in the `mqtt` config section), or using client certificates too with `client_cert` and `client_key`. `cert_reqs` can be used with any of the python SSL values, e.g. `CERT_REQUIRED`.
 
 ```yaml
 mqtt:
   host: localhost
-  port: 1883
-  tls_mode: ON
+  port: 8883 # the usual port for MQTT over TLS
+  tls_mode: "on" # quoted, as YAML reads a bare on or ON as true
   ca_certs: ssl/ca_cert.crt
   client_cert: ssl/client_cert.pem
   client_key: ssl/client_key.pem
   cert_reqs: CERT_OPTIONAL
 ```
+
+Without a config file, the same settings come from the `MQTT_TLS_MODE`, `MQTT_CA_CERTS`, `MQTT_CLIENT_CERT`, `MQTT_CLIENT_KEY`, `MQTT_CLIENT_KEY_PASS` and `MQTT_CERT_REQUIRED` env vars, see [Without a Config File](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md).
 
 See the [Paho MQTT `tls_set`](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html#paho.mqtt.client.Client.tls_set) API documentation for more on the underlying config, which is based on Python’s [ssl](https://docs.python.org/3/library/ssl.html) module.
 
@@ -3310,6 +3325,7 @@ docker:
       enabled: true
       cache_ttl: 604800
   image_ref_select:
+    # once include is set, only matching images are published, so this publishes only *special-dev images
     include:
     - .*special-dev
     exclude:
@@ -3355,7 +3371,6 @@ services:
       # - ./cache:/app/.cache. # Optionally move cache out of container so it survives container down/up
       - /var/run/docker.sock:/var/run/docker.sock # Access to Docker daemon for container updates
       - /my/container/home:/my/container/home # Optional, map all root paths for docker compose directories
-      - ./logs/healthcheck.log:/var/log/healthcheck.log
     restart: always
     security_opt:
       - no-new-privileges:true # nothing in the container needs to gain privileges through setuid binaries
@@ -5437,7 +5452,7 @@ No registry lookups
 
 ## Selector
 
-Regular expression filter, where a value is selected if it matches an `include` and no `exclude`
+Regex filter: once `include` is set only matching values are selected, else any not matching `exclude`
 
 ### include
 
@@ -5453,7 +5468,7 @@ Patterns to select, or all if empty
 exclude: list[str] | None = None
 ```
 
-Patterns to reject, applied after `include`
+Patterns to reject, used only when `include` is not set
 
 ## VersionPolicy
 

@@ -13,7 +13,7 @@ config.yaml snippet
 ```yaml
 node:
   name: docker-host-1 # Unique name for this instance, used to name MQTT entities. Defaults to O/S hostname
-  git_repo_path: /usr/bin/git # Path to git inside container, needed only if non-default and using local docker builds
+  git_path: /usr/bin/git # Path to git inside container, needed only if non-default and using local docker builds
   healthcheck:
     enabled: true
     interval: 300 # publish a heartbeat every 5 minutes
@@ -22,7 +22,7 @@ node:
 mqtt:
   host: ${oc.env:MQTT_HOST}
   user: ${oc.env:MQTT_USER}
-  password: ${oc.env:MQTT_PASS}$ # Use an environment variable for secrets
+  password: ${oc.env:MQTT_PASS} # Use an environment variable for secrets
   port: ${oc.env:MQTT_PORT}
   topic_root: updates2mqtt
   protocol: 3.11 # Can be changed to 5 if your broker supports it
@@ -34,7 +34,7 @@ homeassistant:
   device_creation: true # create a Home Assistant device and associate it with each update entity
   area: "Server Room" # suggest an area for Home Assistant to give to the Device
   extra_attributes: true # use `json_attributes_topic` feature in Home Assistant to source state attributes from discover
-  force_command_creation: # create a command topic even if there's no support for automated update
+  force_command_topic: false # create a command topic even if there's no support for automated update
 docker:
   enabled: true
   allow_pull: true # if true, will do a `docker pull` if an update is available
@@ -47,7 +47,7 @@ docker:
   cooldown: 3d # how long a release must be known before it's offered or installed automatically, 0 for no wait, or set U2M_COOLDOWN, see Supply Chain Protection
   hold_passive: true # if false, updates to Passive containers are offered during their cooldown, with a warning, or set U2M_HOLD_PASSIVE
   check_signatures: false # if true, reports who signed each image, and warns if that changes, or set U2M_CHECK_SIGNATURES, see Supply Chain Protection
-  pinned_releases: off # newer releases to show for containers pinned to a version, off, patch, minor or major
+  pinned_releases: "off" # newer releases to show for containers pinned to a version, off, patch, minor or major, quoted as YAML reads a bare off as false
   compose_version: v2 # Controls whether to use `docker-compose` (v1) or `docker compose` (v2) command
   default_entity_picture_url: https://www.docker.com/wp-content/uploads/2022/03/Moby-logo.png # Picture for update dialog
   device_icon: mdi:docker # Material Design Icon to use when browsing entities in Home Assistant
@@ -61,6 +61,7 @@ docker:
       enabled: true
       cache_ttl: 604800
   image_ref_select: # limit the containers which will be published to Home Assistant
+    # once include is set, only images matching it are published, so this publishes only *special-dev images
     include:
     - .*special-dev
     exclude:
@@ -70,7 +71,8 @@ docker:
     exclude:
     - ^lab_
     - ^beta_
-  version_select:  # limit the containers which will be published to Home Assistant
+  version_select:  # limit the versions which will be published to Home Assistant
+     # as for image_ref_select, once include is set, only matching versions are published
      exclude:
      -  .*-beta.*
      include: 

@@ -284,7 +284,7 @@ No registry lookups
 
 ## Selector
 
-Regular expression filter, where a value is selected if it matches an `include` and no `exclude`
+Regex filter: once `include` is set only matching values are selected, else any not matching `exclude`
 
 ### include
 
@@ -300,7 +300,7 @@ Patterns to select, or all if empty
 exclude: list[str] | None = None
 ```
 
-Patterns to reject, applied after `include`
+Patterns to reject, used only when `include` is not set
 
 ## VersionPolicy
 

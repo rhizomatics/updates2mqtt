@@ -171,19 +171,21 @@ See [Supply Chain Protection](https://updates2mqtt.rhizomatics.org.uk/configurat
 
 `tls_mode` defaults to `off`, and can be switched to `on` or to `insecure` for testing with mismatched hostnames.
 
-Encrypt MQTT broker communication with TLS to wrap socket communication and optionally verify client and.or server identity.
+Encrypt MQTT broker communication with TLS to wrap socket communication and optionally verify client and/or server identity.
 
 This can be used in basic non-auth mode, (using default public certificate authorities, or local ones located at `ca_certs` in the `mqtt` config section), or using client certificates too with `client_cert` and `client_key`. `cert_reqs` can be used with any of the python SSL values, e.g. `CERT_REQUIRED`.
 
 ```yaml
 mqtt:
   host: localhost
-  port: 1883
-  tls_mode: ON
+  port: 8883 # the usual port for MQTT over TLS
+  tls_mode: "on" # quoted, as YAML reads a bare on or ON as true
   ca_certs: ssl/ca_cert.crt
   client_cert: ssl/client_cert.pem
   client_key: ssl/client_key.pem
   cert_reqs: CERT_OPTIONAL
 ```
+
+Without a config file, the same settings come from the `MQTT_TLS_MODE`, `MQTT_CA_CERTS`, `MQTT_CLIENT_CERT`, `MQTT_CLIENT_KEY`, `MQTT_CLIENT_KEY_PASS` and `MQTT_CERT_REQUIRED` env vars, see [Without a Config File](https://updates2mqtt.rhizomatics.org.uk/configuration/zero_config_file/index.md).
 
 See the [Paho MQTT `tls_set`](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html#paho.mqtt.client.Client.tls_set) API documentation for more on the underlying config, which is based on Python’s [ssl](https://docs.python.org/3/library/ssl.html) module.

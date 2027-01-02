@@ -9,6 +9,7 @@
 ## 📚 Documentation
 
 - Links and images in the README and its translations now work on GitHub and PyPI as well as on the docs site
+- The *Using a Config File* and *MQTT TLS* examples now load: `git_path` and `force_command_topic` are named correctly, and `off` and `on` are quoted so YAML doesn’t read them as booleans. The README no longer offers a `Silent` update policy, which doesn’t exist, and *Without a Config File* lists the MQTT TLS and other missing env vars
 
 # 1.23.1
 
